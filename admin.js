@@ -258,7 +258,14 @@
       // Option ya to seedha naam hota hai, ya [value, dikhne wala naam].
       var opts = f[3].map(function (o) { return Array.isArray(o) ? o : [o, o]; });
       if (val && !opts.some(function (o) { return String(o[0]) === String(val); })) opts.unshift([val, val]); // purana exam jo ab list mein nahi hai
-      return "<label>" + label + '<select id="e-' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+      var optHtml = opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("");
+      if (k === "exam") {
+        // Exam ki list mein yahin se naya exam joda ja sakta hai (wahi list jo Settings > Exam List mein hai).
+        return '<div class="examf"><label>' + label + '<select id="e-exam" data-prev="' + esc(val || opts[0][0]) + '">' + optHtml + '<option value="__new__">+ Add new exam…</option></select></label>'
+          + '<div class="newexam" id="e-exam-new" hidden><input id="e-exam-name" maxlength="30" placeholder="New exam name (e.g. REET)" aria-label="New exam name">'
+          + '<button class="btn sm" type="button" id="e-exam-add">Add</button><button class="link" type="button" id="e-exam-cancel">Cancel</button></div></div>';
+      }
+      return "<label>" + label + '<select id="e-' + k + '">' + optHtml + "</select></label>";
     }
     if (type === "image") {
       var url = Q.safeLink(val);
@@ -348,6 +355,7 @@
       if (f[4] && !data[f[0]] && !missing) missing = f;
     });
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }
+    if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
     if (badLink) { flash("The PDF link must start with https://, or choose a file from your computer.", true); return; }
     var btn = $("e-save");
     btn.disabled = true; btn.textContent = uploads.length ? "Uploading…" : "Saving…";
@@ -452,6 +460,26 @@
     });
   }
 
+  /* ---------- course ke form se naya exam jodna ---------- */
+  function addExam() {
+    var sel = $("e-exam"), name = $("e-exam-name").value.trim().replace(/\s+/g, " ").slice(0, 30);
+    var done = function (pick) {
+      sel.innerHTML = Q.EXAMS.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("") + '<option value="__new__">+ Add new exam…</option>';
+      sel.value = pick; sel.dataset.prev = pick; $("e-exam-new").hidden = true;
+    };
+    if (!name) { flash("Type the exam name first.", true); return $("e-exam-name").focus(); }
+    var same = Q.EXAMS.filter(function (x) { return x.toLowerCase() === name.toLowerCase(); })[0];
+    if (same) { done(same); return flash('"' + same + '" is already in the list, so it has been selected.'); }
+    var list = Q.EXAMS.filter(function (x) { return x !== "Other"; }).concat([name]).join("\n");
+    $("e-exam-add").disabled = true;
+    sb.from("settings").upsert([{ k: "exams", v: list }]).then(function (r) {
+      $("e-exam-add").disabled = false;
+      if (r.error) return fail(r.error);
+      Q.setExams(list); done(name);
+      flash('Exam "' + name + '" added. It is now available for courses, test series, books and the enquiry form.');
+    });
+  }
+
   /* ---------- website text ---------- */
   function loadTexts() {
     sb.from("settings").select("*").then(function (r) {
@@ -472,12 +500,19 @@
   }
 
   /* ---------- events inside the view ---------- */
+  view.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.id === "e-exam-name") { e.preventDefault(); addExam(); }
+  });
   view.addEventListener("input", function (e) {
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
   });
   view.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
+    if (t.id === "e-exam") {
+      if (t.value === "__new__") { $("e-exam-new").hidden = false; $("e-exam-name").value = ""; $("e-exam-name").focus(); }
+      else { t.dataset.prev = t.value; $("e-exam-new").hidden = true; }
+    }
     if (t.type === "file" && t.files[0] && /^image\//.test(t.files[0].type)) {
       var key = t.id.replace(/^e-|-file$/g, ""), box = $("e-" + key + "-box"), pic = document.createElement("img");
       pic.alt = ""; pic.src = URL.createObjectURL(t.files[0]);
@@ -494,6 +529,8 @@
   view.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
+    if (t.id === "e-exam-cancel") { $("e-exam").value = $("e-exam").dataset.prev; $("e-exam-new").hidden = true; return; }
+    if (t.id === "e-exam-add") return addExam();
     if (t.dataset.clearImg) {
       var ck = t.dataset.clearImg;
       $("e-" + ck).value = ""; $("e-" + ck + "-file").value = ""; t.hidden = true;
