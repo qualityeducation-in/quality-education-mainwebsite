@@ -168,6 +168,12 @@
   </div>
 </div></section>
 
+<section class="sec" id="testimonials" style="padding-top:0" hidden><div class="wrap">
+  <div class="title"><p data-t="testi_eyebrow">Student Feedback</p><h2 data-t="testi_title">What Our Students Say</h2></div>
+  <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="testi-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
+  <div class="fb-cta"><p data-t="testi_cta">Studied with us? Tell other students about your experience.</p><button class="btn" type="button" id="fb-open" data-t="testi_btn">Share Your Feedback</button></div>
+</div></section>
+
 <section class="sec" id="app-download" style="padding-top:0"><div class="wrap">
   <div class="title"><p data-t="app_eyebrow">Learning On Every Device</p><h2 data-t="app_title">Download Quality Education App</h2></div>
   <div class="apps" id="app-grid"></div>
@@ -211,6 +217,24 @@
   <a class="btn line" href="tel:+918949294370" data-tel><svg class="i"><use href="#i-phone"/></svg> <span data-t="mbar_call">Call</span></a>
   <a class="btn" href="#contact" data-t="cta">Enquire Now</a>
 </div>
+
+<dialog id="fb" aria-labelledby="fb-title">
+  <form class="enq" id="fb-form" novalidate>
+    <button class="fb-x" type="button" id="fb-close" aria-label="Close">✕</button>
+    <h3 id="fb-title" data-t="testi_form_title">Share Your Feedback</h3>
+    <p data-t="testi_form_sub">Your feedback appears on the website after our team reviews it.</p>
+    <label class="hp" aria-hidden="true">Website<input id="fb-web" tabindex="-1" autocomplete="off"></label>
+    <div class="fields">
+      <label>Name<input id="fb-name" required maxlength="60" autocomplete="name"></label>
+      <label>Exam / Course<input id="fb-detail" maxlength="80" placeholder="e.g. VDO 2027"></label>
+      <label>Gender<select id="fb-gender"><option value="male">Male</option><option value="female">Female</option></select></label>
+      <label>Rating<select id="fb-rating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Very good</option><option value="3">★★★ Good</option><option value="2">★★ Fair</option><option value="1">★ Poor</option></select></label>
+      <label class="full">Your feedback<textarea id="fb-msg" required maxlength="600" rows="5"></textarea></label>
+    </div>
+    <button class="btn" type="submit" id="fb-btn" style="margin-top:16px;width:100%">Submit Feedback</button>
+    <p class="msg" id="fb-status" role="status"></p>
+  </form>
+</dialog>
 
 <dialog id="vid"><button type="button" aria-label="Close">✕</button><iframe title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></dialog>
 

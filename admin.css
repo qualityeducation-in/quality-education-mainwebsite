@@ -98,3 +98,4 @@ small.help{color:var(--muted);font-weight:400;font-size:.82rem;line-height:1.5}
 .thumb.bookimg{width:120px;aspect-ratio:3/4}
 .thumb.bookimg img{object-fit:contain}
 .imgctl .lbl{font-weight:600;font-size:.88rem}
+.pend{color:#B26A00;font-weight:700;background:#FFF1DC;padding:2px 9px;border-radius:99px}

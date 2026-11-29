@@ -65,6 +65,20 @@
         ["is_active", "Show on website", "check"]
       ]
     },
+    testimonials: {
+      label: "Testimonials", one: "Testimonial", table: "testimonials", fixed: {}, order: "created_at", cols: ["name", "message", "rating", "created_at", "is_active"],
+      activeLabels: ["Published", "Pending"],
+      hint: "Feedback sent by students from the website arrives here as Pending and is not visible on the website. Open it with Edit, tick \"Publish on website\" and save to show it. You can also correct spelling, add a photo, or add a testimonial yourself.",
+      fields: [
+        ["name", "Student name", "text", 60, true],
+        ["detail", "Exam / Course (e.g. Selected in VDO 2025)", "text", 80],
+        ["gender", "Gender (decides the default picture when no photo is uploaded)", "select", [["male", "Male"], ["female", "Female"]]],
+        ["rating", "Rating", "select", [["5", "★★★★★ (5)"], ["4", "★★★★ (4)"], ["3", "★★★ (3)"], ["2", "★★ (2)"], ["1", "★ (1)"]]],
+        ["message", "Feedback (20 to 600 characters)", "textarea", 600, true],
+        ["image_url", "Student photo (optional)", "image", "A square image, about 400 × 400, works best. JPG, PNG or WebP. Without a photo, a male or female illustration is shown."],
+        ["is_active", "Publish on website", "check"]
+      ]
+    },
     results: {
       label: "Results", one: "Selected Student", table: "results", fixed: {}, cols: ["name", "detail", "gender"],
       fields: [
@@ -92,7 +106,7 @@
       ["instagram", "Instagram"], ["youtube", "YouTube"], ["telegram", "Telegram"], ["whatsapp_channel", "WhatsApp Channel"],
       ["facebook", "Facebook"], ["twitter", "Twitter / X"], ["linkedin", "LinkedIn"]]]
   ];
-  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture" };
+  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating" };
 
   var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "" };
   var view = $("view");
@@ -125,6 +139,10 @@
       }
       $("body").className = ""; $("login").hidden = true; $("app").hidden = false;
       drawTabs();
+      // Kitne feedback publish hone ka intezaar kar rahe hain, tab par dikhane ke liye.
+      sb.from("testimonials").select("id").eq("is_active", false).then(function (x) {
+        if (x.data) { S.pending = x.data.length; drawTabs(); }
+      });
       sb.from("settings").select("*").eq("k", "exams").then(function (x) {
         if (x.data && x.data[0]) Q.setExams(x.data[0].v);
         render();
@@ -154,7 +172,7 @@
   function drawTabs() {
     var newCount = S.enq.filter(function (x) { return x.status === "new"; }).length;
     var tabs = [["enquiries", "Enquiries" + (newCount ? " <b>" + newCount + "</b>" : "")]]
-      .concat(Object.keys(ENT).map(function (k) { return [k, ENT[k].label]; }), [["texts", "Website Text"], ["settings", "Settings"]]);
+      .concat(Object.keys(ENT).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["texts", "Website Text"], ["settings", "Settings"]]);
     $("tabs").innerHTML = tabs.map(function (t) {
       return '<button type="button" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
     }).join("");
@@ -227,7 +245,9 @@
     qy = E.order ? qy.order(E.order, { ascending: false }) : qy.order("sort").order("id");
     qy.then(function (r) {
       if (r.error) return fail(r.error);
-      S.rows = r.data || []; drawEntity();
+      S.rows = r.data || [];
+      if (S.tab === "testimonials") { S.pending = S.rows.filter(function (x) { return !x.is_active; }).length; drawTabs(); }
+      drawEntity();
     });
   }
   function fieldHtml(f, cur) {
@@ -237,8 +257,8 @@
     if (type === "select") {
       // Option ya to seedha naam hota hai, ya [value, dikhne wala naam].
       var opts = f[3].map(function (o) { return Array.isArray(o) ? o : [o, o]; });
-      if (val && !opts.some(function (o) { return o[0] === val; })) opts.unshift([val, val]); // purana exam jo ab list mein nahi hai
-      return "<label>" + label + '<select id="e-' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+      if (val && !opts.some(function (o) { return String(o[0]) === String(val); })) opts.unshift([val, val]); // purana exam jo ab list mein nahi hai
+      return "<label>" + label + '<select id="e-' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
     }
     if (type === "image") {
       var url = Q.safeLink(val);
@@ -265,7 +285,12 @@
     return '<label class="' + (f[3] > 110 ? "full" : "") + '">' + label + '<input id="e-' + k + '" maxlength="' + f[3] + '" value="' + esc(val) + '"' + (f[4] ? " required" : "") + "></label>";
   }
   function cellHtml(E, c, r) {
-    if (c === "is_active") return r[c] ? '<span class="live">Live</span>' : '<span class="hid">Hidden</span>';
+    if (c === "is_active") {
+      var lab = E.activeLabels || ["Live", "Hidden"];
+      return r[c] ? '<span class="live">' + lab[0] + "</span>" : '<span class="' + (E.activeLabels ? "pend" : "hid") + '">' + lab[1] + "</span>";
+    }
+    if (c === "rating") return "★★★★★".slice(0, Math.max(1, Math.min(5, Number(r[c]) || 5)));
+    if (c === "message") return esc(String(r[c] || "").length > 90 ? String(r[c]).slice(0, 89) + "…" : r[c]);
     if (c === "price") return r.is_free ? "Free" : (r[c] ? Q.inr(r[c]) : "—");
     if (c === "video_url" || c === "url") {
       if (!r[c]) return "—";
@@ -316,6 +341,7 @@
         else if (f[2] === "pdf" && data[f[0]] && !Q.safeLink(data[f[0]])) { badLink = true; }
       }
       else data[f[0]] = el.value.trim();
+      if (f[0] === "rating") data.rating = Number(data.rating) || 5;
       if (f[4] && !data[f[0]] && !missing) missing = f;
     });
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }

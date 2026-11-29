@@ -189,6 +189,50 @@
   var AVATAR_M = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#DCE6FF"/><path d="M7 66c1-16 11-24.500 25-24.500S56 50 57 66z" fill="#1F3A8A"/><path d="M27 36h10v7a5 5 0 0 1-10 0z" fill="#E3AE86"/><circle cx="32" cy="27" r="11.500" fill="#F4C9A3"/><path d="M20.200 27.500C18.800 17.500 25 11.500 32.500 11.500c7.500 0 13 5.500 11.300 15.500-2.300-4.500-5.300-6.500-9.800-6.500-5.500 0-9.800 2.500-13.800 7z" fill="#262A3B"/></svg>';
   var AVATAR_F = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#FFE3EC"/><path d="M16 31c0-13 7-20 16-20s16 7 16 20v21H16z" fill="#3B2A2E"/><path d="M7 66c1-16 11-24.500 25-24.500S56 50 57 66z" fill="#D9416B"/><path d="M27 37h10v6.500a5 5 0 0 1-10 0z" fill="#E3AE86"/><circle cx="32" cy="28" r="11" fill="#F4C9A3"/><path d="M20.800 29c-.800-9 4.700-14 11.200-14 6.500 0 12 5 11.200 14-3-4-6.500-6-11.200-6-4.700 0-8.200 2-11.200 6z" fill="#3B2A2E"/></svg>';
 
+  // Students ka feedback. Sirf wahi dikhta hai jise admin ne publish kiya hai.
+  function renderTestimonials(rows) {
+    $("testi-grid").innerHTML = rows.map(function (t) {
+      var photo = Q.safeLink(t.image_url), stars = Math.max(1, Math.min(5, Number(t.rating) || 5));
+      var pic = photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : (t.gender === "female" ? AVATAR_F : AVATAR_M);
+      return '<article class="course testi"><div class="stars" aria-label="' + stars + ' out of 5">' + "★★★★★".slice(0, stars) + "<span>" + "★★★★★".slice(stars) + "</span></div>"
+        + "<blockquote>" + esc(t.message) + '</blockquote><div class="who"><div class="ava pic">' + pic + "</div><div><b>" + esc(t.name) + "</b>"
+        + (t.detail ? "<small>" + esc(t.detail) + "</small>" : "") + "</div></div></article>";
+    }).join("");
+    $("testimonials").hidden = false;
+    updateSliders();
+  }
+
+  /* ---------- feedback form (popup) ---------- */
+  (function () {
+    var dlg = $("fb"), form = $("fb-form"), status = $("fb-status"), btn = $("fb-btn");
+    var say = function (text, ok) { status.textContent = text; status.className = "msg " + (ok ? "ok" : "err"); };
+    $("fb-open").addEventListener("click", function () { say("", true); dlg.showModal(); });
+    $("fb-close").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = $("fb-name").value.trim(), text = $("fb-msg").value.trim();
+      if (name.length < 2) return say("Please enter your name.");
+      if (text.length < 20) return say("Please write at least a couple of sentences (20 characters or more).");
+      var done = "Thank you! Your feedback has been submitted. It will appear on the website after review.";
+      if ($("fb-web").value) { form.reset(); return say(done, true); } // honeypot
+      var sent = 0;
+      try { sent = Number(localStorage.getItem("qe_fb_day") === new Date().toDateString() ? localStorage.getItem("qe_fb_n") : 0) || 0; } catch (x) {}
+      if (sent >= 3) return say("You have already submitted feedback today. Thank you!");
+      if (!sb) return say("Your feedback could not be sent. Please try again later.");
+      btn.disabled = true;
+      sb.from("testimonials").insert({
+        name: name.slice(0, 60), detail: $("fb-detail").value.trim().slice(0, 80), gender: $("fb-gender").value === "female" ? "female" : "male",
+        rating: Number($("fb-rating").value) || 5, message: text.slice(0, 600)
+      }).then(function (r) {
+        if (r.error) return say("Your feedback could not be sent. Please try again later.");
+        try { localStorage.setItem("qe_fb_day", new Date().toDateString()); localStorage.setItem("qe_fb_n", sent + 1); } catch (x) {}
+        form.reset(); say(done, true);
+      }).catch(function () { say("Your feedback could not be sent. Please check your internet connection and try again."); })
+        .then(function () { btn.disabled = false; });
+    });
+  })();
+
   function renderResults(rows) {
     $("result-grid").innerHTML = rows.map(function (r, i) {
       // Photo ho to wahi; na ho to admin mein chune gaye gender ke hisaab se ladke ya ladki ka bana hua chitra.
@@ -285,7 +329,8 @@
       sb.from("reels").select("*").eq("is_active", true).order("sort").order("id"),
       sb.from("results").select("*").order("sort").order("id"),
       sb.from("settings").select("*"),
-      sb.from("posts").select("id,title,summary,image_url,created_at").eq("is_active", true).order("created_at", { ascending: false }).limit(Q.LIMIT)
+      sb.from("posts").select("id,title,summary,image_url,created_at").eq("is_active", true).order("created_at", { ascending: false }).limit(Q.LIMIT),
+      sb.from("testimonials").select("*").eq("is_active", true).order("created_at", { ascending: false }).limit(12)
     ]).then(function (r) {
       if (r[0].error || r[3].error) return failed();
       Q.loadSettings(r[3].data);
@@ -296,6 +341,7 @@
       renderReels();
       renderResults(r[2].data || []);
       renderBlog(r[4] && !r[4].error ? r[4].data || [] : []); // posts table na ho to section chhupa rehta hai
+      if (r[5] && !r[5].error) renderTestimonials(r[5].data || []); // table na ho to poora section chhupa rehta hai
       fromOtherPage();
     }).catch(failed);
   }

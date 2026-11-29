@@ -148,6 +148,13 @@
       ["results_title", "Main heading", "Selected Students & Success Stories"],
       ["results_badge", "Box badge", "Our Results"],
       ["results_box_title", "Box heading", "Rajasthan Govt. Exam Selections"]]],
+    ["Testimonials section", [
+      ["testi_eyebrow","Small heading","Student Feedback"],
+      ["testi_title","Main heading","What Our Students Say"],
+      ["testi_cta","Text above the feedback button","Studied with us? Tell other students about your experience."],
+      ["testi_btn","Feedback button","Share Your Feedback"],
+      ["testi_form_title","Feedback form heading","Share Your Feedback"],
+      ["testi_form_sub","Feedback form description","Your feedback appears on the website after our team reviews it.", true]]],
     ["App Download section", [
       ["app_eyebrow", "Small heading", "Learning On Every Device"],
       ["app_title", "Main heading", "Download Quality Education App"],
