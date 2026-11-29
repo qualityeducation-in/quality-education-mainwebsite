@@ -323,7 +323,10 @@
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
       + (S.rows.length ? S.rows.map(function (r) {
         return "<tr>" + E.cols.map(function (c) { return "<td>" + cellHtml(E, c, r) + "</td>"; }).join("")
-          + '<td class="acts"><button class="link" type="button" data-edit="' + r.id + '">Edit</button><button class="link del" type="button" data-del="' + r.id + '">Delete</button></td></tr>';
+          + '<td class="acts">'
+          // Testimonials mein Publish / Unpublish seedha list se, Edit kholne ki zaroorat nahi.
+          + (E.activeLabels ? '<button class="pubbtn' + (r.is_active ? " off" : "") + '" type="button" data-pub="' + r.id + '">' + (r.is_active ? "Unpublish" : "Publish") + "</button>" : "")
+          + '<button class="link" type="button" data-edit="' + r.id + '">Edit</button><button class="link del" type="button" data-del="' + r.id + '">Delete</button></td></tr>';
       }).join("") : '<tr><td colspan="' + (E.cols.length + 1) + '" class="none">Nothing has been added yet. Use the button above to add one.</td></tr>')
       + "</tbody></table></div>";
   }
@@ -499,6 +502,18 @@
     }
     if (t.id === "e-new") { S.edit = "new"; return drawEntity(); }
     if (t.id === "e-cancel") { S.edit = null; return drawEntity(); }
+    if (t.dataset.pub) {
+      var pid = Number(t.dataset.pub), prow = S.rows.filter(function (x) { return x.id === pid; })[0];
+      if (!prow) return;
+      var now = !prow.is_active, PE = ENT[S.tab];
+      t.disabled = true;
+      sb.from(PE.table).update({ is_active: now }).eq("id", pid).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        flash(now ? PE.one + " published. It is now visible on the website." : PE.one + " unpublished. It is no longer visible on the website.");
+        loadEntity();
+      });
+      return;
+    }
     if (t.dataset.edit) { S.edit = Number(t.dataset.edit); drawEntity(); return window.scrollTo(0, 0); }
     if (t.dataset.del && window.confirm("Delete this item?")) {
       var E = ENT[S.tab];
