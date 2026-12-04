@@ -118,3 +118,7 @@ small.help{color:var(--muted);font-weight:400;font-size:.82rem;line-height:1.5}
 .subnav button.on{background:var(--navy);color:#fff;box-shadow:none}
 .hint.bad{background:#FDE7EC;color:#8F1535}
 .btn:disabled{opacity:.6;cursor:default}
+.symc{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.symc img,.symi{width:26px;height:26px;object-fit:contain;display:block}
+h2.subh{margin:26px 0 10px;font-size:1.15rem}
+#pc-list{font-family:ui-monospace,Menlo,Consolas,monospace;max-width:320px}

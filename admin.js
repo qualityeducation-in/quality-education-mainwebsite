@@ -18,6 +18,8 @@
     ["is_free", "Free", "check"],
     ["is_active", "Show on website", "check"]
   ];
+  // Paper ke form ki dono list (code aur symbol) database se bharti hain; neeche loadPaperMeta() dekhein.
+  var CODE_OPTS = [["", "Select paper code"]], SYM_OPTS = [["", "No symbol"]];
   var ENT = {
     courses: { label: "Video Courses", one: "Video Course", table: "items", fixed: { kind: "course" }, fields: itemFields, cols: ["title", "exam", "price", "video_url", "is_active"] },
     tests: { label: "Test Series", one: "Test Series", table: "items", fixed: { kind: "test" }, fields: itemFields, cols: ["title", "exam", "price", "is_active"] },
@@ -56,14 +58,23 @@
     },
     papers: {
       label: "Paper Download", one: "Paper", table: "papers", fixed: {}, order: "created_at", folder: "papers",
-      cols: ["code", "title", "exam_date", "shift", "downloads", "file_url", "is_active"],
+      cols: ["code", "symbol_id", "title", "downloads", "file_url", "is_active"],
       fields: [
-        ["code", "Paper code (2 to 20 characters: letters, numbers and -). Capital and small letters are kept exactly as you type them, e.g. Az2hds", "text", 20, true],
-        ["title", "Title (e.g. CET Answer Key 2026)", "text", 100, true],
-        ["exam_date", "Exam date (e.g. 22 February 2026)", "text", 40],
-        ["shift", "Shift (e.g. Shift 1)", "text", 40],
-        ["file_url", "Paper PDF", "pdf", "Choose the paper PDF from your computer (up to 20 MB). If the PDF is hosted elsewhere, such as Google Drive, paste its link in the box above instead.", true],
+        ["code", "Paper code", "select", CODE_OPTS, true],
+        ["symbol_id", "Symbol printed on the paper", "select", SYM_OPTS],
+        ["title", "Title (optional). Leave empty to use \"CET Answer Key 2026\" with the code and symbol", "text", 100],
+        ["file_url", "PDF", "pdf", "Choose the PDF from your computer (up to 20 MB). If the PDF is hosted elsewhere, such as Google Drive, paste its link in the box above instead.", true],
         ["is_active", "Available for download", "check"]
+      ]
+    },
+    // Paper Download > Codes & Symbols mein dikhta hai, upar alag tab nahi banta.
+    psymbols: {
+      label: "Paper Download", one: "Symbol", table: "paper_symbols", fixed: {}, hidden: true, cols: ["name", "image_url", "sort"],
+      imgOpts: { max: 240, keepPng: true },
+      fields: [
+        ["name", "Symbol name (e.g. Circle, Star, Block)", "text", 30, true],
+        ["image_url", "Symbol picture (optional)", "image", "Upload a small square picture of the symbol exactly as it is printed on the question paper. A PNG of about 200 × 200 works best. Without a picture, only the name is shown."],
+        ["sort", "Display order (lower number first)", "number"]
       ]
     },
     posts: {
@@ -118,9 +129,9 @@
       ["instagram", "Instagram"], ["youtube", "YouTube"], ["telegram", "Telegram"], ["whatsapp_channel", "WhatsApp Channel"],
       ["facebook", "Facebook"], ["twitter", "Twitter / X"], ["linkedin", "LinkedIn"]]]
   ];
-  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads" };
+  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
 
-  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, leads: [], leadCount: 0, lq: "", bulkNote: "" };
+  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], leads: [], leadCount: 0, lq: "", bulkNote: "" };
   var view = $("view");
 
   /* ---------- helpers ---------- */
@@ -184,7 +195,7 @@
   function drawTabs() {
     var newCount = S.enq.filter(function (x) { return x.status === "new"; }).length;
     var tabs = [["enquiries", "Enquiries" + (newCount ? " <b>" + newCount + "</b>" : "")]]
-      .concat(Object.keys(ENT).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["texts", "Website Text"], ["settings", "Settings"]]);
+      .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["texts", "Website Text"], ["settings", "Settings"]]);
     $("tabs").innerHTML = tabs.map(function (t) {
       return '<button type="button" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
     }).join("");
@@ -193,6 +204,9 @@
     var b = e.target.closest("[data-tab]"); if (!b) return;
     S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.bulkNote = ""; drawTabs(); render();
   });
+
+  // Abhi kis list par kaam ho raha hai (Paper Download ke andar Symbols ki apni list hai).
+  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : ENT[S.tab]; }
 
   function render() {
     view.innerHTML = '<p class="loading">Loading…</p>';
@@ -255,7 +269,27 @@
   }
 
   /* ---------- paper download: chalu / band, link, bulk upload, students ki list ---------- */
-  function paperLink(code) { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "paper.html" + (code ? "?code=" + encodeURIComponent(code) : ""); }
+  function paperLink(code, sid) { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "paper.html" + (code ? "?code=" + encodeURIComponent(code) + (sid ? "&sym=" + sid : "") : ""); }
+  function symOf(id) { return S.syms.filter(function (x) { return x.id === Number(id); })[0] || null; }
+  function symHtml(sm) {
+    if (!sm) return "—";
+    var u = Q.safeLink(sm.image_url);
+    return '<span class="symc">' + (u ? '<img src="' + esc(u) + '" alt="">' : "") + esc(sm.name) + "</span>";
+  }
+  function parseCodes(text) {
+    var seen = {}, out = [];
+    String(text || "").split(/[\n,]+/).forEach(function (c) {
+      c = c.replace(/\s+/g, "");
+      if (/^[A-Za-z0-9-]{2,20}$/.test(c) && !seen[c]) { seen[c] = 1; out.push(c); }
+    });
+    return out;
+  }
+  function fillOpts() {
+    CODE_OPTS.length = 0; CODE_OPTS.push(["", "Select paper code"]);
+    S.codes.forEach(function (c) { CODE_OPTS.push([c, c]); });
+    SYM_OPTS.length = 0; SYM_OPTS.push(["", "No symbol"]);
+    S.syms.forEach(function (x) { SYM_OPTS.push([String(x.id), x.name]); });
+  }
   function paperPanel() {
     return '<div class="panel ppanel"><div class="pstat ' + (S.pon ? "on" : "off") + '"><div><b>Paper download is ' + (S.pon ? "ENABLED" : "DISABLED") + "</b><span>"
       + (S.pon ? "The download bar is showing at the top of the website and students can download papers."
@@ -265,15 +299,22 @@
       + '<button class="btn sm line" type="button" data-copy="' + esc(paperLink()) + '">Copy Link</button></div>'
       + '<small class="help">The text of the top bar and the download page can be changed under Website Text &gt; Paper Download.</small></div>'
       + '<div class="subnav"><button type="button" data-psub="list" class="' + (S.psub === "list" ? "on" : "") + '">Papers</button>'
+      + '<button type="button" data-psub="symbols" class="' + (S.psub === "symbols" ? "on" : "") + '">Codes &amp; Symbols</button>'
       + '<button type="button" data-psub="leads" class="' + (S.psub === "leads" ? "on" : "") + '">Student Downloads (' + S.leadCount + ")</button></div>";
   }
   function loadPaperMeta() {
     return Promise.all([
-      sb.from("settings").select("*").eq("k", "paper_on"),
-      sb.from("paper_leads").select("id", { count: "exact", head: true })
+      sb.from("settings").select("*"),
+      sb.from("paper_leads").select("id", { count: "exact", head: true }),
+      sb.from("paper_symbols").select("*").order("sort").order("id")
     ]).then(function (r) {
-      S.pon = !!(r[0].data && r[0].data[0] && r[0].data[0].v === "1");
+      var set = {};
+      (r[0].data || []).forEach(function (row) { set[row.k] = row.v; });
+      S.pon = set.paper_on === "1";
+      S.codes = parseCodes(set.paper_codes);
       S.leadCount = r[1].count || 0;
+      S.syms = r[2].data || [];
+      fillOpts();
     });
   }
   function togglePapers(btn) {
@@ -286,27 +327,44 @@
       S.psub === "leads" ? drawLeads() : drawEntity();
     });
   }
-  // Kai PDF ek saath: file ka naam hi paper ka code ban jata hai (CET101.pdf -> code CET101).
+  // Kai PDF ek saath: file ka naam batata hai kaunsa code aur kaunsa symbol (56Z-Star.pdf -> code 56Z, symbol Star).
+  // Naya code list mein jud jata hai aur naya symbol apne aap ban jata hai.
   function bulkUpload(files) {
-    var list = Array.prototype.slice.call(files), i = 0, ok = 0, skipped = [], seen = {}, btn = $("bulk-btn");
-    S.rows.forEach(function (r) { seen[r.code] = 1; });
+    var list = Array.prototype.slice.call(files), i = 0, ok = 0, skipped = [], seen = {}, btn = $("bulk-btn"), newCodes = false;
+    var key = function (code, sid) { return code + "|" + (sid || 0); };
+    var norm = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, ""); };
+    S.rows.forEach(function (r) { seen[key(r.code, r.symbol_id)] = 1; });
     btn.disabled = true; $("e-new").disabled = true;
+    function symbolFor(name) {
+      if (!name) return Promise.resolve(null);
+      var have = S.syms.filter(function (x) { return norm(x.name) === norm(name); })[0];
+      if (have) return Promise.resolve(have);
+      return sb.from("paper_symbols").insert({ name: name.slice(0, 30), sort: S.syms.length + 1 }).select().then(function (r) {
+        if (r.error || !r.data || !r.data[0]) throw { message: "symbol \"" + name + "\" could not be created" };
+        S.syms.push(r.data[0]); return r.data[0];
+      });
+    }
+    function finish() {
+      S.bulkNote = skipped.length ? skipped.join("\n") : "";
+      flash(ok + " paper" + (ok === 1 ? "" : "s") + " uploaded." + (skipped.length ? " " + skipped.length + " skipped; see the list below." : ""), !ok && skipped.length > 0);
+      (newCodes ? sb.from("settings").upsert([{ k: "paper_codes", v: S.codes.join("\n") }]) : Promise.resolve()).then(loadEntity);
+    }
     function next() {
-      if (i >= list.length) {
-        S.bulkNote = skipped.length ? skipped.join("\n") : "";
-        flash(ok + " paper" + (ok === 1 ? "" : "s") + " uploaded." + (skipped.length ? " " + skipped.length + " skipped; see the list below." : ""), !ok && skipped.length > 0);
-        return loadEntity();
-      }
-      var f = list[i++], base = f.name.replace(/\.pdf$/i, "").trim();
-      var code = base.replace(/\s+/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (i >= list.length) return finish();
+      var f = list[i++], m = f.name.replace(/\.pdf$/i, "").trim().match(/^([A-Za-z0-9]+)(?:[\s_-]+(.+))?$/);
       btn.textContent = "Uploading " + i + " / " + list.length + "…";
-      if (code.length < 2 || code.length > 20) { skipped.push(f.name + ": the file name must be 2 to 20 letters or numbers, because it becomes the paper code"); return next(); }
-      if (seen[code]) { skipped.push(f.name + ": code " + code + " already exists"); return next(); }
-      uploadPdf(f, "papers").then(function (url) {
-        return sb.from("papers").insert({ code: code, title: T_PAPER + " (" + code + ")", file_url: url, file_size: f.size });
-      }).then(function (r) {
-        if (r.error) skipped.push(f.name + ": " + (r.error.code === "23505" ? "code " + code + " already exists" : r.error.message));
-        else { ok++; seen[code] = 1; }
+      if (!m || m[1].length < 2 || m[1].length > 20) { skipped.push(f.name + ": name the file with the paper code, or code-symbol (for example 56Z.pdf or 56Z-Star.pdf)"); return next(); }
+      var code = m[1], sname = (m[2] || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { skipped.push(f.name + ": only PDF files are allowed"); return next(); }
+      symbolFor(sname).then(function (sm) {
+        if (seen[key(code, sm && sm.id)]) { skipped.push(f.name + ": a paper for code " + code + (sm ? " with symbol " + sm.name : "") + " already exists"); return; }
+        return uploadPdf(f, "papers").then(function (url) {
+          return sb.from("papers").insert({ code: code, symbol_id: sm ? sm.id : null, title: T_PAPER + " (" + code + (sm ? " " + sm.name : "") + ")", file_url: url, file_size: f.size });
+        }).then(function (r) {
+          if (r.error) return skipped.push(f.name + ": " + (r.error.code === "23505" ? "this code and symbol already exist" : r.error.message));
+          ok++; seen[key(code, sm && sm.id)] = 1;
+          if (S.codes.indexOf(code) < 0) { S.codes.push(code); newCodes = true; }
+        });
       }).catch(function (err) { skipped.push(f.name + ": " + (err && err.message || "upload failed")); }).then(next);
     }
     next();
@@ -320,19 +378,19 @@
   }
   function leadRows() {
     var q = S.lq.toLowerCase();
-    var rows = S.leads.filter(function (x) { return !q || [x.name, x.roll, x.phone, x.city, x.code].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
-    if (!rows.length) return '<tr><td colspan="7" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
+    var rows = S.leads.filter(function (x) { return !q || [x.name, x.roll, x.phone, x.city, x.code, x.symbol].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
+    if (!rows.length) return '<tr><td colspan="8" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
     return rows.map(function (x) {
       return '<tr><td class="num">' + fmtDate(x.created_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num">' + esc(x.roll) + '</td><td class="num"><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
-        + esc(x.city) + "</td><td><b>" + esc(x.code) + "</b></td><td>" + esc(x.paper_title) + "</td></tr>";
+        + esc(x.city) + "</td><td><b>" + esc(x.code) + "</b></td><td>" + esc(x.symbol) + "</td><td>" + esc(x.paper_title) + "</td></tr>";
     }).join("");
   }
   function drawLeads() {
     view.innerHTML = '<div class="head"><h1>Paper Download</h1></div>' + paperPanel()
-      + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, roll number, mobile, city or code" aria-label="Search">'
+      + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, roll number, mobile, city, code or symbol" aria-label="Search">'
       + '<button class="btn sm line" type="button" id="lead-csv">Download Excel (CSV) of all ' + S.leadCount + "</button></div>"
       + (S.leadCount > S.leads.length ? '<p class="hint">Showing the latest ' + S.leads.length + " of " + S.leadCount + " downloads. The Excel file contains all of them.</p>" : "")
-      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Roll No.</th><th>Mobile</th><th>City</th><th>Code</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Roll No.</th><th>Mobile</th><th>City</th><th>Code</th><th>Symbol</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
   }
   // Supabase ek baar mein 1000 row deta hai, isliye poori list tukdon mein aati hai.
   function leadsCsv(btn) {
@@ -344,8 +402,8 @@
         if (r.error) { end(); return fail(r.error); }
         all = all.concat(r.data || []);
         if ((r.data || []).length === 1000 && all.length < 200000) return page(from + 1000);
-        csvFile("paper-downloads", [["Date", "Name", "Roll Number", "Mobile", "City", "Paper Code", "Paper"]].concat(all.map(function (x) {
-          return [fmtDate(x.created_at), x.name, x.roll, x.phone, x.city, x.code, x.paper_title];
+        csvFile("paper-downloads", [["Date", "Name", "Roll Number", "Mobile", "City", "Paper Code", "Symbol", "Paper"]].concat(all.map(function (x) {
+          return [fmtDate(x.created_at), x.name, x.roll, x.phone, x.city, x.code, x.symbol, x.paper_title];
         })));
         end();
       });
@@ -354,10 +412,10 @@
 
   /* ---------- courses / tests / reels / results ---------- */
   function loadEntity() {
-    var E = ENT[S.tab], qy = sb.from(E.table).select("*");
+    var E = EN(), qy = sb.from(E.table).select("*");
     Object.keys(E.fixed).forEach(function (k) { qy = qy.eq(k, E.fixed[k]); });
     qy = E.order ? qy.order(E.order, { ascending: false }) : qy.order("sort").order("id");
-    Promise.all([qy, E.table === "papers" ? loadPaperMeta() : null]).then(function (res) {
+    Promise.all([qy, S.tab === "papers" ? loadPaperMeta() : null]).then(function (res) {
       var r = res[0];
       if (r.error) return fail(r.error);
       S.rows = r.data || [];
@@ -411,6 +469,8 @@
       var lab = E.activeLabels || ["Live", "Hidden"];
       return r[c] ? '<span class="live">' + lab[0] + "</span>" : '<span class="' + (E.activeLabels ? "pend" : "hid") + '">' + lab[1] + "</span>";
     }
+    if (c === "symbol_id") return symHtml(symOf(r[c]));
+    if (c === "image_url") { var iu = Q.safeLink(r[c]); return iu ? '<img class="symi" src="' + esc(iu) + '" alt="">' : "—"; }
     if (c === "rating") return "★★★★★".slice(0, Math.max(1, Math.min(5, Number(r[c]) || 5)));
     if (c === "message") return esc(String(r[c] || "").length > 90 ? String(r[c]).slice(0, 89) + "…" : r[c]);
     if (c === "price") return r.is_free ? "Free" : (r[c] ? Q.inr(r[c]) : "—");
@@ -429,7 +489,7 @@
     return c === E.fields[0][0] ? "<b>" + esc(r[c]) + "</b>" : esc(r[c]);
   }
   function drawEntity() {
-    var E = ENT[S.tab], cur = null, isP = E.table === "papers";
+    var E = EN(), cur = null, isP = E.table === "papers", isS = E === ENT.psymbols;
     if (S.edit !== null && S.edit !== "new") {
       cur = S.rows.filter(function (r) { return r.id === S.edit; })[0] || null;
       if (!cur) S.edit = null;
@@ -443,9 +503,12 @@
     view.innerHTML = '<div class="head"><h1>' + esc(E.label) + '</h1><span class="headbtns">'
       + (isP ? '<button class="btn sm line" type="button" id="bulk-btn">Upload many PDFs at once</button><input type="file" id="bulk-file" accept="application/pdf,.pdf" multiple hidden>' : "")
       + '<button class="btn sm" type="button" id="e-new">+ Add ' + esc(E.one) + "</button></span></div>"
-      + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every question paper code. On the website a student enters name, roll number, mobile number and city, types the paper code, and the matching PDF downloads directly. '
-        + 'To upload many papers together, name each PDF with its code (for example CET101.pdf) and use "Upload many PDFs at once"; the file name becomes the paper code.</p>'
+      + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every paper code and symbol. On the website a student fills in the details, selects the paper code and the symbol, and the matching PDF downloads directly. '
+        + 'First add your codes and symbols under "Codes &amp; Symbols". To upload many PDFs together, name each file as code-symbol (for example 56Z-Star.pdf, or just 56Z.pdf when there is no symbol) and use "Upload many PDFs at once"; a new code or symbol in a file name is added automatically.</p>'
         + (S.bulkNote ? '<div class="hint bad"><b>These files were not uploaded:</b><br>' + esc(S.bulkNote).replace(/\n/g, "<br>") + "</div>" : "") : "")
+      + (isS ? paperPanel() + '<form class="panel" id="pc-form"><h2>Paper Codes</h2><label>One code per line (for example 56Z). These appear in the "Paper code" list when you add a paper.'
+        + '<textarea id="pc-list" rows="6" spellcheck="false">' + esc(S.codes.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
+        + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
       + (S.rows.length ? S.rows.map(function (r) {
@@ -453,13 +516,13 @@
           + '<td class="acts">'
           // Testimonials mein Publish / Unpublish seedha list se, Edit kholne ki zaroorat nahi.
           + (E.activeLabels ? '<button class="pubbtn' + (r.is_active ? " off" : "") + '" type="button" data-pub="' + r.id + '">' + (r.is_active ? "Unpublish" : "Publish") + "</button>" : "")
-          + (isP ? '<button class="link" type="button" data-copy="' + esc(paperLink(r.code)) + '">Copy link</button>' : "")
+          + (isP ? '<button class="link" type="button" data-copy="' + esc(paperLink(r.code, r.symbol_id)) + '">Copy link</button>' : "")
           + '<button class="link" type="button" data-edit="' + r.id + '">Edit</button><button class="link del" type="button" data-del="' + r.id + '">Delete</button></td></tr>';
       }).join("") : '<tr><td colspan="' + (E.cols.length + 1) + '" class="none">Nothing has been added yet. Use the button above to add one.</td></tr>')
       + "</tbody></table></div>";
   }
   function saveEntity() {
-    var E = ENT[S.tab], data = {}, missing = null, uploads = [], badLink = false;
+    var E = EN(), data = {}, missing = null, uploads = [], badLink = false;
     Object.keys(E.fixed).forEach(function (k) { data[k] = E.fixed[k]; });
     E.fields.forEach(function (f) {
       var el = $("e-" + f[0]);
@@ -478,8 +541,8 @@
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }
     if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
     if (E.table === "papers") {
-      data.code = data.code.replace(/\s+/g, ""); // chhote-bade akshar jaise likhe gaye waise hi rehte hain
-      if (!/^[A-Za-z0-9-]{2,20}$/.test(data.code)) { flash("The paper code must be 2 to 20 characters and may contain only letters, numbers and -.", true); $("e-code").focus(); return; }
+      data.symbol_id = data.symbol_id ? Number(data.symbol_id) : null;
+      if (!data.title) { var sm0 = symOf(data.symbol_id); data.title = T_PAPER + " (" + data.code + (sm0 ? " " + sm0.name : "") + ")"; }
     }
     if (badLink) { flash("The PDF link must start with https://, or choose a file from your computer.", true); return; }
     var btn = $("e-save");
@@ -487,13 +550,13 @@
     var done = function () { btn.disabled = false; btn.textContent = "Save"; };
     Promise.all(uploads.map(function (u) {
       if (u[2] === "pdf") return uploadPdf(u[1], E.folder || data.category || "pdf").then(function (url) { data[u[0]] = url; data.file_size = u[1].size; });
-      return uploadImage(u[1], E.fixed.kind || E.table).then(function (url) { data[u[0]] = url; });
+      return uploadImage(u[1], E.fixed.kind || E.table, E.imgOpts).then(function (url) { data[u[0]] = url; });
     })).then(function () {
       return S.edit === "new" ? sb.from(E.table).insert(data) : sb.from(E.table).update(data).eq("id", S.edit);
     }).then(function (r) {
       if (r.error) {
         done();
-        if (r.error.code === "23505" && E.table === "papers") { flash("This paper code is already used by another paper. Choose a different code.", true); return $("e-code").focus(); }
+        if (r.error.code === "23505" && E.table === "papers") { flash("A paper for this code and symbol already exists. Edit that paper, or choose a different code or symbol.", true); return $("e-code").focus(); }
         return fail(r.error);
       }
       S.edit = null; flash(E.one + " saved."); loadEntity();
@@ -683,7 +746,7 @@
     if (t.dataset.pub) {
       var pid = Number(t.dataset.pub), prow = S.rows.filter(function (x) { return x.id === pid; })[0];
       if (!prow) return;
-      var now = !prow.is_active, PE = ENT[S.tab];
+      var now = !prow.is_active, PE = EN();
       t.disabled = true;
       sb.from(PE.table).update({ is_active: now }).eq("id", pid).then(function (r) {
         if (r.error) { t.disabled = false; return fail(r.error); }
@@ -694,8 +757,9 @@
     }
     if (t.dataset.edit) { S.edit = Number(t.dataset.edit); drawEntity(); return window.scrollTo(0, 0); }
     if (t.dataset.del && window.confirm("Delete this item?")) {
-      var E = ENT[S.tab];
+      var E = EN();
       sb.from(E.table).delete().eq("id", Number(t.dataset.del)).then(function (r) {
+        if (r.error && r.error.code === "23503") return flash("This symbol is used by one or more papers. Delete those papers or change their symbol first.", true);
         if (r.error) return fail(r.error);
         flash(E.one + " deleted."); loadEntity();
       });
@@ -710,6 +774,14 @@
   view.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
+    if (e.target.id === "pc-form") {
+      var codes = parseCodes($("pc-list").value), typed = $("pc-list").value.split(/[\n,]+/).filter(function (x) { return x.trim(); }).length;
+      return sb.from("settings").upsert([{ k: "paper_codes", v: codes.join("\n") }]).then(function (r) {
+        if (r.error) return fail(r.error);
+        S.codes = codes; fillOpts(); $("pc-list").value = codes.join("\n");
+        flash(codes.length + " paper code" + (codes.length === 1 ? "" : "s") + " saved." + (typed > codes.length ? " Repeated codes and codes with other characters (only letters, numbers and - are allowed, 2 to 20 characters) were left out." : ""));
+      });
+    }
     if (e.target.id === "book-form") {
       var bf = $("e-book_image-file").files[0], bbtn = $("book-save"), blink = $("bk-buy").value.trim();
       if (blink && !Q.safeLink(blink)) return flash("The buy link must start with https://", true);
