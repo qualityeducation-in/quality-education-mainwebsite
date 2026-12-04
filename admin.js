@@ -131,7 +131,7 @@
   ];
   var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
 
-  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], leads: [], leadCount: 0, lq: "", bulkNote: "" };
+  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], pq: "", leads: [], leadCount: 0, lq: "", bulkNote: "" };
   var view = $("view");
 
   /* ---------- helpers ---------- */
@@ -411,11 +411,20 @@
   }
 
   /* ---------- courses / tests / reels / results ---------- */
+  function isPapersList() { return EN() === ENT.papers; }
   function loadEntity() {
     var E = EN(), qy = sb.from(E.table).select("*");
     Object.keys(E.fixed).forEach(function (k) { qy = qy.eq(k, E.fixed[k]); });
     qy = E.order ? qy.order(E.order, { ascending: false }) : qy.order("sort").order("id");
-    Promise.all([qy, S.tab === "papers" ? loadPaperMeta() : null]).then(function (res) {
+    // Supabase ek baar mein 1000 row deta hai; papers (code x symbol) isse zyada ho sakte hain, isliye tukdon mein aate hain.
+    var all = !isPapersList() ? qy : (function page(from, acc) {
+      return sb.from("papers").select("*").order("created_at", { ascending: false }).order("id").range(from, from + 999).then(function (r) {
+        if (r.error) return r;
+        acc = acc.concat(r.data || []);
+        return (r.data || []).length === 1000 && acc.length < 20000 ? page(from + 1000, acc) : { data: acc, error: null };
+      });
+    })(0, []);
+    Promise.all([all, S.tab === "papers" ? loadPaperMeta() : null]).then(function (res) {
       var r = res[0];
       if (r.error) return fail(r.error);
       S.rows = r.data || [];
@@ -427,6 +436,17 @@
     var k = f[0], label = esc(f[1]), type = f[2];
     var val = cur ? cur[k] : (k === "is_active" ? true : "");
     if (type === "check") return '<label class="check"><input type="checkbox" id="e-' + k + '"' + (val ? " checked" : "") + "> " + label + "</label>";
+    // Naya paper: ek saath kai symbol tick kar sakte hain; har tick kiye symbol ke liye wahi PDF lag jati hai.
+    if (k === "symbol_id" && !cur && S.syms.length) {
+      return '<div class="full symsel"><span class="lbl">Symbols printed on the paper. Tick one or more; the same PDF is added for every symbol you tick</span>'
+        + '<input type="hidden" id="e-symbol_id" value="">'
+        + '<div class="symtools"><button class="btn sm line" type="button" id="sym-all">Select all</button><button class="btn sm line" type="button" id="sym-none">Clear</button>'
+        + '<input type="search" id="sym-find" placeholder="Search symbol" aria-label="Search symbol"><b id="sym-count">0 selected</b></div>'
+        + '<div class="symgrid" id="sym-grid">' + S.syms.map(function (x) {
+          var u = Q.safeLink(x.image_url);
+          return '<label data-name="' + esc(x.name.toLowerCase()) + '"><input type="checkbox" data-symcheck value="' + x.id + '">' + (u ? '<img src="' + esc(u) + '" alt="">' : "") + "<span>" + esc(x.name) + "</span></label>";
+        }).join("") + "</div><small>Leave all unticked for a paper that has no symbol. If every symbol has its own PDF, use \"Upload many PDFs at once\" instead and name the files code-symbol (for example 57Z-Pen.pdf).</small></div>";
+    }
     if (type === "select") {
       // Option ya to seedha naam hota hai, ya [value, dikhne wala naam].
       var opts = f[3].map(function (o) { return Array.isArray(o) ? o : [o, o]; });
@@ -510,8 +530,14 @@
         + '<textarea id="pc-list" rows="6" spellcheck="false">' + esc(S.codes.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
+      + (isP && S.rows.length > 8 ? '<div class="tools"><input type="search" id="pq" value="' + esc(S.pq) + '" placeholder="Filter by code or symbol (e.g. 57Z)" aria-label="Filter papers"><span class="cnt">' + S.rows.length + " papers in total</span></div>" : "")
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
-      + (S.rows.length ? S.rows.map(function (r) {
+      + (S.rows.length ? S.rows.filter(function (r) {
+        var pq = S.pq.trim().toLowerCase();
+        if (!isP || !pq) return true;
+        var sm1 = symOf(r.symbol_id);
+        return [r.code, sm1 && sm1.name, r.title].some(function (v) { return String(v || "").toLowerCase().indexOf(pq) > -1; });
+      }).map(function (r) {
         return "<tr>" + E.cols.map(function (c) { return "<td>" + cellHtml(E, c, r) + "</td>"; }).join("")
           + '<td class="acts">'
           // Testimonials mein Publish / Unpublish seedha list se, Edit kholne ki zaroorat nahi.
@@ -542,16 +568,28 @@
     if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
     if (E.table === "papers") {
       data.symbol_id = data.symbol_id ? Number(data.symbol_id) : null;
-      if (!data.title) { var sm0 = symOf(data.symbol_id); data.title = T_PAPER + " (" + data.code + (sm0 ? " " + sm0.name : "") + ")"; }
+      var typedTitle = data.title, many = Array.prototype.map.call(view.querySelectorAll("[data-symcheck]:checked"), function (c) { return Number(c.value); });
+      var titleFor = function (sid) { var sm0 = symOf(sid); return typedTitle || T_PAPER + " (" + data.code + (sm0 ? " " + sm0.name : "") + ")"; };
+      data.title = titleFor(data.symbol_id);
     }
     if (badLink) { flash("The PDF link must start with https://, or choose a file from your computer.", true); return; }
-    var btn = $("e-save");
+    var btn = $("e-save"), savedNote = "";
     btn.disabled = true; btn.textContent = uploads.length ? "Uploading…" : "Saving…";
     var done = function () { btn.disabled = false; btn.textContent = "Save"; };
     Promise.all(uploads.map(function (u) {
       if (u[2] === "pdf") return uploadPdf(u[1], E.folder || data.category || "pdf").then(function (url) { data[u[0]] = url; data.file_size = u[1].size; });
       return uploadImage(u[1], E.fixed.kind || E.table, E.imgOpts).then(function (url) { data[u[0]] = url; });
     })).then(function () {
+      if (S.edit === "new" && many && many.length) {
+        // Har tick kiye symbol ki ek line; jo code + symbol pehle se hai wo chhoot jata hai.
+        var fresh = many.filter(function (sid) { return !S.rows.some(function (x) { return x.code === data.code && x.symbol_id === sid; }); });
+        if (!fresh.length) return { error: { code: "23505" } };
+        savedNote = fresh.length + " paper" + (fresh.length === 1 ? "" : "s") + " saved for code " + data.code + "." + (many.length > fresh.length ? " " + (many.length - fresh.length) + " already existed and were left as they are." : "");
+        return sb.from(E.table).insert(fresh.map(function (sid) {
+          var row = {}; Object.keys(data).forEach(function (kk) { row[kk] = data[kk]; });
+          row.symbol_id = sid; row.title = titleFor(sid); return row;
+        }));
+      }
       return S.edit === "new" ? sb.from(E.table).insert(data) : sb.from(E.table).update(data).eq("id", S.edit);
     }).then(function (r) {
       if (r.error) {
@@ -559,7 +597,7 @@
         if (r.error.code === "23505" && E.table === "papers") { flash("A paper for this code and symbol already exists. Edit that paper, or choose a different code or symbol.", true); return $("e-code").focus(); }
         return fail(r.error);
       }
-      S.edit = null; flash(E.one + " saved."); loadEntity();
+      S.edit = null; flash(savedNote || E.one + " saved."); loadEntity();
     }).catch(function (err) { done(); fail(err); });
   }
 
@@ -672,6 +710,11 @@
     });
   }
 
+  function symCount() {
+    var n = view.querySelectorAll("[data-symcheck]:checked").length;
+    $("sym-count").textContent = n + " selected";
+  }
+
   /* ---------- website text ---------- */
   function loadTexts() {
     sb.from("settings").select("*").then(function (r) {
@@ -697,11 +740,20 @@
   });
   view.addEventListener("input", function (e) {
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
+    if (e.target.id === "pq") {
+      S.pq = e.target.value; drawEntity();
+      var box = $("pq"); if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+    }
+    if (e.target.id === "sym-find") {
+      var sq = e.target.value.trim().toLowerCase();
+      view.querySelectorAll("#sym-grid label").forEach(function (l) { l.hidden = !!sq && l.dataset.name.indexOf(sq) < 0; });
+    }
     if (e.target.id === "lq") { S.lq = e.target.value.trim(); $("lead-body").innerHTML = leadRows(); }
   });
   view.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
+    if (t.dataset.symcheck !== undefined) return symCount();
     if (t.id === "bulk-file") { if (t.files.length) bulkUpload(t.files); return; }
     if (t.id === "e-exam") {
       if (t.value === "__new__") { $("e-exam-new").hidden = false; $("e-exam-name").value = ""; $("e-exam-name").focus(); }
@@ -724,6 +776,11 @@
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
     if (t.id === "lead-csv") return leadsCsv(t);
+    if (t.id === "sym-all" || t.id === "sym-none") {
+      // "Select all" sirf wahi symbol tick karta hai jo search ke baad dikh rahe hain.
+      view.querySelectorAll("#sym-grid label").forEach(function (l) { if (!l.hidden) l.querySelector("input").checked = t.id === "sym-all"; });
+      return symCount();
+    }
     if (t.id === "p-toggle") return togglePapers(t);
     if (t.id === "bulk-btn") return $("bulk-file").click();
     if (t.dataset.psub) { S.psub = t.dataset.psub; S.edit = null; return render(); }

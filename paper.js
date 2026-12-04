@@ -51,8 +51,9 @@
       var list = symsFor(c), open = c === openCode && list.length > 0;
       return '<div class="ak-code' + (open ? " open" : "") + '"><button type="button" data-code="' + esc(c) + '"' + (list.length ? ' aria-expanded="' + open + '"' : "")
         + (c === selCode ? ' class="on"' : "") + "><b>" + esc(c) + "</b>" + (list.length ? "<small>" + list.length + " symbol" + (list.length === 1 ? "" : "s") + "</small><i></i>" : "") + "</button>"
+        + (open && list.length > 12 ? '<input class="ak-symfind" type="search" placeholder="Search symbol" aria-label="Search symbol">' : "")
         + (open ? '<div class="ak-symrow">' + list.map(function (o) {
-          return '<button type="button" data-sym="' + o.sid + '"' + (c === selCode && o.sid === symId ? ' class="on"' : "") + ">" + symPic(o) + "<span>" + esc(o.symbol) + "</span></button>";
+          return '<button type="button" data-name="' + esc(String(o.symbol).toLowerCase()) + '" data-sym="' + o.sid + '"' + (c === selCode && o.sid === symId ? ' class="on"' : "") + ">" + symPic(o) + "<span>" + esc(o.symbol) + "</span></button>";
         }).join("") + "</div>" : "") + "</div>";
     }).join("");
   }
@@ -62,6 +63,12 @@
   }
   function choose(code, sid) { selCode = code; symId = sid; say(""); toggleMenu(false); drawPick(); }
   pick.addEventListener("click", function () { toggleMenu(menu.hidden); });
+  // Bahut saare symbol hon to naam likh kar dhoondh sakte hain.
+  menu.addEventListener("input", function (e) {
+    if (!e.target.classList.contains("ak-symfind")) return;
+    var q = e.target.value.trim().toLowerCase();
+    menu.querySelectorAll(".ak-symrow button").forEach(function (b) { b.hidden = !!q && b.dataset.name.indexOf(q) < 0; });
+  });
   menu.addEventListener("click", function (e) {
     e.stopPropagation(); // list dobara banti hai, isliye "bahar click" wali jaanch tak nahi jaane dete
     var b = e.target.closest("button"); if (!b) return;
