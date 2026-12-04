@@ -25,6 +25,15 @@
   $("pp-roll").addEventListener("input", function () { this.value = cleanRoll(this.value); });
   sel.addEventListener("change", function () { sel.classList.toggle("empty", !sel.value); });
 
+  // Admin > Settings mein lagaya hua logo upar dikhta hai; logo na ho to QE wala nishaan.
+  function drawLogo(url) {
+    if (!url) return;
+    var img = $("ak-logo").querySelector("img");
+    if (!img) { $("ak-logo").innerHTML = '<img alt="">'; img = $("ak-logo").firstChild; $("ak-logo").classList.add("has-logo"); }
+    if (img.getAttribute("src") !== url) img.src = url;
+  }
+  try { var lg = JSON.parse(localStorage.getItem("qe_logo") || "null"); if (lg && lg[0]) drawLogo(Q.safeLink(lg[0])); } catch (e) {}
+
   function drawStats() {
     $("ak-stats").innerHTML = Q.pairs(T("paper_stats")).slice(0, 3).map(function (p) {
       return "<div><b>" + esc(p[0]) + "</b><span>" + esc(p[1]) + "</span></div>";
@@ -43,6 +52,7 @@
   function ready(on, codes) {
     Q.applyTexts();
     drawStats();
+    drawLogo(Q.safeLink(Q.SET.logo_url));
     box.placeholder = T("paper_code").replace(/^Select\s+/i, "");
     document.title = T("paper_title") + " | " + T("brand_name");
     var app = Q.safeLink(Q.SET.play_url);

@@ -620,3 +620,25 @@ body.akp{background:#EEF1F6;padding:14px 12px 28px}
 .ak-foot{text-align:center;font-size:.8rem;color:var(--muted);margin-top:14px}
 .ak-foot a{text-decoration:underline}
 @media (max-width:400px){body.akp{padding:8px 8px 20px}.ak{padding:10px 12px 18px}.ak-brand{font-size:1.2rem}}
+
+/* Answer Key page: website ki apni colour theme (navy + saffron) aur upar logo */
+body.akp{background:var(--bg)}
+.ak{border-radius:22px;box-shadow:var(--shadow)}
+.ak-hero{background:radial-gradient(120% 90% at 85% 0%,#2447C4 0%,rgba(36,71,196,0) 60%),linear-gradient(160deg,var(--navy),var(--navy-2));border-radius:16px;padding:22px 16px 20px}
+.ak-logo{display:grid;place-items:center;margin:0 auto 12px;width:max-content}
+.ak-logo .brand-mark{width:60px;height:60px;border-radius:16px;font-size:1.35rem}
+.ak-logo.has-logo{background:#fff;border-radius:16px;padding:8px 12px;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.ak-logo img{display:block;height:58px;max-width:190px;object-fit:contain}
+.ak-tag{color:#C9D3F2}
+.ak-gold{color:var(--saffron-2)}
+.ak-stats b{color:var(--saffron)}
+.ak h2{font-family:var(--display)}
+.ak-form input,.ak-form select{background-color:var(--bg);border-color:var(--line);border-radius:11px}
+.ak-form input:focus,.ak-form select:focus{border-color:var(--sky);background-color:#fff}
+.ak-btn{border-radius:12px;font-family:var(--display);background:linear-gradient(135deg,var(--saffron),var(--saffron-2));box-shadow:0 12px 24px -12px var(--saffron)}
+.ak-btn.line{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.ak-btn.green{background:var(--emerald);box-shadow:0 12px 24px -14px var(--emerald)}
+.ak-more{color:var(--saffron)}
+.ak-tiles a{border-color:var(--line);border-radius:12px;background:#fff}
+.ak-tiles a:hover{border-color:var(--saffron);background:#FFF6EC}
+.ak-tiles svg{color:var(--saffron)}
