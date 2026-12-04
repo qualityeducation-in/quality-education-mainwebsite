@@ -155,6 +155,16 @@
       ["testi_btn","Feedback button","Share Your Feedback"],
       ["testi_form_title","Feedback form heading","Share Your Feedback"],
       ["testi_form_sub","Feedback form description","Your feedback appears on the website after our team reviews it.", true]]],
+    ["Paper Download (top bar and download page)", [
+      ["paper_bar", "Top bar text on the home page", "CET 10+2 question papers of all shifts are now available."],
+      ["paper_bar_btn", "Top bar button", "Download Paper"],
+      ["paper_eyebrow", "Page: small heading", "Free Download"],
+      ["paper_title", "Page: main heading", "Download CET 10+2 Question Paper"],
+      ["paper_sub", "Page: description", "Fill in your details and enter the paper code to download your question paper.", true],
+      ["paper_code", "Page: paper code label", "Paper Code"],
+      ["paper_code_help", "Page: help text under the paper code", "Enter the paper code shared on our Telegram / WhatsApp channel."],
+      ["paper_btn", "Page: download button", "Download Paper"],
+      ["paper_off", "Page: message when paper download is disabled", "Paper download is not available right now. Please check again later."]]],
     ["App Download section", [
       ["app_eyebrow", "Small heading", "Learning On Every Device"],
       ["app_title", "Main heading", "Download Quality Education App"],

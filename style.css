@@ -534,3 +534,30 @@ dialog#fb::backdrop{background:rgba(6,13,43,.75)}
 dialog#fb form.enq{position:relative;box-shadow:none}
 .fb-x{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:50%;border:0;background:var(--bg);font-weight:700}
 @media (max-width:640px){.course.testi{padding:18px}.fb-cta{flex-direction:column;text-align:center;padding:16px}.fb-cta .btn{width:100%}}
+
+/* paper download: top bar + page */
+.pbar{display:flex;justify-content:center;align-items:center;gap:8px 14px;flex-wrap:wrap;text-align:center;background:linear-gradient(90deg,#0A1640,#1B3A9B 55%,#0A1640);color:#fff;font-weight:600;font-size:.95rem;padding:9px 20px}
+.pbar i{font-style:normal;font-family:var(--display);font-weight:800;font-size:.68rem;letter-spacing:.08em;background:var(--emerald);border-radius:6px;padding:2px 8px;animation:pbar-blink 1.6s ease-in-out infinite}
+.pbar b{font-family:var(--display);font-size:.85rem;background:linear-gradient(135deg,var(--saffron),var(--saffron-2));border-radius:999px;padding:4px 16px;white-space:nowrap}
+.pbar:hover b{filter:brightness(1.08)}
+@keyframes pbar-blink{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.pbar i{animation:none}}
+.wrap.paper-wrap{max-width:620px}
+.paper-wrap .title{margin-bottom:24px}
+.paper-wrap .panel{box-shadow:var(--shadow)}
+.paper-sub{color:var(--muted);margin-bottom:18px}
+.paper-form label small{color:var(--muted);font-weight:400;font-size:.82rem}
+.paper-form .code-in{font-family:var(--display);font-weight:700;font-size:1.15rem;letter-spacing:.12em;text-transform:uppercase;background:#FFF6EC;border-color:#FFD2A8}
+.paper-form .btn{width:100%;margin-top:18px}
+.paper-done{text-align:center}
+.paper-done>i{width:60px;height:60px;border-radius:50%;background:#E3F7EE;color:var(--emerald);display:grid;place-items:center;font-size:1.6rem;margin:0 auto 14px}
+.paper-done h3{font-size:1.3rem;overflow-wrap:anywhere}
+.paper-done p{color:var(--muted);margin-top:6px}
+.paper-started{font-size:.93rem}
+.paper-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:20px 0 6px}
+.paper-done .back-link{background:none;border:0;margin:14px 0 0;padding:0}
+@media (max-width:640px){
+  .pbar{font-size:.82rem;padding:7px 12px;gap:6px 10px}
+  .pbar b{font-size:.78rem;padding:3px 12px}
+  .paper-btns .btn{flex:1 1 100%}
+}

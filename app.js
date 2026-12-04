@@ -264,6 +264,7 @@
 
     $("notice-text").textContent = get("notice_text");
     $("notice").hidden = !get("notice_text");
+    $("pbar").hidden = get("paper_on") !== "1"; // Admin > Paper Download se chalu / band hota hai
 
     var social = [["Instagram", "instagram"], ["YouTube", "youtube"], ["Telegram", "telegram"], ["WhatsApp Channel", "whatsapp_channel"],
       ["Facebook", "facebook"], ["Twitter / X", "twitter"], ["LinkedIn", "linkedin"], [T("nav_app"), "play_url"]]

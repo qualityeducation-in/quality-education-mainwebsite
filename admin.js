@@ -54,6 +54,18 @@
         ["is_active", "Show on website", "check"]
       ]
     },
+    papers: {
+      label: "Paper Download", one: "Paper", table: "papers", fixed: {}, order: "created_at", folder: "papers",
+      cols: ["code", "title", "exam_date", "shift", "downloads", "file_url", "is_active"],
+      fields: [
+        ["code", "Paper code (2 to 20 characters: letters, numbers and -)", "text", 20, true],
+        ["title", "Paper title (e.g. CET 10+2 Question Paper)", "text", 100, true],
+        ["exam_date", "Exam date (e.g. 22 February 2026)", "text", 40],
+        ["shift", "Shift (e.g. Shift 1)", "text", 40],
+        ["file_url", "Paper PDF", "pdf", "Choose the paper PDF from your computer (up to 20 MB). If the PDF is hosted elsewhere, such as Google Drive, paste its link in the box above instead.", true],
+        ["is_active", "Available for download", "check"]
+      ]
+    },
     posts: {
       label: "Blog", one: "Blog Post", table: "posts", fixed: {}, order: "created_at", cols: ["title", "created_at", "is_active"],
       hint: "Every post appears on the Blog page of the website, and the latest posts also appear on the home page. The newest post is listed first.",
@@ -106,9 +118,9 @@
       ["instagram", "Instagram"], ["youtube", "YouTube"], ["telegram", "Telegram"], ["whatsapp_channel", "WhatsApp Channel"],
       ["facebook", "Facebook"], ["twitter", "Twitter / X"], ["linkedin", "LinkedIn"]]]
   ];
-  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating" };
+  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads" };
 
-  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "" };
+  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, leads: [], leadCount: 0, lq: "", bulkNote: "" };
   var view = $("view");
 
   /* ---------- helpers ---------- */
@@ -179,7 +191,7 @@
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("[data-tab]"); if (!b) return;
-    S.tab = b.dataset.tab; S.edit = null; drawTabs(); render();
+    S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.bulkNote = ""; drawTabs(); render();
   });
 
   function render() {
@@ -187,6 +199,7 @@
     if (S.tab === "enquiries") loadEnquiries();
     else if (S.tab === "settings") loadSettings();
     else if (S.tab === "texts") loadTexts();
+    else if (S.tab === "papers" && S.psub === "leads") loadLeads();
     else loadEntity();
   }
 
@@ -225,17 +238,118 @@
       + '<button class="btn sm line" type="button" id="csv">Download Excel (CSV)</button></div>'
       + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>Exam</th><th>Interest</th><th>City</th><th>Message</th><th>Status</th><th></th></tr></thead><tbody id="enq-body">' + enqRows() + "</tbody></table></div>";
   }
-  function downloadCsv() {
+  function csvFile(name, rows) {
     // Excel formula injection se bachav: = + - @ se shuru hone wali value ke aage ' lagta hai
     var cell = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var lines = [["Date", "Name", "Mobile", "Exam", "Interest", "City", "Message", "Status"]].concat(filteredEnq().map(function (x) {
-      return [fmtDate(x.created_at), x.name, x.phone, x.exam, x.interest, x.city, x.message, x.status];
-    })).map(function (r) { return r.map(cell).join(","); }).join("\r\n");
+    var lines = rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
     var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + lines], { type: "text/csv;charset=utf-8" }));
-    a.download = "enquiries-" + new Date().toISOString().slice(0, 10) + ".csv";
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines], { type: "text/csv;charset=utf-8" }));
+    a.download = name + "-" + new Date().toISOString().slice(0, 10) + ".csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function downloadCsv() {
+    csvFile("enquiries", [["Date", "Name", "Mobile", "Exam", "Interest", "City", "Message", "Status"]].concat(filteredEnq().map(function (x) {
+      return [fmtDate(x.created_at), x.name, x.phone, x.exam, x.interest, x.city, x.message, x.status];
+    })));
+  }
+
+  /* ---------- paper download: chalu / band, link, bulk upload, students ki list ---------- */
+  function paperLink(code) { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "paper.html" + (code ? "?code=" + encodeURIComponent(code) : ""); }
+  function paperPanel() {
+    return '<div class="panel ppanel"><div class="pstat ' + (S.pon ? "on" : "off") + '"><div><b>Paper download is ' + (S.pon ? "ENABLED" : "DISABLED") + "</b><span>"
+      + (S.pon ? "The download bar is showing at the top of the website and students can download papers."
+        : "The download bar is hidden from the website and the download page is closed.") + "</span></div>"
+      + '<button class="btn sm' + (S.pon ? " line" : "") + '" type="button" id="p-toggle">' + (S.pon ? "Disable" : "Enable") + "</button></div>"
+      + '<div class="plink"><label>Direct link (share this on your channels)<input readonly id="p-link" value="' + esc(paperLink()) + '"></label>'
+      + '<button class="btn sm line" type="button" data-copy="' + esc(paperLink()) + '">Copy Link</button></div>'
+      + '<small class="help">The text of the top bar and the download page can be changed under Website Text &gt; Paper Download.</small></div>'
+      + '<div class="subnav"><button type="button" data-psub="list" class="' + (S.psub === "list" ? "on" : "") + '">Papers</button>'
+      + '<button type="button" data-psub="leads" class="' + (S.psub === "leads" ? "on" : "") + '">Student Downloads (' + S.leadCount + ")</button></div>";
+  }
+  function loadPaperMeta() {
+    return Promise.all([
+      sb.from("settings").select("*").eq("k", "paper_on"),
+      sb.from("paper_leads").select("id", { count: "exact", head: true })
+    ]).then(function (r) {
+      S.pon = !!(r[0].data && r[0].data[0] && r[0].data[0].v === "1");
+      S.leadCount = r[1].count || 0;
+    });
+  }
+  function togglePapers(btn) {
+    var now = !S.pon;
+    btn.disabled = true;
+    sb.from("settings").upsert([{ k: "paper_on", v: now ? "1" : "0" }]).then(function (r) {
+      if (r.error) { btn.disabled = false; return fail(r.error); }
+      S.pon = now;
+      flash(now ? "Paper download enabled. The bar is now showing at the top of the website." : "Paper download disabled. The bar has been removed from the website.");
+      S.psub === "leads" ? drawLeads() : drawEntity();
+    });
+  }
+  // Kai PDF ek saath: file ka naam hi paper ka code ban jata hai (CET101.pdf -> code CET101).
+  function bulkUpload(files) {
+    var list = Array.prototype.slice.call(files), i = 0, ok = 0, skipped = [], seen = {}, btn = $("bulk-btn");
+    S.rows.forEach(function (r) { seen[r.code] = 1; });
+    btn.disabled = true; $("e-new").disabled = true;
+    function next() {
+      if (i >= list.length) {
+        S.bulkNote = skipped.length ? skipped.join("\n") : "";
+        flash(ok + " paper" + (ok === 1 ? "" : "s") + " uploaded." + (skipped.length ? " " + skipped.length + " skipped; see the list below." : ""), !ok && skipped.length > 0);
+        return loadEntity();
+      }
+      var f = list[i++], base = f.name.replace(/\.pdf$/i, "").trim();
+      var code = base.toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      btn.textContent = "Uploading " + i + " / " + list.length + "…";
+      if (code.length < 2 || code.length > 20) { skipped.push(f.name + ": the file name must be 2 to 20 letters or numbers, because it becomes the paper code"); return next(); }
+      if (seen[code]) { skipped.push(f.name + ": code " + code + " already exists"); return next(); }
+      uploadPdf(f, "papers").then(function (url) {
+        return sb.from("papers").insert({ code: code, title: T_PAPER + " (" + code + ")", file_url: url, file_size: f.size });
+      }).then(function (r) {
+        if (r.error) skipped.push(f.name + ": " + (r.error.code === "23505" ? "code " + code + " already exists" : r.error.message));
+        else { ok++; seen[code] = 1; }
+      }).catch(function (err) { skipped.push(f.name + ": " + (err && err.message || "upload failed")); }).then(next);
+    }
+    next();
+  }
+  var T_PAPER = "CET 10+2 Question Paper";
+  function loadLeads() {
+    Promise.all([loadPaperMeta(), sb.from("paper_leads").select("*").order("id", { ascending: false }).limit(1000)]).then(function (r) {
+      if (r[1].error) return fail(r[1].error);
+      S.leads = r[1].data || []; drawLeads();
+    });
+  }
+  function leadRows() {
+    var q = S.lq.toLowerCase();
+    var rows = S.leads.filter(function (x) { return !q || [x.name, x.phone, x.city, x.code].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
+    if (!rows.length) return '<tr><td colspan="6" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
+    return rows.map(function (x) {
+      return '<tr><td class="num">' + fmtDate(x.created_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num"><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
+        + esc(x.city) + "</td><td><b>" + esc(x.code) + "</b></td><td>" + esc(x.paper_title) + "</td></tr>";
+    }).join("");
+  }
+  function drawLeads() {
+    view.innerHTML = '<div class="head"><h1>Paper Download</h1></div>' + paperPanel()
+      + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, mobile, city or code" aria-label="Search">'
+      + '<button class="btn sm line" type="button" id="lead-csv">Download Excel (CSV) of all ' + S.leadCount + "</button></div>"
+      + (S.leadCount > S.leads.length ? '<p class="hint">Showing the latest ' + S.leads.length + " of " + S.leadCount + " downloads. The Excel file contains all of them.</p>" : "")
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>City</th><th>Code</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
+  }
+  // Supabase ek baar mein 1000 row deta hai, isliye poori list tukdon mein aati hai.
+  function leadsCsv(btn) {
+    var all = [], label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Preparing…";
+    var end = function () { btn.disabled = false; btn.textContent = label; };
+    (function page(from) {
+      sb.from("paper_leads").select("*").order("id", { ascending: false }).range(from, from + 999).then(function (r) {
+        if (r.error) { end(); return fail(r.error); }
+        all = all.concat(r.data || []);
+        if ((r.data || []).length === 1000 && all.length < 200000) return page(from + 1000);
+        csvFile("paper-downloads", [["Date", "Name", "Mobile", "City", "Paper Code", "Paper"]].concat(all.map(function (x) {
+          return [fmtDate(x.created_at), x.name, x.phone, x.city, x.code, x.paper_title];
+        })));
+        end();
+      });
+    })(0);
   }
 
   /* ---------- courses / tests / reels / results ---------- */
@@ -243,7 +357,8 @@
     var E = ENT[S.tab], qy = sb.from(E.table).select("*");
     Object.keys(E.fixed).forEach(function (k) { qy = qy.eq(k, E.fixed[k]); });
     qy = E.order ? qy.order(E.order, { ascending: false }) : qy.order("sort").order("id");
-    qy.then(function (r) {
+    Promise.all([qy, E.table === "papers" ? loadPaperMeta() : null]).then(function (res) {
+      var r = res[0];
       if (r.error) return fail(r.error);
       S.rows = r.data || [];
       if (S.tab === "testimonials") { S.pending = S.rows.filter(function (x) { return !x.is_active; }).length; drawTabs(); }
@@ -314,7 +429,7 @@
     return c === E.fields[0][0] ? "<b>" + esc(r[c]) + "</b>" : esc(r[c]);
   }
   function drawEntity() {
-    var E = ENT[S.tab], cur = null;
+    var E = ENT[S.tab], cur = null, isP = E.table === "papers";
     if (S.edit !== null && S.edit !== "new") {
       cur = S.rows.filter(function (r) { return r.id === S.edit; })[0] || null;
       if (!cur) S.edit = null;
@@ -325,7 +440,12 @@
         + E.fields.map(function (f) { return fieldHtml(f, cur); }).join("")
         + '</div><button class="btn" type="submit" id="e-save">Save</button> <button class="btn line" type="button" id="e-cancel">Cancel</button></form>';
     }
-    view.innerHTML = '<div class="head"><h1>' + esc(E.label) + '</h1><button class="btn sm" type="button" id="e-new">+ Add ' + esc(E.one) + "</button></div>"
+    view.innerHTML = '<div class="head"><h1>' + esc(E.label) + '</h1><span class="headbtns">'
+      + (isP ? '<button class="btn sm line" type="button" id="bulk-btn">Upload many PDFs at once</button><input type="file" id="bulk-file" accept="application/pdf,.pdf" multiple hidden>' : "")
+      + '<button class="btn sm" type="button" id="e-new">+ Add ' + esc(E.one) + "</button></span></div>"
+      + (isP ? paperPanel() + '<p class="hint">Give every paper its own code and share the codes on your channels. A student enters name, mobile number, city and the code, and the matching paper downloads directly. '
+        + 'To upload many papers together, name each PDF with its code (for example CET101.pdf) and use "Upload many PDFs at once"; the file name becomes the paper code.</p>'
+        + (S.bulkNote ? '<div class="hint bad"><b>These files were not uploaded:</b><br>' + esc(S.bulkNote).replace(/\n/g, "<br>") + "</div>" : "") : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
       + (S.rows.length ? S.rows.map(function (r) {
@@ -333,6 +453,7 @@
           + '<td class="acts">'
           // Testimonials mein Publish / Unpublish seedha list se, Edit kholne ki zaroorat nahi.
           + (E.activeLabels ? '<button class="pubbtn' + (r.is_active ? " off" : "") + '" type="button" data-pub="' + r.id + '">' + (r.is_active ? "Unpublish" : "Publish") + "</button>" : "")
+          + (isP ? '<button class="link" type="button" data-copy="' + esc(paperLink(r.code)) + '">Copy link</button>' : "")
           + '<button class="link" type="button" data-edit="' + r.id + '">Edit</button><button class="link del" type="button" data-del="' + r.id + '">Delete</button></td></tr>';
       }).join("") : '<tr><td colspan="' + (E.cols.length + 1) + '" class="none">Nothing has been added yet. Use the button above to add one.</td></tr>')
       + "</tbody></table></div>";
@@ -356,17 +477,25 @@
     });
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }
     if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
+    if (E.table === "papers") {
+      data.code = data.code.toUpperCase().replace(/\s+/g, "");
+      if (!/^[A-Z0-9-]{2,20}$/.test(data.code)) { flash("The paper code must be 2 to 20 characters and may contain only letters, numbers and -.", true); $("e-code").focus(); return; }
+    }
     if (badLink) { flash("The PDF link must start with https://, or choose a file from your computer.", true); return; }
     var btn = $("e-save");
     btn.disabled = true; btn.textContent = uploads.length ? "Uploading…" : "Saving…";
     var done = function () { btn.disabled = false; btn.textContent = "Save"; };
     Promise.all(uploads.map(function (u) {
-      if (u[2] === "pdf") return uploadPdf(u[1], data.category || "pdf").then(function (url) { data[u[0]] = url; data.file_size = u[1].size; });
+      if (u[2] === "pdf") return uploadPdf(u[1], E.folder || data.category || "pdf").then(function (url) { data[u[0]] = url; data.file_size = u[1].size; });
       return uploadImage(u[1], E.fixed.kind || E.table).then(function (url) { data[u[0]] = url; });
     })).then(function () {
       return S.edit === "new" ? sb.from(E.table).insert(data) : sb.from(E.table).update(data).eq("id", S.edit);
     }).then(function (r) {
-      if (r.error) { done(); return fail(r.error); }
+      if (r.error) {
+        done();
+        if (r.error.code === "23505" && E.table === "papers") { flash("This paper code is already used by another paper. Choose a different code.", true); return $("e-code").focus(); }
+        return fail(r.error);
+      }
       S.edit = null; flash(E.one + " saved."); loadEntity();
     }).catch(function (err) { done(); fail(err); });
   }
@@ -505,10 +634,12 @@
   });
   view.addEventListener("input", function (e) {
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
+    if (e.target.id === "lq") { S.lq = e.target.value.trim(); $("lead-body").innerHTML = leadRows(); }
   });
   view.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
+    if (t.id === "bulk-file") { if (t.files.length) bulkUpload(t.files); return; }
     if (t.id === "e-exam") {
       if (t.value === "__new__") { $("e-exam-new").hidden = false; $("e-exam-name").value = ""; $("e-exam-name").focus(); }
       else { t.dataset.prev = t.value; $("e-exam-new").hidden = true; }
@@ -529,6 +660,16 @@
   view.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
+    if (t.id === "lead-csv") return leadsCsv(t);
+    if (t.id === "p-toggle") return togglePapers(t);
+    if (t.id === "bulk-btn") return $("bulk-file").click();
+    if (t.dataset.psub) { S.psub = t.dataset.psub; S.edit = null; return render(); }
+    if (t.dataset.copy) {
+      var link = t.dataset.copy, copied = function () { flash("Link copied: " + link); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(copied, function () { window.prompt("Copy this link:", link); });
+      else window.prompt("Copy this link:", link);
+      return;
+    }
     if (t.id === "e-exam-cancel") { $("e-exam").value = $("e-exam").dataset.prev; $("e-exam-new").hidden = true; return; }
     if (t.id === "e-exam-add") return addExam();
     if (t.dataset.clearImg) {
