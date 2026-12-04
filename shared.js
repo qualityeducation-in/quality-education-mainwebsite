@@ -165,7 +165,6 @@
       ["paper_stats", "Page: three numbers (one per line: number|label)", "8 लाख+|YouTube Subscribers\n30 लाख+|Social Media Reach\n144|Paper Codes", true],
       ["paper_form_title", "Page: form heading", "अपनी जानकारी भरें"],
       ["paper_code", "Page: paper code list", "Select Question Paper Code"],
-      ["paper_sym", "Page: line above the symbols", "Select the symbol printed on your question paper"],
       ["paper_btn", "Page: main button", "अपनी ANSWER KEY देखें"],
       ["paper_note", "Page: line under the button", "Free Access | Expert-Prepared Answer Keys"],
       ["paper_next", "Page: heading above Video Courses / Test Series / Books", "Quality Education के साथ करें अगली परीक्षा की तैयारी"],

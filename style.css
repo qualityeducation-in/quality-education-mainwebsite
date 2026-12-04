@@ -651,3 +651,25 @@ body.akp{background:var(--bg)}
 .ak-syms button img{width:34px;height:34px;object-fit:contain;display:block}
 .ak-syms button:hover{border-color:var(--saffron)}
 .ak-syms button[aria-checked="true"]{border-color:var(--saffron);background:#FFF1E4;box-shadow:0 0 0 2px var(--saffron)}
+
+/* Answer Key page: ek hi dropdown jisme code ke andar uske symbol khulte hain */
+.ak-pick{position:relative}
+#pp-pick{display:flex;align-items:center;width:100%;min-height:48px;padding:10px 38px 10px 12px;text-align:left;font-size:1rem;color:var(--ink);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235B6685' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;border:1.5px solid var(--line);border-radius:11px}
+#pp-pick.empty{color:#7A8499}
+#pp-pick[aria-expanded="true"]{border-color:var(--sky);background-color:#fff}
+#pp-pick-text{display:flex;align-items:center;gap:10px;min-width:0}
+#pp-pick-text b{font-family:var(--display);font-size:1.05rem}
+#pp-pick-text img{width:26px;height:26px;object-fit:contain}
+#pp-menu{margin-top:6px;border:1.5px solid var(--line);border-radius:11px;background:#fff;max-height:340px;overflow:auto;box-shadow:var(--shadow)}
+.ak-code+.ak-code{border-top:1px solid var(--line)}
+.ak-code>button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;background:none;border:0;text-align:left;color:var(--ink)}
+.ak-code>button b{font-family:var(--display);font-size:1.02rem}
+.ak-code>button small{color:var(--muted);font-size:.8rem;margin-left:auto}
+.ak-code>button i{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+.ak-code.open>button{background:#FFF6EC}
+.ak-code.open>button i{transform:rotate(45deg)}
+.ak-code>button:hover,.ak-code>button.on{background:#FFF1E4}
+.ak-symrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding:10px 12px 14px;background:#FFFBF6}
+.ak-symrow button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:72px;padding:8px 6px;background:#fff;border:1.5px solid var(--line);border-radius:10px;font-weight:600;font-size:.86rem;color:var(--ink);overflow-wrap:anywhere}
+.ak-symrow button img{width:32px;height:32px;object-fit:contain;display:block}
+.ak-symrow button:hover,.ak-symrow button.on{border-color:var(--saffron);box-shadow:0 0 0 2px var(--saffron)}

@@ -2,8 +2,8 @@
 (function () {
   var Q = window.QE, sb = Q.sb, T = Q.T, esc = Q.esc;
   var $ = function (id) { return document.getElementById(id); };
-  var form = $("pp-form"), msg = $("pp-msg"), btn = $("pp-btn"), sel = $("pp-code-sel"), box = $("pp-code");
-  var KEY = "qe_paper_user", useList = false, OPTS = [], symId = null;
+  var form = $("pp-form"), msg = $("pp-msg"), btn = $("pp-btn"), pick = $("pp-pick"), menu = $("pp-menu"), box = $("pp-code");
+  var KEY = "qe_paper_user", useList = false, OPTS = [], CODES = [], selCode = "", symId = null, openCode = "";
 
   $("year").textContent = new Date().getFullYear();
   function say(text, ok) { msg.textContent = text; msg.className = "msg " + (ok ? "ok" : "err"); }
@@ -25,12 +25,6 @@
   box.addEventListener("input", function () { this.value = cleanCode(this.value); });
   $("pp-phone").addEventListener("input", function () { this.value = cleanPhone(this.value); });
   $("pp-roll").addEventListener("input", function () { this.value = cleanRoll(this.value); });
-  sel.addEventListener("change", function () { sel.classList.toggle("empty", !sel.value); symId = null; drawSyms(); say(""); });
-  $("pp-sym-list").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-sym]"); if (!b) return;
-    symId = Number(b.dataset.sym); drawSyms(); say("");
-  });
-
   // Admin > Settings mein lagaya hua logo upar dikhta hai; logo na ho to QE wala nishaan.
   function drawLogo(url) {
     if (!url) return;
@@ -45,31 +39,57 @@
       return "<div><b>" + esc(p[0]) + "</b><span>" + esc(p[1]) + "</span></div>";
     }).join("");
   }
-  // Chune hue code ke symbol (jo us code ke paper par chhape hain). Symbol na ho to yeh hissa nahi dikhta.
+  /* Ek hi dropdown: pehle paper code, code dabate hi usi ke andar uske saare symbol khulte hain. */
   function symsFor(code) { return OPTS.filter(function (o) { return o.code === code && o.sid; }); }
-  function drawSyms() {
-    var list = symsFor(sel.value);
-    if (list.length === 1) symId = list[0].sid; // ek hi symbol ho to wahi chun liya jata hai
-    $("pp-syms").hidden = !list.length;
-    $("pp-sym-list").innerHTML = list.map(function (o) {
-      var img = Q.safeLink(o.image);
-      return '<button type="button" role="radio" aria-checked="' + (o.sid === symId) + '" data-sym="' + o.sid + '">'
-        + (img ? '<img src="' + esc(img) + '" alt="">' : "") + "<span>" + esc(o.symbol) + "</span></button>";
+  function symPic(o) { var u = Q.safeLink(o.image); return u ? '<img src="' + esc(u) + '" alt="">' : ""; }
+  function drawPick() {
+    var chosen = OPTS.filter(function (o) { return o.code === selCode && (o.sid || null) === symId; })[0];
+    $("pp-pick-text").innerHTML = chosen ? "<b>" + esc(chosen.code) + "</b>" + (chosen.sid ? symPic(chosen) + "<span>" + esc(chosen.symbol) + "</span>" : "")
+      : esc(T("paper_code"));
+    pick.classList.toggle("empty", !chosen);
+    menu.innerHTML = CODES.map(function (c) {
+      var list = symsFor(c), open = c === openCode && list.length > 0;
+      return '<div class="ak-code' + (open ? " open" : "") + '"><button type="button" data-code="' + esc(c) + '"' + (list.length ? ' aria-expanded="' + open + '"' : "")
+        + (c === selCode ? ' class="on"' : "") + "><b>" + esc(c) + "</b>" + (list.length ? "<small>" + list.length + " symbol" + (list.length === 1 ? "" : "s") + "</small><i></i>" : "") + "</button>"
+        + (open ? '<div class="ak-symrow">' + list.map(function (o) {
+          return '<button type="button" data-sym="' + o.sid + '"' + (c === selCode && o.sid === symId ? ' class="on"' : "") + ">" + symPic(o) + "<span>" + esc(o.symbol) + "</span></button>";
+        }).join("") + "</div>" : "") + "</div>";
     }).join("");
   }
+  function toggleMenu(open) {
+    menu.hidden = !open; pick.setAttribute("aria-expanded", String(open));
+    if (open) { if (selCode) openCode = selCode; drawPick(); }
+  }
+  function choose(code, sid) { selCode = code; symId = sid; say(""); toggleMenu(false); drawPick(); }
+  pick.addEventListener("click", function () { toggleMenu(menu.hidden); });
+  menu.addEventListener("click", function (e) {
+    e.stopPropagation(); // list dobara banti hai, isliye "bahar click" wali jaanch tak nahi jaane dete
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.sym) return choose(openCode, Number(b.dataset.sym));
+    var list = symsFor(b.dataset.code);
+    if (!list.length) return choose(b.dataset.code, null);          // is code ka koi symbol nahi
+    openCode = openCode === b.dataset.code ? "" : b.dataset.code;   // code khulta / band hota hai
+    drawPick();
+    var row = menu.querySelector(".ak-code.open");
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+  });
+  document.addEventListener("click", function (e) { if (!menu.hidden && !e.target.closest("#pp-pick-wrap")) toggleMenu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); pick.focus(); } });
+
   // Paper code ki list (56Z, 51F ... sahi kram mein), har code ek baar.
   function drawCodes() {
-    var codes = [];
-    OPTS.forEach(function (o) { if (codes.indexOf(o.code) < 0) codes.push(o.code); });
-    codes.sort(function (a, b) { return a.localeCompare(b, "en", { numeric: true }); });
-    var pick = codes.filter(function (c) { return c === linkCode; })[0] || codes.filter(function (c) { return c.toLowerCase() === linkCode.toLowerCase(); })[0] || "";
-    sel.innerHTML = '<option value="">' + esc(T("paper_code")) + "</option>" + codes.map(function (c) {
-      return '<option value="' + esc(c) + '"' + (c === pick ? " selected" : "") + ">" + esc(c) + "</option>";
-    }).join("");
-    sel.classList.toggle("empty", !sel.value);
-    useList = true; sel.hidden = false; box.hidden = true;
-    if (pick && symsFor(pick).some(function (o) { return o.sid === linkSym; })) symId = linkSym;
-    drawSyms();
+    CODES = [];
+    OPTS.forEach(function (o) { if (CODES.indexOf(o.code) < 0) CODES.push(o.code); });
+    CODES.sort(function (a, b) { return a.localeCompare(b, "en", { numeric: true }); });
+    var first = CODES.filter(function (c) { return c === linkCode; })[0] || CODES.filter(function (c) { return linkCode && c.toLowerCase() === linkCode.toLowerCase(); })[0] || "";
+    useList = true; $("pp-pick-wrap").hidden = false; box.hidden = true;
+    if (first) {
+      var list = symsFor(first);
+      if (!list.length) { selCode = first; symId = null; }
+      else if (list.some(function (o) { return o.sid === linkSym; })) { selCode = first; symId = linkSym; }
+      else { toggleMenu(true); openCode = first; } // link mein sirf code tha: dropdown usi code par khula milta hai
+    }
+    drawPick();
   }
 
   function ready(on, opts) {
@@ -114,14 +134,20 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var name = $("pp-name").value.trim(), roll = cleanRoll($("pp-roll").value), phone = cleanPhone($("pp-phone").value), city = $("pp-city").value.trim();
-    var code = useList ? sel.value : cleanCode(box.value);
+    var code = useList ? selCode : cleanCode(box.value);
     if (name.length < 2) { $("pp-name").focus(); return say(ERR.name); }
     if (!/^[A-Z0-9\/-]{3,20}$/.test(roll)) { $("pp-roll").focus(); return say(ERR.roll); }
     if (!/^[6-9]\d{9}$/.test(phone)) { $("pp-phone").focus(); return say(ERR.phone); }
     if (city.length < 2) { $("pp-city").focus(); return say(ERR.city); }
-    if (code.length < 2) { (useList ? sel : box).focus(); return say(useList ? "Please select your question paper code." : "Please enter your question paper code."); }
-    var needSym = useList && symsFor(code).length > 0;
-    if (needSym && !symId) { $("pp-syms").scrollIntoView({ block: "center" }); return say("Please select the symbol printed on your question paper."); }
+    var needSym = false;
+    if (useList) {
+      if (!selCode) {
+        toggleMenu(true); pick.focus();
+        return say(openCode && symsFor(openCode).length ? "Please select the symbol printed on your question paper." : "Please select your question paper code.");
+      }
+      needSym = symsFor(selCode).length > 0;
+      if (needSym && !symId) { toggleMenu(true); return say("Please select the symbol printed on your question paper."); }
+    } else if (code.length < 2) { box.focus(); return say("Please enter your question paper code."); }
     if ($("pp-web").value) return say(ERR.code); // honeypot: bots yeh field bharte hain
 
     btn.disabled = true; say("");
@@ -138,7 +164,7 @@
   });
 
   $("pp-more").addEventListener("click", function () {
-    box.value = ""; sel.value = ""; sel.classList.add("empty"); symId = null; drawSyms(); say(""); show("pp-form"); (useList ? sel : box).focus();
+    box.value = ""; selCode = ""; symId = null; openCode = ""; drawPick(); say(""); show("pp-form"); (useList ? pick : box).focus();
     history.replaceState(null, "", "paper.html");
   });
 
