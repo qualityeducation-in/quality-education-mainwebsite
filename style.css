@@ -1,6 +1,6 @@
 /* Layout idea: night-sky navy hero and bands, saffron for every action, emerald only for "live/free/selected". Single light theme by choice. */
 :root{
-  color-scheme:light;
+  color-scheme:only light; /* phone ke dark mode mein bhi site apne asli rang mein dikhe */
   --navy:#0A1640; --navy-2:#122463; --ink:#0F1B3D; --muted:#5B6685; --bg:#F5F7FC; --card:#FFFFFF; --line:#E1E6F2;
   --saffron:#FF6A13; --saffron-2:#FFB020; --emerald:#0FA968; --sky:#2F6BFF; --rose:#E0355E;
   --display:"Sora","Hind",system-ui,sans-serif; --body:"Hind","Noto Sans Devanagari",system-ui,sans-serif;
