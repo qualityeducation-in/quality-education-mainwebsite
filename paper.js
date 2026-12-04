@@ -8,7 +8,8 @@
   $("year").textContent = new Date().getFullYear();
   function say(text, ok) { msg.textContent = text; msg.className = "msg " + (ok ? "ok" : "err"); }
   function show(id) { ["pp-wait", "pp-off", "pp-form", "pp-done"].forEach(function (x) { $(x).hidden = x !== id; }); }
-  function cleanCode(v) { return String(v || "").toUpperCase().replace(/\s+/g, "").slice(0, 20); }
+  // Code jaisa likha gaya waisa hi rehta hai (Az2hds), sirf khaali jagah hatti hai.
+  function cleanCode(v) { return String(v || "").replace(/\s+/g, "").slice(0, 20); }
   // "+91 98765 43210" jaisa paste kiya hua number bhi sahi 10 ank ban jata hai.
   function cleanPhone(v) { v = String(v || "").replace(/\D/g, ""); return v.length > 10 ? v.slice(-10) : v; }
   function cleanRoll(v) { return String(v || "").toUpperCase().replace(/\s+/g, "").slice(0, 20); }

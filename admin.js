@@ -58,7 +58,7 @@
       label: "Paper Download", one: "Paper", table: "papers", fixed: {}, order: "created_at", folder: "papers",
       cols: ["code", "title", "exam_date", "shift", "downloads", "file_url", "is_active"],
       fields: [
-        ["code", "Paper code (2 to 20 characters: letters, numbers and -)", "text", 20, true],
+        ["code", "Paper code (2 to 20 characters: letters, numbers and -). Capital and small letters are kept exactly as you type them, e.g. Az2hds", "text", 20, true],
         ["title", "Title (e.g. CET Answer Key 2026)", "text", 100, true],
         ["exam_date", "Exam date (e.g. 22 February 2026)", "text", 40],
         ["shift", "Shift (e.g. Shift 1)", "text", 40],
@@ -298,7 +298,7 @@
         return loadEntity();
       }
       var f = list[i++], base = f.name.replace(/\.pdf$/i, "").trim();
-      var code = base.toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      var code = base.replace(/\s+/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
       btn.textContent = "Uploading " + i + " / " + list.length + "…";
       if (code.length < 2 || code.length > 20) { skipped.push(f.name + ": the file name must be 2 to 20 letters or numbers, because it becomes the paper code"); return next(); }
       if (seen[code]) { skipped.push(f.name + ": code " + code + " already exists"); return next(); }
@@ -478,8 +478,8 @@
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }
     if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
     if (E.table === "papers") {
-      data.code = data.code.toUpperCase().replace(/\s+/g, "");
-      if (!/^[A-Z0-9-]{2,20}$/.test(data.code)) { flash("The paper code must be 2 to 20 characters and may contain only letters, numbers and -.", true); $("e-code").focus(); return; }
+      data.code = data.code.replace(/\s+/g, ""); // chhote-bade akshar jaise likhe gaye waise hi rehte hain
+      if (!/^[A-Za-z0-9-]{2,20}$/.test(data.code)) { flash("The paper code must be 2 to 20 characters and may contain only letters, numbers and -.", true); $("e-code").focus(); return; }
     }
     if (badLink) { flash("The PDF link must start with https://, or choose a file from your computer.", true); return; }
     var btn = $("e-save");
