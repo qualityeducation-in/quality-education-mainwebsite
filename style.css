@@ -676,3 +676,6 @@ body.akp{background:var(--bg)}
 .ak-symfind{display:block;width:calc(100% - 24px);margin:10px 12px 0;min-height:42px;background:#fff!important}
 .ak-symrow{max-height:300px;overflow:auto}
 #pp-menu{max-height:none}
+.ak-btn.share{background:var(--navy);box-shadow:0 12px 24px -14px var(--navy)}
+.ak-btn.share svg{font-size:1.1rem}
+.ak-shared{text-align:center;margin:0}

@@ -64,6 +64,8 @@
     <input id="pp-code" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Question Paper Code" aria-label="Question Paper Code">
     <button class="ak-btn" type="submit" id="pp-btn"><span data-t="paper_btn">अपनी ANSWER KEY देखें</span> &#8594;</button>
     <p class="msg" id="pp-msg" role="status"></p>
+    <button class="ak-btn share" type="button" data-share><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4"/></svg> <span data-t="paper_share_btn">दोस्तों के साथ Share करें</span></button>
+    <p class="msg ok ak-shared" role="status" hidden></p>
     <p class="ak-note" data-t="paper_note">Free Access | Expert-Prepared Answer Keys</p>
   </form>
 
@@ -74,15 +76,17 @@
     <p class="ak-started" id="pp-started">Your download has started. If it did not start, use the button below.</p>
     <a class="ak-btn" id="pp-dl" href="#">Download PDF</a>
     <a class="ak-btn line" id="pp-view" href="#" target="_blank" rel="noopener">View PDF</a>
+    <button class="ak-btn share" type="button" data-share><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4"/></svg> <span data-t="paper_share_btn">दोस्तों के साथ Share करें</span></button>
+    <p class="msg ok ak-shared" role="status" hidden></p>
     <button class="ak-more" type="button" id="pp-more">&#8592; Check another paper code</button>
   </div>
 
   <div class="ak-next">
     <h2 data-t="paper_next">Quality Education के साथ करें अगली परीक्षा की तैयारी</h2>
     <div class="ak-tiles">
-      <a href="all.html?type=courses"><svg class="i"><use href="#i-screen"/></svg><span>Video Courses</span></a>
-      <a href="all.html?type=tests"><svg class="i"><use href="#i-test"/></svg><span>Test Series</span></a>
-      <a href="all.html?type=books"><svg class="i"><use href="#i-book"/></svg><span>Books</span></a>
+      <a href="all.html?type=courses"><svg class="i"><use href="#i-screen"/></svg><span data-t="paper_tile1">Video Courses</span></a>
+      <a href="all.html?type=tests"><svg class="i"><use href="#i-test"/></svg><span data-t="paper_tile2">Test Series</span></a>
+      <a href="all.html?type=books"><svg class="i"><use href="#i-book"/></svg><span data-t="paper_tile3">Books</span></a>
     </div>
     <a class="ak-btn green" id="ak-app" href="index.html#app-download"><svg class="i"><use href="#i-mobile"/></svg> <span data-t="paper_app_btn">Download Quality Education App</span></a>
     <p class="ak-foot">© <span id="year">2026</span> <span data-t="brand_name">Quality Education</span> · <a href="index.html">Visit Website</a></p>

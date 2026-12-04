@@ -104,6 +104,9 @@
     drawStats();
     drawLogo(Q.safeLink(Q.SET.logo_url));
     box.placeholder = T("paper_code").replace(/^Select\s+/i, "");
+    [["pp-name", "paper_ph_name"], ["pp-roll", "paper_ph_roll"], ["pp-phone", "paper_ph_phone"], ["pp-city", "paper_ph_city"]].forEach(function (p) {
+      $(p[0]).placeholder = T(p[1]); $(p[0]).setAttribute("aria-label", T(p[1]));
+    });
     document.title = T("paper_title") + " | " + T("brand_name");
     var app = Q.safeLink(Q.SET.play_url);
     if (app) { $("ak-app").href = app; $("ak-app").target = "_blank"; $("ak-app").rel = "noopener"; }
@@ -168,6 +171,27 @@
     }).catch(function () {
       say("The answer key could not be loaded. Please check your internet connection and try again.");
     }).then(function () { btn.disabled = false; });
+  });
+
+  // Share button: phone par share ki list khulti hai (WhatsApp, Telegram...); computer par link copy ho jata hai.
+  var shareUrl = location.origin + location.pathname;
+  function shared(text) {
+    document.querySelectorAll(".ak-shared").forEach(function (el) { el.textContent = text; el.hidden = !text; });
+    if (text) setTimeout(function () { shared(""); }, 5000);
+  }
+  function copyLink() {
+    var done = function () { shared("Link copied. Paste it in WhatsApp or Telegram to share."); };
+    var manual = function () { window.prompt("Copy this link:", shareUrl); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(T("paper_share_msg") + "\n" + shareUrl).then(done, manual);
+    else manual();
+  }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("[data-share]")) return;
+    if (navigator.share) {
+      navigator.share({ title: T("paper_title"), text: T("paper_share_msg"), url: shareUrl }).catch(function (err) {
+        if (!err || err.name !== "AbortError") copyLink(); // student ne khud band kiya ho to kuch nahi
+      });
+    } else copyLink();
   });
 
   $("pp-more").addEventListener("click", function () {

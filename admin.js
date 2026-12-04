@@ -214,6 +214,7 @@
     else if (S.tab === "settings") loadSettings();
     else if (S.tab === "texts") loadTexts();
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
+    else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
     else loadEntity();
   }
 
@@ -297,9 +298,10 @@
       + '<button class="btn sm' + (S.pon ? " line" : "") + '" type="button" id="p-toggle">' + (S.pon ? "Disable" : "Enable") + "</button></div>"
       + '<div class="plink"><label>Direct link (share this on your channels)<input readonly id="p-link" value="' + esc(paperLink()) + '"></label>'
       + '<button class="btn sm line" type="button" data-copy="' + esc(paperLink()) + '">Copy Link</button></div>'
-      + '<small class="help">The text of the top bar and the download page can be changed under Website Text &gt; Paper Download.</small></div>'
+      + '<small class="help">To change the words on the top bar and the Answer Key page, open "Page Text" below.</small></div>'
       + '<div class="subnav"><button type="button" data-psub="list" class="' + (S.psub === "list" ? "on" : "") + '">Papers</button>'
       + '<button type="button" data-psub="symbols" class="' + (S.psub === "symbols" ? "on" : "") + '">Codes &amp; Symbols</button>'
+      + '<button type="button" data-psub="texts" class="' + (S.psub === "texts" ? "on" : "") + '">Page Text</button>'
       + '<button type="button" data-psub="leads" class="' + (S.psub === "leads" ? "on" : "") + '">Student Downloads (' + S.leadCount + ")</button></div>";
   }
   function loadPaperMeta() {
@@ -324,7 +326,7 @@
       if (r.error) { btn.disabled = false; return fail(r.error); }
       S.pon = now;
       flash(now ? "Paper download enabled. The bar is now showing at the top of the website." : "Paper download disabled. The bar has been removed from the website.");
-      S.psub === "leads" ? drawLeads() : drawEntity();
+      S.psub === "leads" ? drawLeads() : S.psub === "texts" ? loadPaperTexts() : drawEntity();
     });
   }
   // Kai PDF ek saath: file ka naam batata hai kaunsa code aur kaunsa symbol (56Z-Star.pdf -> code 56Z, symbol Star).
@@ -715,6 +717,28 @@
     $("sym-count").textContent = n + " selected";
   }
 
+  /* ---------- Paper Download > Page Text: Answer Key page aur top bar ke saare shabd ---------- */
+  function paperTextGroup() { return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "paper_title"; }); })[0]; }
+  function textField(f, s, pre) {
+    var val = (s["t_" + f[0]] || "").trim() || f[2], long = f[3] || f[2].length > 60;
+    return '<label class="' + (long ? "full" : "") + '">' + esc(cap(f[1].replace(/^Page: /, ""))) + (long
+      ? '<textarea id="' + pre + f[0] + '" rows="' + (f[0] === "paper_stats" ? 3 : 2) + '" maxlength="400">' + esc(val) + "</textarea>"
+      : '<input id="' + pre + f[0] + '" maxlength="120" value="' + esc(val) + '">') + "</label>";
+  }
+  function loadPaperTexts() {
+    Promise.all([sb.from("settings").select("*"), loadPaperMeta()]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      var s = {}, g = paperTextGroup();
+      (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
+      var bar = g[1].filter(function (f) { return /^paper_bar/.test(f[0]); }), page = g[1].filter(function (f) { return !/^paper_bar/.test(f[0]); });
+      view.innerHTML = '<div class="head"><h1>Paper Download</h1></div>' + paperPanel()
+        + '<p class="hint">Change any words shown on the top bar and on the Answer Key page. Leave a box empty and save to bring back its original text. The three numbers are written one per line as number|label (for example 144|Paper Codes).</p>'
+        + '<form id="pt-form"><div class="panel"><h2>Top bar on the home page</h2><div class="fields">' + bar.map(function (f) { return textField(f, s, "pt-"); }).join("") + "</div></div>"
+        + '<div class="panel"><h2>Answer Key page (from top to bottom)</h2><div class="fields">' + page.map(function (f) { return textField(f, s, "pt-"); }).join("") + "</div></div>"
+        + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(paperLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
+    });
+  }
+
   /* ---------- website text ---------- */
   function loadTexts() {
     sb.from("settings").select("*").then(function (r) {
@@ -864,6 +888,13 @@
         if (r.error) throw r.error;
         flash("Logo saved. Refresh the website to see the change."); loadSettings();
       }).catch(function (err) { lbtn.disabled = false; lbtn.textContent = "Save Logo"; fail(err); });
+    }
+    if (e.target.id === "pt-form") {
+      var prow = paperTextGroup()[1].map(function (f) {
+        var v = $("pt-" + f[0]).value.trim();
+        return { k: "t_" + f[0], v: v === f[2] ? "" : v }; // default jaisa ho to khaali, taaki default hi chale
+      });
+      return sb.from("settings").upsert(prow).then(function (r) { r.error ? fail(r.error) : flash("Page text saved. Refresh the Answer Key page to see the changes."); });
     }
     if (e.target.id === "t-form") {
       var trows = [];
