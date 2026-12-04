@@ -200,9 +200,34 @@
   });
 
   if (!sb) return ready(false);
-  Promise.all([sb.from("settings").select("*"), sb.rpc("paper_options")]).then(function (r) {
-    if (!r[0].error) Q.loadSettings(r[0].data);
-    // List na mile (purana database) to code type karne wala box dikhta hai.
-    ready(!r[0].error && Q.SET.paper_on === "1", r[1].error ? null : r[1].data);
-  }).catch(function () { ready(false); });
+  // Purana tareeka: seedha database se (taiyaar file na mile to yahi chalta hai).
+  function fromDb() {
+    Promise.all([sb.from("settings").select("*"), sb.rpc("paper_options")]).then(function (r) {
+      if (!r[0].error) Q.loadSettings(r[0].data);
+      // List na mile (purana database) to code type karne wala box dikhta hai.
+      ready(!r[0].error && Q.SET.paper_on === "1", r[1].error ? null : r[1].data);
+    }).catch(function () { ready(false); });
+  }
+  // Tez tareeka: admin ki likhi taiyaar file (settings + code + symbol) CDN se. Database sirf download ke waqt chhua jata hai.
+  // Link mein minute judta hai, taaki badlaav ek-do minute mein sab tak pahunch jaye.
+  var timer = setTimeout(function () { timer = null; fromDb(); }, 4000);
+  fetch(Q.url.replace(/\/$/, "") + "/storage/v1/object/public/cache/paper.json?t=" + Math.floor(Date.now() / 60000)).then(function (r) {
+    if (!r.ok) throw 0;
+    return r.json();
+  }).then(function (c) {
+    if (!timer) return; // der ho gayi thi, database wala raasta chal chuka hai
+    if (!c || c.v !== 1 || !c.set || !c.codes) throw 0;
+    clearTimeout(timer);
+    Q.loadSettings(Object.keys(c.set).map(function (k) { return { k: k, v: c.set[k] }; }));
+    var sym = {}, opts = [];
+    (c.syms || []).forEach(function (x) { sym[x[0]] = x; });
+    Object.keys(c.codes).forEach(function (code) {
+      c.codes[code].forEach(function (sid) {
+        var x = sid ? sym[sid] : null;
+        if (sid && !x) return;
+        opts.push({ code: code, sid: x ? x[0] : null, symbol: x ? x[1] : null, image: x ? x[2] : null });
+      });
+    });
+    ready(c.on === true, opts);
+  }).catch(function () { if (timer) { clearTimeout(timer); timer = null; fromDb(); } });
 })();

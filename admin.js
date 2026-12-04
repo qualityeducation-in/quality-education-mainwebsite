@@ -298,11 +298,41 @@
       + '<button class="btn sm' + (S.pon ? " line" : "") + '" type="button" id="p-toggle">' + (S.pon ? "Disable" : "Enable") + "</button></div>"
       + '<div class="plink"><label>Direct link (share this on your channels)<input readonly id="p-link" value="' + esc(paperLink()) + '"></label>'
       + '<button class="btn sm line" type="button" data-copy="' + esc(paperLink()) + '">Copy Link</button></div>'
-      + '<small class="help">To change the words on the top bar and the Answer Key page, open "Page Text" below.</small></div>'
+      + '<small class="help">To change the words on the top bar and the Answer Key page, open "Page Text" below.</small>'
+      + '<div class="pcache"><span>' + (S.cacheBad ? "Fast list for the website: not set up yet (the page reads from the database)." : S.cacheAt ? "Fast list for the website: updated at " + S.cacheAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + "." : "Fast list for the website: updates automatically after every change.")
+      + '</span><button class="link" type="button" id="p-cache">Refresh website list</button></div></div>'
       + '<div class="subnav"><button type="button" data-psub="list" class="' + (S.psub === "list" ? "on" : "") + '">Papers</button>'
       + '<button type="button" data-psub="symbols" class="' + (S.psub === "symbols" ? "on" : "") + '">Codes &amp; Symbols</button>'
       + '<button type="button" data-psub="texts" class="' + (S.psub === "texts" ? "on" : "") + '">Page Text</button>'
       + '<button type="button" data-psub="leads" class="' + (S.psub === "leads" ? "on" : "") + '">Student Downloads (' + S.leadCount + ")</button></div>";
+  }
+  /* Website ke liye taiyaar file (cache/paper.json): Answer Key page isi ko padhta hai, taaki bheed mein database par bojh na pade.
+     Paper, code, symbol, text ya setting badalte hi yeh dobara likh di jati hai. File na ban sake to page seedha database se chalta hai. */
+  function publishPaperCache(loud) {
+    var pages = function (from, acc) {
+      return sb.from("papers").select("code,symbol_id").eq("is_active", true).order("id").range(from, from + 999).then(function (r) {
+        if (r.error) throw r.error;
+        acc = acc.concat(r.data || []);
+        return (r.data || []).length === 1000 && acc.length < 20000 ? pages(from + 1000, acc) : acc;
+      });
+    };
+    return Promise.all([sb.from("settings").select("*"), sb.from("paper_symbols").select("*").order("sort").order("id"), pages(0, [])]).then(function (r) {
+      if (r[0].error) throw r[0].error;
+      if (r[1].error) throw r[1].error;
+      var set = {}, codes = {}, used = {};
+      (r[0].data || []).forEach(function (row) { if (row.v !== "" && row.v != null) set[row.k] = row.v; });
+      r[2].forEach(function (p) { (codes[p.code] = codes[p.code] || []).push(p.symbol_id || 0); if (p.symbol_id) used[p.symbol_id] = 1; });
+      var body = JSON.stringify({ v: 1, at: new Date().toISOString(), on: set.paper_on === "1", set: set, codes: codes,
+        syms: (r[1].data || []).filter(function (x) { return used[x.id]; }).map(function (x) { return [x.id, x.name, x.image_url || ""]; }) });
+      return sb.storage.from("cache").upload("paper.json", new Blob([body], { type: "application/json" }), { contentType: "application/json", cacheControl: "60", upsert: true });
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      S.cacheAt = new Date(); S.cacheBad = false;
+      if (loud) flash("Website list refreshed. Students will see the latest codes within a minute or two.");
+    }).catch(function (err) {
+      S.cacheBad = true;
+      if (loud) flash("The website list could not be refreshed" + (err && err.message ? " (" + err.message + ")" : "") + ". Run update10.sql in Supabase once, then try again. Until then the page reads directly from the database and still works.", true);
+    });
   }
   function loadPaperMeta() {
     return Promise.all([
@@ -324,7 +354,7 @@
     btn.disabled = true;
     sb.from("settings").upsert([{ k: "paper_on", v: now ? "1" : "0" }]).then(function (r) {
       if (r.error) { btn.disabled = false; return fail(r.error); }
-      S.pon = now;
+      S.pon = now; publishPaperCache();
       flash(now ? "Paper download enabled. The bar is now showing at the top of the website." : "Paper download disabled. The bar has been removed from the website.");
       S.psub === "leads" ? drawLeads() : S.psub === "texts" ? loadPaperTexts() : drawEntity();
     });
@@ -349,7 +379,7 @@
     function finish() {
       S.bulkNote = skipped.length ? skipped.join("\n") : "";
       flash(ok + " paper" + (ok === 1 ? "" : "s") + " uploaded." + (skipped.length ? " " + skipped.length + " skipped; see the list below." : ""), !ok && skipped.length > 0);
-      (newCodes ? sb.from("settings").upsert([{ k: "paper_codes", v: S.codes.join("\n") }]) : Promise.resolve()).then(loadEntity);
+      (newCodes ? sb.from("settings").upsert([{ k: "paper_codes", v: S.codes.join("\n") }]) : Promise.resolve()).then(function () { return publishPaperCache(); }).then(loadEntity);
     }
     function next() {
       if (i >= list.length) return finish();
@@ -599,7 +629,8 @@
         if (r.error.code === "23505" && E.table === "papers") { flash("A paper for this code and symbol already exists. Edit that paper, or choose a different code or symbol.", true); return $("e-code").focus(); }
         return fail(r.error);
       }
-      S.edit = null; flash(savedNote || E.one + " saved."); loadEntity();
+      S.edit = null; flash(savedNote || E.one + " saved.");
+      (S.tab === "papers" ? publishPaperCache() : Promise.resolve()).then(loadEntity);
     }).catch(function (err) { done(); fail(err); });
   }
 
@@ -806,6 +837,7 @@
       return symCount();
     }
     if (t.id === "p-toggle") return togglePapers(t);
+    if (t.id === "p-cache") { t.disabled = true; return publishPaperCache(true).then(function () { if (S.tab === "papers" && S.psub !== "texts" && S.psub !== "leads") drawEntity(); else t.disabled = false; }); }
     if (t.id === "bulk-btn") return $("bulk-file").click();
     if (t.dataset.psub) { S.psub = t.dataset.psub; S.edit = null; return render(); }
     if (t.dataset.copy) {
@@ -842,7 +874,8 @@
       sb.from(E.table).delete().eq("id", Number(t.dataset.del)).then(function (r) {
         if (r.error && r.error.code === "23503") return flash("This symbol is used by one or more papers. Delete those papers or change their symbol first.", true);
         if (r.error) return fail(r.error);
-        flash(E.one + " deleted."); loadEntity();
+        flash(E.one + " deleted.");
+        (S.tab === "papers" ? publishPaperCache() : Promise.resolve()).then(loadEntity);
       });
     }
     if (t.dataset.delEnq && window.confirm("Delete this enquiry?")) {
@@ -886,7 +919,7 @@
         return sb.from("settings").upsert([{ k: "logo_url", v: url || "" }, { k: "logo_only", v: $("logo-only").checked ? "1" : "" }]);
       }).then(function (r) {
         if (r.error) throw r.error;
-        flash("Logo saved. Refresh the website to see the change."); loadSettings();
+        flash("Logo saved. Refresh the website to see the change."); publishPaperCache(); loadSettings();
       }).catch(function (err) { lbtn.disabled = false; lbtn.textContent = "Save Logo"; fail(err); });
     }
     if (e.target.id === "pt-form") {
@@ -894,7 +927,7 @@
         var v = $("pt-" + f[0]).value.trim();
         return { k: "t_" + f[0], v: v === f[2] ? "" : v }; // default jaisa ho to khaali, taaki default hi chale
       });
-      return sb.from("settings").upsert(prow).then(function (r) { r.error ? fail(r.error) : flash("Page text saved. Refresh the Answer Key page to see the changes."); });
+      return sb.from("settings").upsert(prow).then(function (r) { if (r.error) return fail(r.error); flash("Page text saved. The Answer Key page shows the changes within a minute or two."); publishPaperCache(); });
     }
     if (e.target.id === "t-form") {
       var trows = [];
@@ -902,14 +935,14 @@
         var v = $("t-" + f[0]).value.trim();
         trows.push({ k: "t_" + f[0], v: v === f[2] ? "" : v }); // default jaisa ho to khaali, taaki default hi chale
       }); });
-      sb.from("settings").upsert(trows).then(function (r) { r.error ? fail(r.error) : flash("Website text saved. Refresh the website to see the changes."); });
+      sb.from("settings").upsert(trows).then(function (r) { if (r.error) return fail(r.error); flash("Website text saved. Refresh the website to see the changes."); publishPaperCache(); });
     }
     if (e.target.id === "s-form") {
       var rows = [];
       SETTINGS.forEach(function (g) { g[1].forEach(function (f) { rows.push({ k: f[0], v: $("s-" + f[0]).value.trim().slice(0, 2000) }); }); });
       sb.from("settings").upsert(rows).then(function (r) {
         if (r.error) return fail(r.error);
-        Q.setExams($("s-exams").value); flash("Settings saved.");
+        Q.setExams($("s-exams").value); flash("Settings saved."); publishPaperCache();
       });
     }
     if (e.target.id === "p-form") {
