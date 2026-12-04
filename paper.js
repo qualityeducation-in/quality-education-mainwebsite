@@ -53,11 +53,10 @@
     Q.applyTexts();
     drawStats();
     drawLogo(Q.safeLink(Q.SET.logo_url));
-    box.placeholder = T("paper_code").replace(/^Select\s+/i, "");
+    box.placeholder = T("paper_code");
     document.title = T("paper_title") + " | " + T("brand_name");
     var app = Q.safeLink(Q.SET.play_url);
     if (app) { $("ak-app").href = app; $("ak-app").target = "_blank"; $("ak-app").rel = "noopener"; }
-    if (on && codes && codes.length) drawCodes(codes);
     show(on ? "pp-form" : "pp-off");
   }
 
@@ -96,7 +95,7 @@
     if (!/^[A-Z0-9\/-]{3,20}$/.test(roll)) { $("pp-roll").focus(); return say(ERR.roll); }
     if (!/^[6-9]\d{9}$/.test(phone)) { $("pp-phone").focus(); return say(ERR.phone); }
     if (city.length < 2) { $("pp-city").focus(); return say(ERR.city); }
-    if (code.length < 2) { (useList ? sel : box).focus(); return say("Please select your question paper code."); }
+    if (code.length < 2) { (useList ? sel : box).focus(); return say("Please enter your question paper code."); }
     if ($("pp-web").value) return say(ERR.code); // honeypot: bots yeh field bharte hain
 
     btn.disabled = true; say("");
@@ -118,9 +117,9 @@
   });
 
   if (!sb) return ready(false);
-  Promise.all([sb.from("settings").select("*"), sb.rpc("paper_codes")]).then(function (r) {
+  // Paper code student khud type karta hai (list nahi dikhti).
+  Promise.all([sb.from("settings").select("*")]).then(function (r) {
     if (!r[0].error) Q.loadSettings(r[0].data);
-    // List na mile (purana database) to code type karne wala box dikhta hai.
-    ready(!r[0].error && Q.SET.paper_on === "1", r[1].error ? null : r[1].data);
+    ready(!r[0].error && Q.SET.paper_on === "1");
   }).catch(function () { ready(false); });
 })();

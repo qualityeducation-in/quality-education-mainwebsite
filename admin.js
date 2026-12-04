@@ -443,7 +443,7 @@
     view.innerHTML = '<div class="head"><h1>' + esc(E.label) + '</h1><span class="headbtns">'
       + (isP ? '<button class="btn sm line" type="button" id="bulk-btn">Upload many PDFs at once</button><input type="file" id="bulk-file" accept="application/pdf,.pdf" multiple hidden>' : "")
       + '<button class="btn sm" type="button" id="e-new">+ Add ' + esc(E.one) + "</button></span></div>"
-      + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every question paper code. On the website a student enters name, roll number, mobile number and city, selects the paper code from the list, and the matching PDF downloads directly. '
+      + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every question paper code. On the website a student enters name, roll number, mobile number and city, types the paper code, and the matching PDF downloads directly. '
         + 'To upload many papers together, name each PDF with its code (for example CET101.pdf) and use "Upload many PDFs at once"; the file name becomes the paper code.</p>'
         + (S.bulkNote ? '<div class="hint bad"><b>These files were not uploaded:</b><br>' + esc(S.bulkNote).replace(/\n/g, "<br>") + "</div>" : "") : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
