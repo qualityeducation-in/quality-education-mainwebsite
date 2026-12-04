@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="only light">
+<meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Download CET 10+2 Question Paper | Quality Education</title>
-<meta name="description" content="Download the CET 10+2 question paper of your shift. Enter your paper code and get the PDF instantly.">
+<title>CET Answer Key 2026 | Quality Education</title>
+<meta name="description" content="CET Answer Key 2026: answer keys for all 144 question paper codes. Select your paper code and view your answer key free.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="all-page">
+<body class="akp">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
   <symbol id="i-test" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/></symbol>
@@ -33,58 +34,56 @@
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.9z"/></symbol>
 </defs></svg>
 
-<header><div class="wrap navbar">
-  <a class="brand" href="index.html">
-    <span class="brand-mark"><span>Q<b>E</b></span></span>
-    <span><strong data-t="brand_name">Quality Education</strong><small data-t="brand_tag">Rajasthan Govt. Exam Preparation</small></span>
-  </a>
-  <a class="back" href="index.html">&#8592; Home</a>
-  <a class="btn sm hdr-cta" href="index.html#contact" data-t="cta">Enquire Now</a>
-</div></header>
+<main class="ak">
+  <div class="ak-hero">
+    <a class="ak-brand" href="index.html" data-t="brand_name">Quality Education</a>
+    <p class="ak-tag" data-t="paper_tag">राजस्थान की प्रतियोगी परीक्षाओं की तैयारी का साथी</p>
+    <hr>
+    <h1 data-t="paper_title">CET ANSWER KEY 2026</h1>
+    <p class="ak-gold" data-t="paper_gold">सभी 144 पेपर कोड की Answer Key</p>
+    <p class="ak-free" data-t="paper_sub">अपनी Answer Key बिल्कुल FREE देखें</p>
+  </div>
 
-<main>
-<section class="sec"><div class="wrap narrow paper-wrap">
-  <div class="title"><p data-t="paper_eyebrow">Free Download</p><h2 data-t="paper_title">Download CET 10+2 Question Paper</h2></div>
+  <div class="ak-stats" id="ak-stats"></div>
 
-  <p class="load-note" id="pp-wait">Loading…</p>
-  <p class="load-note" id="pp-off" hidden data-t="paper_off">Paper download is not available right now. Please check again later.</p>
+  <p class="ak-wait" id="pp-wait">Loading…</p>
+  <p class="ak-wait" id="pp-off" hidden data-t="paper_off">Answer Key अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद देखें।</p>
 
-  <form class="panel paper-form" id="pp-form" novalidate hidden>
-    <p class="paper-sub" data-t="paper_sub">Fill in your details and enter the paper code to download your question paper.</p>
+  <form class="ak-form" id="pp-form" novalidate hidden>
+    <h2 data-t="paper_form_title">अपनी जानकारी भरें</h2>
     <label class="hp" aria-hidden="true">Website<input id="pp-web" tabindex="-1" autocomplete="off"></label>
-    <div class="fields">
-      <label><span>Name</span><input id="pp-name" required maxlength="60" autocomplete="name"></label>
-      <label><span>Mobile Number</span><input id="pp-phone" required inputmode="numeric" maxlength="16" placeholder="10-digit number" autocomplete="tel-national"></label>
-      <label class="full"><span>City</span><input id="pp-city" required maxlength="60" autocomplete="address-level2"></label>
-      <label class="full"><span data-t="paper_code">Paper Code</span><input id="pp-code" class="code-in" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <small data-t="paper_code_help">Enter the paper code shared on our Telegram / WhatsApp channel.</small></label>
-    </div>
-    <button class="btn" type="submit" id="pp-btn"><svg class="i"><use href="#i-file"/></svg> <span data-t="paper_btn">Download Paper</span></button>
+    <input id="pp-name" required maxlength="60" autocomplete="name" placeholder="Student Name" aria-label="Student Name">
+    <input id="pp-roll" required maxlength="20" autocomplete="off" inputmode="numeric" placeholder="Roll Number" aria-label="Roll Number">
+    <input id="pp-phone" required inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="Mobile Number" aria-label="Mobile Number">
+    <input id="pp-city" required maxlength="60" autocomplete="address-level2" placeholder="City" aria-label="City">
+    <select id="pp-code-sel" aria-label="Question Paper Code" hidden></select>
+    <input id="pp-code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Question Paper Code" aria-label="Question Paper Code">
+    <button class="ak-btn" type="submit" id="pp-btn"><span data-t="paper_btn">अपनी ANSWER KEY देखें</span> &#8594;</button>
     <p class="msg" id="pp-msg" role="status"></p>
+    <p class="ak-note" data-t="paper_note">Free Access | Expert-Prepared Answer Keys</p>
   </form>
 
-  <div class="panel paper-done" id="pp-done" hidden>
+  <div class="ak-done" id="pp-done" hidden>
     <i><svg class="i"><use href="#i-check"/></svg></i>
-    <h3 id="pp-done-title"></h3>
+    <h2 id="pp-done-title"></h2>
     <p id="pp-done-meta"></p>
-    <p class="paper-started" id="pp-started">Your download has started. If it did not start, use the button below.</p>
-    <div class="paper-btns"><a class="btn" id="pp-dl" href="#">Download PDF</a><a class="btn line" id="pp-view" href="#" target="_blank" rel="noopener">View PDF</a></div>
-    <button class="back-link" type="button" id="pp-more">Download another paper</button>
+    <p class="ak-started" id="pp-started">Your download has started. If it did not start, use the button below.</p>
+    <a class="ak-btn" id="pp-dl" href="#">Download PDF</a>
+    <a class="ak-btn line" id="pp-view" href="#" target="_blank" rel="noopener">View PDF</a>
+    <button class="ak-more" type="button" id="pp-more">&#8592; Check another paper code</button>
   </div>
-</div></section>
+
+  <div class="ak-next">
+    <h2 data-t="paper_next">Quality Education के साथ करें अगली परीक्षा की तैयारी</h2>
+    <div class="ak-tiles">
+      <a href="index.html#courses"><svg class="i"><use href="#i-screen"/></svg><span>Video Courses</span></a>
+      <a href="index.html#tests"><svg class="i"><use href="#i-test"/></svg><span>Test Series</span></a>
+      <a href="index.html#books"><svg class="i"><use href="#i-book"/></svg><span>Books</span></a>
+    </div>
+    <a class="ak-btn green" id="ak-app" href="index.html#app-download"><svg class="i"><use href="#i-mobile"/></svg> <span data-t="paper_app_btn">Download Quality Education App</span></a>
+    <p class="ak-foot">© <span id="year">2026</span> <span data-t="brand_name">Quality Education</span> · <a href="index.html">Visit Website</a></p>
+  </div>
 </main>
-
-<footer><div class="wrap">
-  <div><strong data-t="brand_name">Quality Education</strong><br><span data-t="brand_tag">Rajasthan Govt. Exam Preparation</span> · <span>Jaipur &amp; Ajmer</span></div>
-  <div>© <span id="year">2026</span> <span data-t="foot_copy">Quality Education. All rights reserved.</span></div>
-</div></footer>
-
-<div class="mbar">
-  <a class="btn line" href="tel:+918949294370" data-tel><svg class="i"><use href="#i-phone"/></svg> <span data-t="mbar_call">Call</span></a>
-  <a class="btn" href="index.html#contact" data-t="cta">Enquire Now</a>
-</div>
-
-<dialog id="vid"><button type="button" aria-label="Close">✕</button><iframe title="Video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>

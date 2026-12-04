@@ -59,7 +59,7 @@
       cols: ["code", "title", "exam_date", "shift", "downloads", "file_url", "is_active"],
       fields: [
         ["code", "Paper code (2 to 20 characters: letters, numbers and -)", "text", 20, true],
-        ["title", "Paper title (e.g. CET 10+2 Question Paper)", "text", 100, true],
+        ["title", "Title (e.g. CET Answer Key 2026)", "text", 100, true],
         ["exam_date", "Exam date (e.g. 22 February 2026)", "text", 40],
         ["shift", "Shift (e.g. Shift 1)", "text", 40],
         ["file_url", "Paper PDF", "pdf", "Choose the paper PDF from your computer (up to 20 MB). If the PDF is hosted elsewhere, such as Google Drive, paste its link in the box above instead.", true],
@@ -311,7 +311,7 @@
     }
     next();
   }
-  var T_PAPER = "CET 10+2 Question Paper";
+  var T_PAPER = "CET Answer Key 2026";
   function loadLeads() {
     Promise.all([loadPaperMeta(), sb.from("paper_leads").select("*").order("id", { ascending: false }).limit(1000)]).then(function (r) {
       if (r[1].error) return fail(r[1].error);
@@ -320,19 +320,19 @@
   }
   function leadRows() {
     var q = S.lq.toLowerCase();
-    var rows = S.leads.filter(function (x) { return !q || [x.name, x.phone, x.city, x.code].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
-    if (!rows.length) return '<tr><td colspan="6" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
+    var rows = S.leads.filter(function (x) { return !q || [x.name, x.roll, x.phone, x.city, x.code].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
+    if (!rows.length) return '<tr><td colspan="7" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
     return rows.map(function (x) {
-      return '<tr><td class="num">' + fmtDate(x.created_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num"><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
+      return '<tr><td class="num">' + fmtDate(x.created_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num">' + esc(x.roll) + '</td><td class="num"><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
         + esc(x.city) + "</td><td><b>" + esc(x.code) + "</b></td><td>" + esc(x.paper_title) + "</td></tr>";
     }).join("");
   }
   function drawLeads() {
     view.innerHTML = '<div class="head"><h1>Paper Download</h1></div>' + paperPanel()
-      + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, mobile, city or code" aria-label="Search">'
+      + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, roll number, mobile, city or code" aria-label="Search">'
       + '<button class="btn sm line" type="button" id="lead-csv">Download Excel (CSV) of all ' + S.leadCount + "</button></div>"
       + (S.leadCount > S.leads.length ? '<p class="hint">Showing the latest ' + S.leads.length + " of " + S.leadCount + " downloads. The Excel file contains all of them.</p>" : "")
-      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>City</th><th>Code</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Roll No.</th><th>Mobile</th><th>City</th><th>Code</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
   }
   // Supabase ek baar mein 1000 row deta hai, isliye poori list tukdon mein aati hai.
   function leadsCsv(btn) {
@@ -344,8 +344,8 @@
         if (r.error) { end(); return fail(r.error); }
         all = all.concat(r.data || []);
         if ((r.data || []).length === 1000 && all.length < 200000) return page(from + 1000);
-        csvFile("paper-downloads", [["Date", "Name", "Mobile", "City", "Paper Code", "Paper"]].concat(all.map(function (x) {
-          return [fmtDate(x.created_at), x.name, x.phone, x.city, x.code, x.paper_title];
+        csvFile("paper-downloads", [["Date", "Name", "Roll Number", "Mobile", "City", "Paper Code", "Paper"]].concat(all.map(function (x) {
+          return [fmtDate(x.created_at), x.name, x.roll, x.phone, x.city, x.code, x.paper_title];
         })));
         end();
       });
@@ -443,7 +443,7 @@
     view.innerHTML = '<div class="head"><h1>' + esc(E.label) + '</h1><span class="headbtns">'
       + (isP ? '<button class="btn sm line" type="button" id="bulk-btn">Upload many PDFs at once</button><input type="file" id="bulk-file" accept="application/pdf,.pdf" multiple hidden>' : "")
       + '<button class="btn sm" type="button" id="e-new">+ Add ' + esc(E.one) + "</button></span></div>"
-      + (isP ? paperPanel() + '<p class="hint">Give every paper its own code and share the codes on your channels. A student enters name, mobile number, city and the code, and the matching paper downloads directly. '
+      + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every question paper code. On the website a student enters name, roll number, mobile number and city, selects the paper code from the list, and the matching PDF downloads directly. '
         + 'To upload many papers together, name each PDF with its code (for example CET101.pdf) and use "Upload many PDFs at once"; the file name becomes the paper code.</p>'
         + (S.bulkNote ? '<div class="hint bad"><b>These files were not uploaded:</b><br>' + esc(S.bulkNote).replace(/\n/g, "<br>") + "</div>" : "") : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
