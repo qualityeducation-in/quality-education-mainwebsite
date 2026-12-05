@@ -131,7 +131,7 @@
   ];
   var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
 
-  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], pq: "", leads: [], leadCount: 0, lq: "", bulkNote: "" };
+  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], pq: "", leads: [], leadCount: 0, leadFound: 0, lpage: 0, lsize: 100, lq: "", bulkNote: "" };
   var view = $("view");
 
   /* ---------- helpers ---------- */
@@ -402,27 +402,53 @@
     next();
   }
   var T_PAPER = "CET Answer Key 2026";
-  function loadLeads() {
-    Promise.all([loadPaperMeta(), sb.from("paper_leads").select("*").order("id", { ascending: false }).limit(1000)]).then(function (r) {
-      if (r[1].error) return fail(r[1].error);
-      S.leads = r[1].data || []; drawLeads();
+  /* Student Downloads: ek page mein 100 (ya 200 / 500), baaki agle page par. Khoj bhi poori list mein hoti hai, sirf dikh rahe page mein nahi. */
+  var LEAD_SIZES = [100, 200, 500], leadTimer = null, leadSeq = 0;
+  function leadQuery() {
+    var qy = sb.from("paper_leads").select("*", { count: "exact" }).order("id", { ascending: false });
+    // Khoj ke shabd se wo nishaan hata dete hain jo filter ko tod sakte hain (, ( ) % * \ ").
+    var q = S.lq.replace(/[,()%*\\"]/g, " ").replace(/\s+/g, " ").trim();
+    if (q) qy = qy.or(["name", "roll", "phone", "city", "code", "symbol"].map(function (c) { return c + ".ilike.%" + q + "%"; }).join(","));
+    return qy.range(S.lpage * S.lsize, S.lpage * S.lsize + S.lsize - 1);
+  }
+  function loadLeads(keepShell) {
+    var seq = ++leadSeq;
+    Promise.all([leadQuery(), keepShell ? null : loadPaperMeta()]).then(function (r) {
+      if (seq !== leadSeq) return; // is beech nayi khoj shuru ho chuki hai
+      if (r[0].error) return fail(r[0].error);
+      S.leads = r[0].data || []; S.leadFound = r[0].count || 0;
+      // Aakhri page khaali ho gaya ho (jaise page size badalne par) to pehle page par laut aate hain.
+      if (!S.leads.length && S.lpage > 0) { S.lpage = 0; return loadLeads(keepShell); }
+      if (keepShell && $("lead-area")) $("lead-area").innerHTML = leadArea(); else drawLeads();
     });
   }
   function leadRows() {
-    var q = S.lq.toLowerCase();
-    var rows = S.leads.filter(function (x) { return !q || [x.name, x.roll, x.phone, x.city, x.code, x.symbol].some(function (v) { return String(v || "").toLowerCase().indexOf(q) > -1; }); });
-    if (!rows.length) return '<tr><td colspan="8" class="none">' + (S.leads.length ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
-    return rows.map(function (x) {
+    if (!S.leads.length) return '<tr><td colspan="8" class="none">' + (S.lq ? "No students match this search." : "No downloads yet. Every student who downloads a paper will appear here.") + "</td></tr>";
+    return S.leads.map(function (x) {
       return '<tr><td class="num">' + fmtDate(x.created_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num">' + esc(x.roll) + '</td><td class="num"><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
         + esc(x.city) + "</td><td><b>" + esc(x.code) + "</b></td><td>" + esc(x.symbol) + "</td><td>" + esc(x.paper_title) + "</td></tr>";
     }).join("");
   }
+  function leadPager() {
+    var pages = Math.max(1, Math.ceil(S.leadFound / S.lsize)), from = S.leadFound ? S.lpage * S.lsize + 1 : 0, to = Math.min(S.leadFound, (S.lpage + 1) * S.lsize);
+    return '<div class="pager"><span>Showing <b>' + from + "–" + to + "</b> of <b>" + S.leadFound + "</b>" + (S.lq ? " matching students" : " downloads") + "</span>"
+      + '<span class="pgbtns"><button class="btn sm line" type="button" data-lpage="0"' + (S.lpage === 0 ? " disabled" : "") + ">« First</button>"
+      + '<button class="btn sm line" type="button" data-lpage="' + (S.lpage - 1) + '"' + (S.lpage === 0 ? " disabled" : "") + ">‹ Previous</button>"
+      + "<b>Page " + (S.lpage + 1) + " of " + pages + "</b>"
+      + '<button class="btn sm line" type="button" data-lpage="' + (S.lpage + 1) + '"' + (S.lpage >= pages - 1 ? " disabled" : "") + ">Next ›</button>"
+      + '<button class="btn sm line" type="button" data-lpage="' + (pages - 1) + '"' + (S.lpage >= pages - 1 ? " disabled" : "") + ">Last »</button></span></div>";
+  }
+  function leadArea() {
+    return leadPager()
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Roll No.</th><th>Mobile</th><th>City</th><th>Code</th><th>Symbol</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>"
+      + (S.leads.length > 15 ? leadPager() : "");
+  }
   function drawLeads() {
     view.innerHTML = '<div class="head"><h1>Paper Download</h1></div>' + paperPanel()
       + '<div class="tools"><input type="search" id="lq" value="' + esc(S.lq) + '" placeholder="Search by name, roll number, mobile, city, code or symbol" aria-label="Search">'
+      + '<label class="psize">Show <select id="lsize" aria-label="Students per page">' + LEAD_SIZES.map(function (n) { return "<option" + (n === S.lsize ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select> per page</label>"
       + '<button class="btn sm line" type="button" id="lead-csv">Download Excel (CSV) of all ' + S.leadCount + "</button></div>"
-      + (S.leadCount > S.leads.length ? '<p class="hint">Showing the latest ' + S.leads.length + " of " + S.leadCount + " downloads. The Excel file contains all of them.</p>" : "")
-      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Roll No.</th><th>Mobile</th><th>City</th><th>Code</th><th>Symbol</th><th>Paper</th></tr></thead><tbody id="lead-body">' + leadRows() + "</tbody></table></div>";
+      + '<div id="lead-area">' + leadArea() + "</div>";
   }
   // Supabase ek baar mein 1000 row deta hai, isliye poori list tukdon mein aati hai.
   function leadsCsv(btn) {
@@ -803,12 +829,17 @@
       var sq = e.target.value.trim().toLowerCase();
       view.querySelectorAll("#sym-grid label").forEach(function (l) { l.hidden = !!sq && l.dataset.name.indexOf(sq) < 0; });
     }
-    if (e.target.id === "lq") { S.lq = e.target.value.trim(); $("lead-body").innerHTML = leadRows(); }
+    if (e.target.id === "lq") {
+      // Likhna rukne ke thodi der baad khoj chalti hai, har akshar par nahi.
+      S.lq = e.target.value.trim(); S.lpage = 0;
+      clearTimeout(leadTimer); leadTimer = setTimeout(function () { loadLeads(true); }, 350);
+    }
   });
   view.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
     if (t.dataset.symcheck !== undefined) return symCount();
+    if (t.id === "lsize") { S.lsize = Number(t.value) || 100; S.lpage = 0; return loadLeads(true); }
     if (t.id === "bulk-file") { if (t.files.length) bulkUpload(t.files); return; }
     if (t.id === "e-exam") {
       if (t.value === "__new__") { $("e-exam-new").hidden = false; $("e-exam-name").value = ""; $("e-exam-name").focus(); }
@@ -831,6 +862,12 @@
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
     if (t.id === "lead-csv") return leadsCsv(t);
+    if (t.dataset.lpage !== undefined) {
+      S.lpage = Math.max(0, Number(t.dataset.lpage) || 0);
+      loadLeads(true);
+      var top = $("lq"); if (top && top.scrollIntoView) top.scrollIntoView({ block: "start" });
+      return;
+    }
     if (t.id === "sym-all" || t.id === "sym-none") {
       // "Select all" sirf wahi symbol tick karta hai jo search ke baad dikh rahe hain.
       view.querySelectorAll("#sym-grid label").forEach(function (l) { if (!l.hidden) l.querySelector("input").checked = t.id === "sym-all"; });

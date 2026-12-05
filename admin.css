@@ -135,3 +135,10 @@ h2.subh{margin:26px 0 10px;font-size:1.15rem}
 .symsel small{display:block;margin-top:8px;color:var(--muted);font-size:.82rem;line-height:1.45}
 .tools .cnt{color:var(--muted);font-size:.9rem}
 .pcache{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+.psize{flex-direction:row;align-items:center;gap:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+.psize select{width:auto;background:#fff}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:12px 0}
+.pager>span:first-child{color:var(--muted)}
+.pgbtns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pgbtns b{padding:0 6px;white-space:nowrap}
+.tools .psize select{width:86px;flex:none}
