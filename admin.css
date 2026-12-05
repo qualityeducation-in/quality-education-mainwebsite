@@ -142,3 +142,5 @@ h2.subh{margin:26px 0 10px;font-size:1.15rem}
 .pgbtns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pgbtns b{padding:0 6px;white-space:nowrap}
 .tools .psize select{width:86px;flex:none}
+#pc-list{max-width:640px}
+code.eg{display:block;margin:8px 0;padding:8px 12px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;font-weight:500;max-width:640px}

@@ -679,3 +679,25 @@ body.akp{background:var(--bg)}
 .ak-btn.share{background:var(--navy);box-shadow:0 12px 24px -14px var(--navy)}
 .ak-btn.share svg{font-size:1.1rem}
 .ak-shared{text-align:center;margin:0}
+
+/* Answer Key page: "Your exam shift" ke card (date, shift, samay, paper code) */
+.ak-shifts{display:grid;gap:10px}
+.ak-shifts h3{font-family:var(--display);font-size:1.02rem;text-align:left;margin:4px 2px 0}
+#pp-menu{display:grid;gap:10px;margin:0;border:0;box-shadow:none;background:none;overflow:visible;max-height:none;border-radius:0}
+.ak-shift{background:#fff;border:2px solid #DCE0F5;border-radius:20px;box-shadow:0 5px 0 #D5D9F0;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.ak-shift.on{border-color:var(--saffron);box-shadow:0 5px 0 #FFC79A}
+.ak-shift-btn{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;background:none;border:0;text-align:left;color:var(--ink);cursor:pointer}
+.ak-shift-info{display:grid;gap:3px;min-width:0}
+.ak-shift-day{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;font-family:var(--display);font-size:1.08rem;line-height:1.3}
+.ak-shift-day b{font-weight:800;color:var(--navy)}
+.ak-shift-day span{font-weight:700;color:#5B6692}
+.ak-shift-info small{font-size:.9rem;color:#6A7393}
+.ak-shift-code{display:grid;justify-items:end;gap:4px;flex:none}
+.ak-shift-code b{font-family:var(--display);font-weight:800;font-size:1.02rem;letter-spacing:.03em;color:#2B3566;background:#EEF0FC;border-radius:12px;padding:6px 14px;min-width:74px;text-align:center}
+.ak-shift.on .ak-shift-code b{background:var(--saffron);color:#fff}
+.ak-shift-code small{font-size:.76rem;font-weight:700;color:#8B93B5}
+.ak-shift-syms{border-top:1px dashed #DCE0F5;background:#FFFBF6;padding:12px 12px 14px}
+.ak-shift-syms>p{font-weight:600;font-size:.9rem;margin-bottom:10px}
+.ak-shift-syms .ak-symfind{width:100%;margin:0 0 10px}
+.ak-shift-syms .ak-symrow{padding:0;background:none;max-height:320px}
+@media (max-width:400px){.ak-shift-btn{padding:12px 13px}.ak-shift-day{font-size:1rem}.ak-shift-code b{min-width:64px;padding:6px 10px}}

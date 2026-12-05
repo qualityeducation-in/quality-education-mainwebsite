@@ -13,7 +13,7 @@
 <meta property="og:description" content="CET Answer Key 2026: answer keys for all 72 question paper codes. Select your paper code and view your answer key free.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1205">
 </head>
 <body class="akp">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -61,9 +61,9 @@
     <input id="pp-roll" required maxlength="20" autocomplete="off" inputmode="numeric" placeholder="Roll Number" aria-label="Roll Number">
     <input id="pp-phone" required inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="Mobile Number" aria-label="Mobile Number">
     <input id="pp-city" required maxlength="60" autocomplete="address-level2" placeholder="City" aria-label="City">
-    <div class="ak-pick" id="pp-pick-wrap" hidden>
-      <button type="button" class="empty" id="pp-pick" aria-haspopup="true" aria-expanded="false" aria-controls="pp-menu"><span id="pp-pick-text">Select Question Paper Code</span></button>
-      <div id="pp-menu" hidden></div>
+    <div class="ak-shifts" id="pp-pick-wrap" hidden>
+      <h3 data-t="paper_shift_title">Your exam shift</h3>
+      <div id="pp-menu"></div>
     </div>
     <input id="pp-code" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Question Paper Code" aria-label="Question Paper Code">
     <button class="ak-btn" type="submit" id="pp-btn"><span data-t="paper_btn">अपनी ANSWER KEY देखें</span> &#8594;</button>
@@ -99,8 +99,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js"></script>
-<script src="cards.js"></script>
-<script src="paper.js"></script>
+<script src="shared.js?v=1205"></script>
+<script src="cards.js?v=1205"></script>
+<script src="paper.js?v=1205"></script>
 </body>
 </html>

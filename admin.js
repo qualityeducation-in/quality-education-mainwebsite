@@ -131,7 +131,7 @@
   ];
   var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
 
-  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], syms: [], pq: "", leads: [], leadCount: 0, leadFound: 0, lpage: 0, lsize: 100, lq: "", bulkNote: "" };
+  var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], codeLines: [], syms: [], pq: "", leads: [], leadCount: 0, leadFound: 0, lpage: 0, lsize: 100, lq: "", bulkNote: "" };
   var view = $("view");
 
   /* ---------- helpers ---------- */
@@ -277,13 +277,21 @@
     var u = Q.safeLink(sm.image_url);
     return '<span class="symc">' + (u ? '<img src="' + esc(u) + '" alt="">' : "") + esc(sm.name) + "</span>";
   }
+  // Ek line = ek code. Chaho to uske aage date, shift aur samay: "D347 | 1 Dec 2026 | Shift 1 | 10:00 AM - 12:30 PM".
+  // Website par card isi kram mein aur inhi shabdon ke saath dikhte hain.
   function parseCodes(text) {
-    var seen = {}, out = [];
-    String(text || "").split(/[\n,]+/).forEach(function (c) {
-      c = c.replace(/\s+/g, "");
-      if (/^[A-Za-z0-9-]{2,20}$/.test(c) && !seen[c]) { seen[c] = 1; out.push(c); }
+    var seen = {}, codes = [], lines = [];
+    String(text || "").split("\n").forEach(function (line) {
+      var rows = line.indexOf("|") > -1 ? [line.split("|")] : line.split(",").map(function (c) { return [c]; });
+      rows.forEach(function (p) {
+        var c = String(p[0]).replace(/\s+/g, "");
+        if (!/^[A-Za-z0-9-]{2,20}$/.test(c) || seen[c]) return;
+        var rest = p.slice(1, 4).map(function (x) { return x.replace(/\s+/g, " ").trim().slice(0, 40); });
+        while (rest.length && !rest[rest.length - 1]) rest.pop();
+        seen[c] = 1; codes.push(c); lines.push([c].concat(rest).join(" | "));
+      });
     });
-    return out;
+    return { codes: codes, lines: lines };
   }
   function fillOpts() {
     CODE_OPTS.length = 0; CODE_OPTS.push(["", "Select paper code"]);
@@ -343,7 +351,7 @@
       var set = {};
       (r[0].data || []).forEach(function (row) { set[row.k] = row.v; });
       S.pon = set.paper_on === "1";
-      S.codes = parseCodes(set.paper_codes);
+      var pc = parseCodes(set.paper_codes); S.codes = pc.codes; S.codeLines = pc.lines;
       S.leadCount = r[1].count || 0;
       S.syms = r[2].data || [];
       fillOpts();
@@ -379,7 +387,7 @@
     function finish() {
       S.bulkNote = skipped.length ? skipped.join("\n") : "";
       flash(ok + " paper" + (ok === 1 ? "" : "s") + " uploaded." + (skipped.length ? " " + skipped.length + " skipped; see the list below." : ""), !ok && skipped.length > 0);
-      (newCodes ? sb.from("settings").upsert([{ k: "paper_codes", v: S.codes.join("\n") }]) : Promise.resolve()).then(function () { return publishPaperCache(); }).then(loadEntity);
+      (newCodes ? sb.from("settings").upsert([{ k: "paper_codes", v: S.codeLines.join("\n") }]) : Promise.resolve()).then(function () { return publishPaperCache(); }).then(loadEntity);
     }
     function next() {
       if (i >= list.length) return finish();
@@ -395,7 +403,7 @@
         }).then(function (r) {
           if (r.error) return skipped.push(f.name + ": " + (r.error.code === "23505" ? "this code and symbol already exist" : r.error.message));
           ok++; seen[key(code, sm && sm.id)] = 1;
-          if (S.codes.indexOf(code) < 0) { S.codes.push(code); newCodes = true; }
+          if (S.codes.indexOf(code) < 0) { S.codes.push(code); S.codeLines.push(code); newCodes = true; }
         });
       }).catch(function (err) { skipped.push(f.name + ": " + (err && err.message || "upload failed")); }).then(next);
     }
@@ -584,8 +592,9 @@
       + (isP ? paperPanel() + '<p class="hint">Upload one PDF for every paper code and symbol. On the website a student fills in the details, selects the paper code and the symbol, and the matching PDF downloads directly. '
         + 'First add your codes and symbols under "Codes &amp; Symbols". To upload many PDFs together, name each file as code-symbol (for example 56Z-Star.pdf, or just 56Z.pdf when there is no symbol) and use "Upload many PDFs at once"; a new code or symbol in a file name is added automatically.</p>'
         + (S.bulkNote ? '<div class="hint bad"><b>These files were not uploaded:</b><br>' + esc(S.bulkNote).replace(/\n/g, "<br>") + "</div>" : "") : "")
-      + (isS ? paperPanel() + '<form class="panel" id="pc-form"><h2>Paper Codes</h2><label>One code per line (for example 56Z). These appear in the "Paper code" list when you add a paper.'
-        + '<textarea id="pc-list" rows="6" spellcheck="false">' + esc(S.codes.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
+      + (isS ? paperPanel() + '<form class="panel" id="pc-form"><h2>Paper Codes</h2><label>One code per line, in the order the cards should appear on the website. To show the date, shift and time on the card, add them after the code, separated by | like this:'
+        + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
+        + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + (isP && S.rows.length > 8 ? '<div class="tools"><input type="search" id="pq" value="' + esc(S.pq) + '" placeholder="Filter by code or symbol (e.g. 57Z)" aria-label="Filter papers"><span class="cnt">' + S.rows.length + " papers in total</span></div>" : "")
@@ -926,11 +935,12 @@
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
     if (e.target.id === "pc-form") {
-      var codes = parseCodes($("pc-list").value), typed = $("pc-list").value.split(/[\n,]+/).filter(function (x) { return x.trim(); }).length;
-      return sb.from("settings").upsert([{ k: "paper_codes", v: codes.join("\n") }]).then(function (r) {
+      var pcs = parseCodes($("pc-list").value), typed = $("pc-list").value.split("\n").filter(function (x) { return x.trim(); }).length;
+      return sb.from("settings").upsert([{ k: "paper_codes", v: pcs.lines.join("\n") }]).then(function (r) {
         if (r.error) return fail(r.error);
-        S.codes = codes; fillOpts(); $("pc-list").value = codes.join("\n");
-        flash(codes.length + " paper code" + (codes.length === 1 ? "" : "s") + " saved." + (typed > codes.length ? " Repeated codes and codes with other characters (only letters, numbers and - are allowed, 2 to 20 characters) were left out." : ""));
+        S.codes = pcs.codes; S.codeLines = pcs.lines; fillOpts(); $("pc-list").value = pcs.lines.join("\n");
+        flash(pcs.codes.length + " paper code" + (pcs.codes.length === 1 ? "" : "s") + " saved." + (typed > pcs.codes.length ? " Repeated codes and codes with other characters (only letters, numbers and - are allowed, 2 to 20 characters) were left out." : ""));
+        publishPaperCache();
       });
     }
     if (e.target.id === "book-form") {
