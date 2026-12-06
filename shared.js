@@ -155,6 +155,9 @@
       ["testi_btn","Feedback button","Share Your Feedback"],
       ["testi_form_title","Feedback form heading","Share Your Feedback"],
       ["testi_form_sub","Feedback form description","Your feedback appears on the website after our team reviews it.", true]]],
+    ["Normalization Survey (top bar on the home page)", [
+      ["norm_bar", "Top bar text", "CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?"],
+      ["norm_bar_btn", "Top bar button", "अभी जानें"]]],
     ["Answer Key / Paper Download (top bar and page)", [
       ["paper_bar", "Top bar text on the home page", "CET Answer Key 2026: सभी 144 पेपर कोड की Answer Key उपलब्ध"],
       ["paper_bar_btn", "Top bar button", "Answer Key देखें"],

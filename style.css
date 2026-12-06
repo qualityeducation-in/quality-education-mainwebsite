@@ -721,3 +721,7 @@ body.akp{background:var(--bg)}
 .ak-shift-syms .ak-symrow button{min-height:60px;padding:6px 4px;font-size:.78rem;gap:4px}
 .ak-shift-syms .ak-symrow button img{width:26px;height:26px}
 @media (max-width:400px){.ak-shift-btn{padding:8px 10px 8px 14px}.ak-shift-day{font-size:.92rem}.ak-shift-code b{min-width:58px;padding:4px 9px}}
+
+/* Normalization survey ki patti (paper wali patti ke neeche, alag rang) */
+.pbar.nbar{background:linear-gradient(90deg,#0B5B3F,#12A36B 50%,#0B5B3F);background-size:200% 100%;border-bottom-color:#FFD24A}
+.pbar.nbar i{background:#FFB020;color:#3A2300}

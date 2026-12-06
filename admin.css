@@ -144,3 +144,13 @@ h2.subh{margin:26px 0 10px;font-size:1.15rem}
 .tools .psize select{width:86px;flex:none}
 #pc-list{max-width:640px}
 code.eg{display:block;margin:8px 0;padding:8px 12px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;font-weight:500;max-width:640px}
+.nshifts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+.nshifts span{display:grid;justify-items:center;min-width:104px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);font-size:.82rem;font-weight:600}
+.nshifts b{font-size:1.25rem;line-height:1.2}
+.nshifts small{color:var(--muted);font-weight:500;font-size:.72rem}
+.nshifts span.ok{border-color:var(--emerald);background:#E3F7EE}
+.nshifts span.tot{background:var(--navy);border-color:var(--navy);color:#fff}
+.nshifts span.tot small{color:#C9D3F2}
+#n-min{max-width:140px}
+.plink a.btn{text-decoration:none}
+#nshift{width:auto;background:#fff}

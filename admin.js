@@ -195,7 +195,7 @@
   function drawTabs() {
     var newCount = S.enq.filter(function (x) { return x.status === "new"; }).length;
     var tabs = [["enquiries", "Enquiries" + (newCount ? " <b>" + newCount + "</b>" : "")]]
-      .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["texts", "Website Text"], ["settings", "Settings"]]);
+      .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["norm", "Normalization"], ["texts", "Website Text"], ["settings", "Settings"]]);
     $("tabs").innerHTML = tabs.map(function (t) {
       return '<button type="button" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
     }).join("");
@@ -213,6 +213,7 @@
     if (S.tab === "enquiries") loadEnquiries();
     else if (S.tab === "settings") loadSettings();
     else if (S.tab === "texts") loadTexts();
+    else if (S.tab === "norm") loadNorm();
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
     else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
     else loadEntity();
@@ -805,6 +806,96 @@
     });
   }
 
+  /* ---------- CET normalization survey (normalization.html): chalu / band, link, entries ki list ---------- */
+  var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
+  var NORM_SHIFTS = ["1 Dec Morning", "1 Dec Evening", "2 Dec Morning", "2 Dec Evening", "3 Dec Morning", "3 Dec Evening"];
+  function normLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "normalization.html"; }
+  function normQuery(all) {
+    var qy = sb.from("cet_norm_entries").select("*", all ? undefined : { count: "exact" }).order("id", { ascending: false });
+    if (N.shift) qy = qy.eq("shift_code", Number(N.shift));
+    var q = N.q.replace(/[,()%*\\"]/g, " ").replace(/\s+/g, " ").trim();
+    if (q) qy = qy.or(["name", "mobile", "roll", "district", "paper", "category"].map(function (c) { return c + ".ilike.%" + q + "%"; }).join(","));
+    return qy;
+  }
+  function loadNormMeta() {
+    return Promise.all([sb.from("settings").select("*"), sb.rpc("cet_norm_distribution")]).then(function (r) {
+      var set = {};
+      (r[0].data || []).forEach(function (row) { set[row.k] = row.v; });
+      N.on = set.cet_norm_open === "1";
+      N.min = parseInt(set.cet_norm_min, 10) || 100;
+      N.counts = [0, 0, 0, 0, 0, 0];
+      N.missing = !!r[1].error; // update11.sql abhi nahi chala
+      (r[1].data || []).forEach(function (d) { if (d.shift_code >= 1 && d.shift_code <= 6) N.counts[d.shift_code - 1] += d.n; });
+    });
+  }
+  function loadNorm(keepShell) {
+    var seq = ++normSeq;
+    Promise.all([normQuery().range(N.page * N.size, N.page * N.size + N.size - 1), keepShell ? null : loadNormMeta()]).then(function (r) {
+      if (seq !== normSeq) return;
+      if (r[0].error && !N.missing) return fail(r[0].error);
+      N.rows = r[0].data || []; N.found = r[0].count || 0;
+      if (!N.rows.length && N.page > 0) { N.page = 0; return loadNorm(keepShell); }
+      if (keepShell && $("norm-area")) $("norm-area").innerHTML = normArea(); else drawNorm();
+    });
+  }
+  function normPager() {
+    var pages = Math.max(1, Math.ceil(N.found / N.size)), from = N.found ? N.page * N.size + 1 : 0, to = Math.min(N.found, (N.page + 1) * N.size);
+    return '<div class="pager"><span>Showing <b>' + from + "–" + to + "</b> of <b>" + N.found + "</b> entries</span>"
+      + '<span class="pgbtns"><button class="btn sm line" type="button" data-npage="0"' + (N.page === 0 ? " disabled" : "") + ">« First</button>"
+      + '<button class="btn sm line" type="button" data-npage="' + (N.page - 1) + '"' + (N.page === 0 ? " disabled" : "") + ">‹ Previous</button>"
+      + "<b>Page " + (N.page + 1) + " of " + pages + "</b>"
+      + '<button class="btn sm line" type="button" data-npage="' + (N.page + 1) + '"' + (N.page >= pages - 1 ? " disabled" : "") + ">Next ›</button>"
+      + '<button class="btn sm line" type="button" data-npage="' + (pages - 1) + '"' + (N.page >= pages - 1 ? " disabled" : "") + ">Last »</button></span></div>";
+  }
+  function normArea() {
+    var rows = N.rows.length ? N.rows.map(function (x) {
+      return '<tr><td class="num">' + fmtDate(x.updated_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num"><a href="tel:+91' + esc(x.mobile) + '">' + esc(x.mobile) + "</a></td><td>"
+        + esc(x.district) + "</td><td>" + esc(x.category) + '</td><td class="num">S' + x.shift_code + "</td><td>" + esc(x.paper) + '</td><td class="num">' + x.correct + " / " + x.wrong + " / " + x.e_marked + " / " + x.blank
+        + '</td><td class="num"><b>' + Number(x.raw_score).toFixed(2) + "</b></td><td>" + (x.source === "exact" ? "Answer key" : "Estimate") + '</td><td class="acts"><button class="link danger" type="button" data-ndel="' + x.id + '">Delete</button></td></tr>';
+    }).join("") : '<tr><td colspan="11" class="none">' + (N.q || N.shift ? "No entries match this search." : "No entries yet. Every student who submits the form will appear here.") + "</td></tr>";
+    return normPager() + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>District</th><th>Category</th><th>Shift</th><th>Paper</th><th>Right / Wrong / E / Blank</th><th>Raw score</th><th>Source</th><th></th></tr></thead><tbody>'
+      + rows + "</tbody></table></div>" + (N.rows.length > 15 ? normPager() : "");
+  }
+  function drawNorm() {
+    var total = N.counts.reduce(function (a, b) { return a + b; }, 0);
+    view.innerHTML = '<div class="head"><h1>CET Normalization Survey</h1></div>'
+      + (N.missing ? '<div class="hint bad"><b>Database is not set up yet.</b> Run update11.sql once in Supabase (SQL Editor), then refresh this page.</div>' : "")
+      + '<div class="panel ppanel"><div class="pstat ' + (N.on ? "on" : "off") + '"><div><b>The survey form is ' + (N.on ? "ENABLED" : "DISABLED") + "</b><span>"
+      + (N.on ? "Everyone can open and fill in the form, and its bar is showing at the top of the website."
+        : "The form is closed for visitors and its bar is hidden. You can still test it: stay logged in here and open the link below in this same browser.") + "</span></div>"
+      + '<button class="btn sm' + (N.on ? " line" : "") + '" type="button" id="n-toggle">' + (N.on ? "Disable" : "Enable") + "</button></div>"
+      + '<div class="plink"><label>Direct link (share this on your channels after you enable it)<input readonly value="' + esc(normLink()) + '"></label>'
+      + '<button class="btn sm line" type="button" data-copy="' + esc(normLink()) + '">Copy Link</button>'
+      + '<a class="btn sm line" href="' + esc(normLink()) + '" target="_blank" rel="noopener">' + (N.on ? "Open page ↗" : "Open test page ↗") + "</a></div>"
+      + '<form id="n-min-form" class="plink"><label>Entries needed in every shift before students see the estimate<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
+      + '<button class="btn sm line" type="submit">Save</button></form>'
+      + '<div class="nshifts">' + N.counts.map(function (n, i) { return '<span class="' + (n >= N.min ? "ok" : "") + '"><b>' + n + "</b>Shift " + (i + 1) + "<small>" + NORM_SHIFTS[i] + "</small></span>"; }).join("")
+      + '<span class="tot"><b>' + total + "</b>Total<small>entries</small></span></div>"
+      + '<small class="help">The text of the bar on the home page can be changed under Website Text &gt; Normalization Survey.</small></div>'
+      + '<div class="tools"><input type="search" id="nq" value="' + esc(N.q) + '" placeholder="Search by name, mobile, roll number, district or paper code" aria-label="Search">'
+      + '<select id="nshift" aria-label="Shift"><option value="">All shifts</option>' + NORM_SHIFTS.map(function (t, i) { return '<option value="' + (i + 1) + '"' + (String(i + 1) === N.shift ? " selected" : "") + ">Shift " + (i + 1) + " · " + t + "</option>"; }).join("") + "</select>"
+      + '<label class="psize">Show <select id="nsize" aria-label="Entries per page">' + LEAD_SIZES.map(function (n) { return "<option" + (n === N.size ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select> per page</label>"
+      + '<button class="btn sm line" type="button" id="n-csv">Download Excel (CSV) of all ' + total + "</button></div>"
+      + '<div id="norm-area">' + normArea() + "</div>";
+  }
+  function normCsv(btn) {
+    var all = [], label = btn.textContent, keepQ = N.q, keepS = N.shift;
+    btn.disabled = true; btn.textContent = "Preparing…";
+    var end = function () { N.q = keepQ; N.shift = keepS; btn.disabled = false; btn.textContent = label; };
+    N.q = ""; N.shift = ""; // Excel mein hamesha saari entries aati hain
+    (function page(from) {
+      normQuery(true).range(from, from + 999).then(function (r) {
+        if (r.error) { end(); return fail(r.error); }
+        all = all.concat(r.data || []);
+        if ((r.data || []).length === 1000 && all.length < 500000) return page(from + 1000);
+        csvFile("cet-normalization", [["Date", "Name", "Mobile", "Roll Number", "District", "Category", "Gender", "Shift", "Paper Code", "Right", "Wrong", "E Marked", "Blank", "Raw Score", "Source", "Difficulty (1 very easy - 5 very hard)"]].concat(all.map(function (x) {
+          return [fmtDate(x.updated_at), x.name, x.mobile, x.roll, x.district, x.category, x.gender, x.shift_code, x.paper, x.correct, x.wrong, x.e_marked, x.blank, x.raw_score, x.source === "exact" ? "Answer key" : "Estimate", x.difficulty || ""];
+        })));
+        end();
+      });
+    })(0);
+  }
+
   /* ---------- website text ---------- */
   function loadTexts() {
     sb.from("settings").select("*").then(function (r) {
@@ -838,6 +929,10 @@
       var sq = e.target.value.trim().toLowerCase();
       view.querySelectorAll("#sym-grid label").forEach(function (l) { l.hidden = !!sq && l.dataset.name.indexOf(sq) < 0; });
     }
+    if (e.target.id === "nq") {
+      N.q = e.target.value.trim(); N.page = 0;
+      clearTimeout(normTimer); normTimer = setTimeout(function () { loadNorm(true); }, 350);
+    }
     if (e.target.id === "lq") {
       // Likhna rukne ke thodi der baad khoj chalti hai, har akshar par nahi.
       S.lq = e.target.value.trim(); S.lpage = 0;
@@ -848,6 +943,8 @@
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
     if (t.dataset.symcheck !== undefined) return symCount();
+    if (t.id === "nsize") { N.size = Number(t.value) || 100; N.page = 0; return loadNorm(true); }
+    if (t.id === "nshift") { N.shift = t.value; N.page = 0; return loadNorm(true); }
     if (t.id === "lsize") { S.lsize = Number(t.value) || 100; S.lpage = 0; return loadLeads(true); }
     if (t.id === "bulk-file") { if (t.files.length) bulkUpload(t.files); return; }
     if (t.id === "e-exam") {
@@ -871,6 +968,24 @@
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
     if (t.id === "lead-csv") return leadsCsv(t);
+    if (t.id === "n-csv") return normCsv(t);
+    if (t.id === "n-toggle") {
+      var nowOn = !N.on; t.disabled = true;
+      return sb.from("settings").upsert([{ k: "cet_norm_open", v: nowOn ? "1" : "0" }]).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        N.on = nowOn;
+        flash(nowOn ? "Survey enabled. Everyone can fill in the form now, and its bar is showing at the top of the website." : "Survey disabled. The form is closed for visitors and its bar has been removed.");
+        drawNorm();
+      });
+    }
+    if (t.dataset.npage !== undefined) { N.page = Math.max(0, Number(t.dataset.npage) || 0); loadNorm(true); var nt = $("nq"); if (nt && nt.scrollIntoView) nt.scrollIntoView({ block: "start" }); return; }
+    if (t.dataset.ndel) {
+      if (!window.confirm("Delete this entry? This cannot be undone.")) return;
+      return sb.from("cet_norm_entries").delete().eq("id", Number(t.dataset.ndel)).then(function (r) {
+        if (r.error) return fail(r.error);
+        flash("Entry deleted."); loadNorm();
+      });
+    }
     if (t.dataset.lpage !== undefined) {
       S.lpage = Math.max(0, Number(t.dataset.lpage) || 0);
       loadLeads(true);
@@ -934,6 +1049,13 @@
   view.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
+    if (e.target.id === "n-min-form") {
+      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100));
+      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }]).then(function (r) {
+        if (r.error) return fail(r.error);
+        N.min = nmin; flash("Saved. Students see the estimate once every shift has " + nmin + " entries."); drawNorm();
+      });
+    }
     if (e.target.id === "pc-form") {
       var pcs = parseCodes($("pc-list").value), typed = $("pc-list").value.split("\n").filter(function (x) { return x.trim(); }).length;
       return sb.from("settings").upsert([{ k: "paper_codes", v: pcs.lines.join("\n") }]).then(function (r) {
