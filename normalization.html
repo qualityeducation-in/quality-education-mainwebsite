@@ -418,6 +418,8 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     } catch (_) {}
     return '';
   }
+  // Test link (normalization.html?test=CODE): Admin > Normalization se milta hai. Form band hone par bhi is link wala use bhar sakta hai.
+  const TEST_KEY = (new URLSearchParams(location.search).get('test') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
   let useAdmin = true;
   async function rpc(fn, body) {
     const tok = useAdmin ? adminToken() : '';
@@ -435,7 +437,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   // Form tabhi dikhta hai jab server kahe ki khula hai (Admin > Normalization > Enable), ya dekhne wala admin ho.
   let config = { form_open: false, min_per_shift: 100 };
   const closed = () => { $('f').classList.add('hidden'); $('closedBox').classList.remove('hidden'); };
-  if (configured) rpc('cet_norm_public_config').then((c) => {
+  if (configured) rpc('cet_norm_public_config', TEST_KEY ? { p_key: TEST_KEY } : {}).then((c) => {
     config = c || config;
     if (!config.form_open) return closed();
     $('f').classList.remove('hidden');
@@ -466,6 +468,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     const btn = $('submitBtn'); btn.disabled = true; btn.textContent = NT('norm_saving');
     try {
       const res = await rpc('cet_norm_submit', {
+        ...(TEST_KEY ? { p_test_key: TEST_KEY } : {}),
         p_name: name, p_mobile: mobile, p_roll: $('roll').value, p_district: $('district').value,
         p_category: $('category').value, p_gender: $('gender').value, p_shift: shift, p_paper: $('paper').value,
         p_correct: c, p_wrong: w, p_e: e, p_blank: b, p_source: src, p_difficulty: diff ? +diff : null,
@@ -508,7 +511,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     }
   }
 
-  const url = location.href.split('#')[0];
+  const url = location.href.split('#')[0].split('?')[0]; // share mein test wala code nahi jata
   function setShare() { $('waBtn').href = `https://wa.me/?text=${encodeURIComponent(NT('norm_share') + ' ' + url)}`; }
   $('copyBtn').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(url); $('copyBtn').textContent = NT('norm_copied'); } catch (_) { prompt(NT('norm_copy'), url); }

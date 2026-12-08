@@ -840,7 +840,9 @@
     return qy;
   }
   function loadNormMeta() {
-    return Promise.all([sb.from("settings").select("*"), sb.rpc("cet_norm_distribution")]).then(function (r) {
+    return Promise.all([sb.from("settings").select("*"), sb.rpc("cet_norm_distribution"), sb.from("cet_norm_secret").select("*").eq("k", "test_key")]).then(function (r) {
+      N.keyReady = !r[2].error; // update13.sql chala hai ya nahi
+      N.key = (r[2].data && r[2].data[0] && r[2].data[0].v) || "";
       var set = {};
       (r[0].data || []).forEach(function (row) { set[row.k] = row.v; });
       N.on = set.cet_norm_open === "1";
@@ -891,6 +893,14 @@
       + '<div class="plink"><label>Direct link (share this on your channels after you enable it)<input readonly value="' + esc(normLink()) + '"></label>'
       + '<button class="btn sm line" type="button" data-copy="' + esc(normLink()) + '">Copy Link</button>'
       + '<a class="btn sm line" href="' + esc(normLink()) + '" target="_blank" rel="noopener">' + (N.on ? "Open page ↗" : "Open test page ↗") + "</a></div>"
+      + (N.keyReady
+        ? (N.key
+          ? '<div class="plink"><label>Test link for other people (works even while the form is disabled; anyone who has this link can fill in the form)<input readonly value="' + esc(normLink() + "?test=" + N.key) + '"></label>'
+            + '<button class="btn sm line" type="button" data-copy="' + esc(normLink() + "?test=" + N.key) + '">Copy Test Link</button>'
+            + '<button class="btn sm line" type="button" id="n-key-new">New Link</button><button class="btn sm line" type="button" id="n-key-off">Turn Off</button></div>'
+          : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else test the form while it is disabled."></label>'
+            + '<button class="btn sm line" type="button" id="n-key-new">Create Test Link</button></div>')
+        : '<small class="help">To share a test link with other people while the form is disabled, run update13.sql in Supabase once.</small>')
       + '<form id="n-min-form" class="plink"><label>Entries needed in every shift before students see the estimate<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
       + '<button class="btn sm line" type="submit">Save</button></form>'
       + '<div class="nshifts">' + N.counts.map(function (n, i) { return '<span class="' + (n >= N.min ? "ok" : "") + '"><b>' + n + "</b>Shift " + (i + 1) + "<small>" + NORM_SHIFTS[i] + "</small></span>"; }).join("")
@@ -1125,6 +1135,16 @@
     if (t.id === "csv") return downloadCsv();
     if (t.id === "lead-csv") return leadsCsv(t);
     if (t.id === "n-csv") return normCsv(t);
+    if (t.id === "n-key-new" || t.id === "n-key-off") {
+      if (N.key && !window.confirm(t.id === "n-key-off" ? "Turn off the test link? People who have it will no longer be able to open the form while it is disabled." : "Create a new test link? The old test link will stop working.")) return;
+      var nk = "";
+      if (t.id === "n-key-new") { var by = new Uint8Array(12); window.crypto.getRandomValues(by); nk = Array.prototype.map.call(by, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+      t.disabled = true;
+      return sb.from("cet_norm_secret").upsert([{ k: "test_key", v: nk }]).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        N.key = nk; flash(nk ? "Test link ready. Copy it and send it to the people who should test the form." : "Test link turned off."); drawNorm();
+      });
+    }
     if (t.id === "an-csv") return anCsv();
     if (t.dataset.nsub) { N.sub = t.dataset.nsub; saveView(); view.innerHTML = '<p class="loading">Loading…</p>'; return loadNorm(); }
     if (t.id === "n-toggle") {
