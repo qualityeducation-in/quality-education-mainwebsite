@@ -807,7 +807,7 @@
   }
 
   /* ---------- CET normalization survey (normalization.html): chalu / band, link, entries ki list ---------- */
-  var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
+  var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], sub: "list", page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
   var NORM_SHIFTS = ["1 Dec Morning", "1 Dec Evening", "2 Dec Morning", "2 Dec Evening", "3 Dec Morning", "3 Dec Evening"];
   function normLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "normalization.html"; }
   function normQuery(all) {
@@ -829,6 +829,7 @@
     });
   }
   function loadNorm(keepShell) {
+    if (N.sub === "analysis") return loadAnalysis();
     var seq = ++normSeq;
     Promise.all([normQuery().range(N.page * N.size, N.page * N.size + N.size - 1), keepShell ? null : loadNormMeta()]).then(function (r) {
       if (seq !== normSeq) return;
@@ -872,11 +873,119 @@
       + '<div class="nshifts">' + N.counts.map(function (n, i) { return '<span class="' + (n >= N.min ? "ok" : "") + '"><b>' + n + "</b>Shift " + (i + 1) + "<small>" + NORM_SHIFTS[i] + "</small></span>"; }).join("")
       + '<span class="tot"><b>' + total + "</b>Total<small>entries</small></span></div>"
       + '<small class="help">The text of the bar on the home page can be changed under Website Text &gt; Normalization Survey.</small></div>'
-      + '<div class="tools"><input type="search" id="nq" value="' + esc(N.q) + '" placeholder="Search by name, mobile, roll number, district or paper code" aria-label="Search">'
+      + '<div class="subnav"><button type="button" data-nsub="list" class="' + (N.sub === "list" ? "on" : "") + '">Entries</button>'
+      + '<button type="button" data-nsub="analysis" class="' + (N.sub === "analysis" ? "on" : "") + '">Analysis</button></div>'
+      + (N.sub === "analysis" ? '<div id="an-area">' + analysisHtml() + "</div>" : normListHtml(total));
+  }
+  function normListHtml(total) {
+    return '<div class="tools"><input type="search" id="nq" value="' + esc(N.q) + '" placeholder="Search by name, mobile, roll number, district or paper code" aria-label="Search">'
       + '<select id="nshift" aria-label="Shift"><option value="">All shifts</option>' + NORM_SHIFTS.map(function (t, i) { return '<option value="' + (i + 1) + '"' + (String(i + 1) === N.shift ? " selected" : "") + ">Shift " + (i + 1) + " · " + t + "</option>"; }).join("") + "</select>"
       + '<label class="psize">Show <select id="nsize" aria-label="Entries per page">' + LEAD_SIZES.map(function (n) { return "<option" + (n === N.size ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select> per page</label>"
       + '<button class="btn sm line" type="button" id="n-csv">Download Excel (CSV) of all ' + total + "</button></div>"
       + '<div id="norm-area">' + normArea() + "</div>";
+  }
+
+  /* ----- Analysis: har shift ka normalization (wahi formula jo student ke page par chalta hai: cetnorm.js) ----- */
+  var AN = { src: "all", method: "avg", step: 10, cs: "1", cx: "", dist: [], diff: [], split: true };
+  var DIFF_WORDS = ["", "Very easy", "Easy", "Medium", "Hard", "Very hard"];
+  function loadAnalysis() {
+    Promise.all([loadNormMeta(), sb.rpc("cet_norm_analysis_data")]).then(function (r) {
+      var d = r[1] && !r[1].error && r[1].data;
+      if (d && d.dist) { AN.dist = d.dist; AN.diff = d.diff || []; AN.split = true; return drawNorm(); }
+      // update12.sql abhi nahi chala: sab entries ek saath (answer key / andaaze ka fark nahi milta)
+      return sb.rpc("cet_norm_distribution").then(function (r2) { AN.dist = (r2 && r2.data) || []; AN.diff = []; AN.split = false; AN.src = "all"; drawNorm(); });
+    });
+  }
+  function anModel() {
+    var rows = AN.dist.filter(function (d) { return AN.src === "all" || d.source === AN.src; }).map(function (d) { return { shift_code: d.shift_code, raw_score: d.raw_score, n: d.n }; });
+    return CETNorm.buildModel(rows);
+  }
+  function sign(v, digits) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(digits == null ? 1 : digits); }
+  function deltaCls(v) { return Math.abs(v) < 0.5 ? "" : v > 0 ? "up" : "down"; }
+  // Us shift ke saare students par normalization ka ausat asar (har student ka badlaav jod kar, ginti se bhaag)
+  function avgEffect(model, t) {
+    var sum = 0;
+    t.pts.forEach(function (p) { sum += p.n * CETNorm.normalize(model, t.code, p.s, AN.method).delta; });
+    return sum / t.N;
+  }
+  function anRange(model) {
+    var lo = 240, hi = 0;
+    model.present.forEach(function (t) { lo = Math.min(lo, t.min); hi = Math.max(hi, t.max); });
+    lo = Math.max(0, Math.floor(lo / AN.step) * AN.step); hi = Math.min(240, Math.ceil(hi / AN.step) * AN.step);
+    var out = []; for (var x = lo; x <= hi; x += AN.step) out.push(x);
+    return out;
+  }
+  function calcHtml(model) {
+    var x = parseFloat(AN.cx), t = model.tables[Number(AN.cs)];
+    if (AN.cx === "" || isNaN(x)) return '<p class="an-note">Enter raw marks to see the estimate.</p>';
+    if (x < -80 || x > 240) return '<p class="an-note">Raw marks must be between −80 and 240.</p>';
+    if (!t) return '<p class="an-note">There are no entries for this shift yet.</p>';
+    var a = CETNorm.normalize(model, t.code, x, "avg"), b = CETNorm.normalize(model, t.code, x, "base"), main = AN.method === "avg" ? a : b;
+    return '<div class="an-calc-out"><span><small>Percentile in shift</small><b>' + main.percentile.toFixed(2) + "</b></span>"
+      + '<span><small>Normalized marks</small><b>' + main.normalized.toFixed(2) + "</b></span>"
+      + '<span class="' + deltaCls(main.delta) + '"><small>Change</small><b>' + sign(main.delta, 2) + "</b></span></div>"
+      + '<p class="an-note">Average-of-shifts method: ' + a.normalized.toFixed(2) + " (" + sign(a.delta, 2) + ") · Base-shift method: " + b.normalized.toFixed(2) + " (" + sign(b.delta, 2) + ")"
+      + (x < t.min || x > t.max ? " · These marks are outside what students of this shift have reported (" + t.min + " to " + t.max + "), so the estimate is weak." : "") + "</p>";
+  }
+  function analysisHtml() {
+    if (typeof CETNorm === "undefined") return '<div class="hint bad">The file cetnorm.js is missing on the website. Upload it and refresh this page.</div>';
+    var model = anModel(), has = model.present.length;
+    var ctl = '<div class="tools an-tools"><label class="psize">Entries used <select id="an-src"' + (AN.split ? "" : " disabled") + '><option value="all">All entries</option><option value="exact"' + (AN.src === "exact" ? " selected" : "") + '>Only "matched with answer key"</option><option value="approx"' + (AN.src === "approx" ? " selected" : "") + '>Only "estimate"</option></select></label>'
+      + '<label class="psize">Method <select id="an-method"><option value="avg">Average of all shifts (same as the student page)</option><option value="base"' + (AN.method === "base" ? " selected" : "") + ">Base shift = highest average</option></select></label></div>"
+      + (AN.split ? "" : '<p class="hint">Run update12.sql in Supabase to filter by "matched with answer key" and to see how students rated each paper.</p>');
+    if (!has) return ctl + '<p class="hint">No entries yet for this selection. The analysis appears as soon as students start filling in the form.</p>';
+
+    var order = model.present.slice().sort(function (a, b) { return a.mean - b.mean; }); // sabse kam ausat = sabse kathin
+    var weak = CETNorm.SHIFTS.filter(function (sh) { var t = model.tables[sh.code]; return !t || t.N < N.min; }).map(function (sh) { return "Shift " + sh.code; });
+    var eff = {}, maxAbs = 0.5;
+    model.present.forEach(function (t) { eff[t.code] = avgEffect(model, t); maxAbs = Math.max(maxAbs, Math.abs(eff[t.code])); });
+    var diffBy = {}; AN.diff.forEach(function (d) { diffBy[d.shift_code] = d; });
+
+    var summary = '<h2 class="subh">1. Shift summary</h2><div class="scroll"><table class="an-table"><thead><tr><th>Shift</th><th>Entries</th><th>Average raw</th><th>Median</th><th>Top 10% average</th><th>Spread (SD)</th><th>Difficulty rank</th>'
+      + (AN.split ? "<th>Students said</th>" : "") + "<th>Average effect of normalization</th></tr></thead><tbody>" + CETNorm.SHIFTS.map(function (sh) {
+        var t = model.tables[sh.code];
+        if (!t) return '<tr><td><b>Shift ' + sh.code + "</b><small>" + sh.date.replace(" 2026", "") + " " + sh.slot + '</small></td><td class="num">0</td><td colspan="' + (AN.split ? 7 : 6) + '" class="none">No entries yet</td></tr>';
+        var rank = order.indexOf(t) + 1, e = eff[sh.code], d = diffBy[sh.code], w = Math.round(Math.abs(e) / maxAbs * 100);
+        return "<tr" + (t.N < N.min ? ' class="weak"' : "") + "><td><b>Shift " + sh.code + (model.base === t ? ' <i class="tag">base</i>' : "") + "</b><small>" + sh.date.replace(" 2026", "") + " " + sh.slot + '</small></td><td class="num">' + t.N + (t.N < N.min ? " <small>(too few)</small>" : "")
+          + '</td><td class="num"><b>' + t.mean.toFixed(2) + '</b></td><td class="num">' + CETNorm.marksAtPercentile(t, 50).toFixed(2) + '</td><td class="num">' + t.topAvg(0.1).toFixed(2) + '</td><td class="num">' + t.sd.toFixed(2)
+          + "</td><td>" + rank + " of " + order.length + (rank === 1 ? " <small>(toughest)</small>" : rank === order.length ? " <small>(easiest)</small>" : "") + "</td>"
+          + (AN.split ? "<td>" + (d ? DIFF_WORDS[Math.round(d.avg)] + " <small>(" + Number(d.avg).toFixed(2) + " of 5, " + d.n + " votes)</small>" : "—") + "</td>" : "")
+          + '<td class="an-eff ' + deltaCls(e) + '"><b>' + sign(e, 2) + ' marks</b><span class="bar"><i style="width:' + w + '%"></i></span></td></tr>';
+      }).join("") + "</tbody></table></div>"
+      + '<p class="an-note">Difficulty rank is by average raw marks: the lowest average is treated as the toughest paper. "Average effect" is the average change for the students of that shift who filled in the form.</p>';
+
+    var xs = anRange(model);
+    var table = '<h2 class="subh">2. Raw marks → normalized marks, shift by shift</h2>'
+      + '<div class="tools an-tools"><label class="psize">Step <select id="an-step">' + [5, 10, 20].map(function (n) { return "<option" + (n === AN.step ? " selected" : "") + ">" + n + "</option>"; }).join("") + ' marks</select></label>'
+      + '<button class="btn sm line" type="button" id="an-csv">Download this table (CSV)</button></div>'
+      + '<div class="scroll"><table class="an-table an-grid"><thead><tr><th>Raw marks</th>' + CETNorm.SHIFTS.map(function (sh) { return "<th>Shift " + sh.code + "<small>" + sh.date.replace(" 2026", "") + " " + sh.slot + "</small></th>"; }).join("") + "</tr></thead><tbody>"
+      + xs.map(function (x) {
+        return '<tr><td class="num"><b>' + x + "</b></td>" + CETNorm.SHIFTS.map(function (sh) {
+          var t = model.tables[sh.code]; if (!t) return '<td class="none">—</td>';
+          var r = CETNorm.normalize(model, sh.code, x, AN.method), out = x < t.min || x > t.max;
+          return '<td class="num ' + (out ? "out" : deltaCls(r.delta)) + '"><b>' + r.normalized.toFixed(1) + "</b> <span>" + sign(r.delta) + "</span></td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>"
+      + '<p class="an-note">Each cell shows the normalized marks and, beside it, the change. Green = marks go up, red = marks go down. Grey cells are outside the marks reported for that shift, so they are weak estimates.</p>';
+
+    var calc = '<h2 class="subh">3. Calculator</h2><div class="panel an-calc"><div class="plink"><label>Shift<select id="an-cs">' + CETNorm.SHIFTS.map(function (sh) { return '<option value="' + sh.code + '"' + (String(sh.code) === AN.cs ? " selected" : "") + ">Shift " + sh.code + " · " + sh.date.replace(" 2026", "") + " " + sh.slot + "</option>"; }).join("") + "</select></label>"
+      + '<label>Raw marks (out of 240)<input id="an-cx" type="number" step="0.01" min="-80" max="240" value="' + esc(AN.cx) + '" placeholder="e.g. 134.67"></label></div><div id="an-out">' + calcHtml(model) + "</div></div>";
+
+    return ctl
+      + (weak.length ? '<div class="hint bad"><b>Not reliable yet.</b> ' + weak.join(", ") + (weak.length === 1 ? " has" : " have") + " fewer than " + N.min + " entries. The numbers below will keep changing until every shift has enough entries.</div>" : "")
+      + summary + table + calc
+      + '<p class="an-note"><b>How it is calculated:</b> for a student\'s raw marks we find the percentile inside their own shift (share of students at or below those marks). '
+      + (AN.method === "avg" ? "Then we find the marks at that same percentile in each shift and take their average. That average is the normalized marks." : "Then we take the marks at that same percentile in the base shift (the shift with the highest average). Those are the normalized marks.")
+      + " This is an estimate from the students who filled in this form, not the board's official result.</p>";
+  }
+  function anCsv() {
+    var model = anModel(); if (!model.present.length) return;
+    var head = ["Raw marks"]; CETNorm.SHIFTS.forEach(function (sh) { head.push("Shift " + sh.code + " normalized", "Shift " + sh.code + " change"); });
+    csvFile("cet-normalization-table", [head].concat(anRange(model).map(function (x) {
+      var row = [x];
+      CETNorm.SHIFTS.forEach(function (sh) { var r = model.tables[sh.code] ? CETNorm.normalize(model, sh.code, x, AN.method) : null; row.push(r ? r.normalized.toFixed(2) : "", r ? r.delta.toFixed(2) : ""); });
+      return row;
+    })));
   }
   function normCsv(btn) {
     var all = [], label = btn.textContent, keepQ = N.q, keepS = N.shift;
@@ -929,6 +1038,7 @@
       var sq = e.target.value.trim().toLowerCase();
       view.querySelectorAll("#sym-grid label").forEach(function (l) { l.hidden = !!sq && l.dataset.name.indexOf(sq) < 0; });
     }
+    if (e.target.id === "an-cx") { AN.cx = e.target.value; $("an-out").innerHTML = calcHtml(anModel()); }
     if (e.target.id === "nq") {
       N.q = e.target.value.trim(); N.page = 0;
       clearTimeout(normTimer); normTimer = setTimeout(function () { loadNorm(true); }, 350);
@@ -943,6 +1053,11 @@
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
     if (t.dataset.symcheck !== undefined) return symCount();
+    if (t.id === "an-src" || t.id === "an-method" || t.id === "an-step") {
+      if (t.id === "an-src") AN.src = t.value; else if (t.id === "an-method") AN.method = t.value; else AN.step = Number(t.value) || 10;
+      $("an-area").innerHTML = analysisHtml(); return;
+    }
+    if (t.id === "an-cs") { AN.cs = t.value; $("an-out").innerHTML = calcHtml(anModel()); return; }
     if (t.id === "nsize") { N.size = Number(t.value) || 100; N.page = 0; return loadNorm(true); }
     if (t.id === "nshift") { N.shift = t.value; N.page = 0; return loadNorm(true); }
     if (t.id === "lsize") { S.lsize = Number(t.value) || 100; S.lpage = 0; return loadLeads(true); }
@@ -969,6 +1084,8 @@
     if (t.id === "csv") return downloadCsv();
     if (t.id === "lead-csv") return leadsCsv(t);
     if (t.id === "n-csv") return normCsv(t);
+    if (t.id === "an-csv") return anCsv();
+    if (t.dataset.nsub) { N.sub = t.dataset.nsub; view.innerHTML = '<p class="loading">Loading…</p>'; return loadNorm(); }
     if (t.id === "n-toggle") {
       var nowOn = !N.on; t.disabled = true;
       return sb.from("settings").upsert([{ k: "cet_norm_open", v: nowOn ? "1" : "0" }]).then(function (r) {
