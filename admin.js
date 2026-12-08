@@ -161,6 +161,7 @@
         return sb.auth.signOut().then(function () { showLogin("This account does not have admin access."); });
       }
       $("body").className = ""; $("login").hidden = true; $("app").hidden = false;
+      readView();
       drawTabs();
       // Kitne feedback publish hone ka intezaar kar rahe hain, tab par dikhane ke liye.
       sb.from("testimonials").select("id").eq("is_active", false).then(function (x) {
@@ -205,10 +206,31 @@
     S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.bulkNote = ""; drawTabs(); render();
   });
 
+  /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
+     Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis"];
+  function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
+  function readView() {
+    var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
+    if (!validTab(p[0])) return false;
+    S.tab = p[0]; S.edit = null;
+    S.psub = S.tab === "papers" && PSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
+    N.sub = S.tab === "norm" && NSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
+    return true;
+  }
+  function saveView() {
+    var sub = S.tab === "papers" ? S.psub : S.tab === "norm" ? N.sub : "list";
+    var hash = "#" + S.tab + (sub !== "list" ? "/" + sub : "");
+    if (location.hash !== hash) { try { history.replaceState(null, "", hash); } catch (e) { location.hash = hash; } }
+  }
+  // Pata haath se badla jaye (ya bookmark khola jaye) to bhi wahi tab khulta hai.
+  window.addEventListener("hashchange", function () { if (!$("app").hidden && readView()) { drawTabs(); render(); } });
+
   // Abhi kis list par kaam ho raha hai (Paper Download ke andar Symbols ki apni list hai).
   function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : ENT[S.tab]; }
 
   function render() {
+    saveView();
     view.innerHTML = '<p class="loading">Loading…</p>';
     if (S.tab === "enquiries") loadEnquiries();
     else if (S.tab === "settings") loadSettings();
@@ -1085,7 +1107,7 @@
     if (t.id === "lead-csv") return leadsCsv(t);
     if (t.id === "n-csv") return normCsv(t);
     if (t.id === "an-csv") return anCsv();
-    if (t.dataset.nsub) { N.sub = t.dataset.nsub; view.innerHTML = '<p class="loading">Loading…</p>'; return loadNorm(); }
+    if (t.dataset.nsub) { N.sub = t.dataset.nsub; saveView(); view.innerHTML = '<p class="loading">Loading…</p>'; return loadNorm(); }
     if (t.id === "n-toggle") {
       var nowOn = !N.on; t.disabled = true;
       return sb.from("settings").upsert([{ k: "cet_norm_open", v: nowOn ? "1" : "0" }]).then(function (r) {
