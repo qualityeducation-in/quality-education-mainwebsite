@@ -208,7 +208,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -852,6 +852,7 @@
   }
   function loadNorm(keepShell) {
     if (N.sub === "analysis") return loadAnalysis();
+    if (N.sub === "texts") return loadNormTexts();
     var seq = ++normSeq;
     Promise.all([normQuery().range(N.page * N.size, N.page * N.size + N.size - 1), keepShell ? null : loadNormMeta()]).then(function (r) {
       if (seq !== normSeq) return;
@@ -896,8 +897,26 @@
       + '<span class="tot"><b>' + total + "</b>Total<small>entries</small></span></div>"
       + '<small class="help">The text of the bar on the home page can be changed under Website Text &gt; Normalization Survey.</small></div>'
       + '<div class="subnav"><button type="button" data-nsub="list" class="' + (N.sub === "list" ? "on" : "") + '">Entries</button>'
-      + '<button type="button" data-nsub="analysis" class="' + (N.sub === "analysis" ? "on" : "") + '">Analysis</button></div>'
-      + (N.sub === "analysis" ? '<div id="an-area">' + analysisHtml() + "</div>" : normListHtml(total));
+      + '<button type="button" data-nsub="analysis" class="' + (N.sub === "analysis" ? "on" : "") + '">Analysis</button>'
+      + '<button type="button" data-nsub="texts" class="' + (N.sub === "texts" ? "on" : "") + '">Page Text</button></div>'
+      + (N.sub === "analysis" ? '<div id="an-area">' + analysisHtml() + "</div>" : N.sub === "texts" ? normTextHtml() : normListHtml(total));
+  }
+  // Survey page ke saare shabd (form bharne se pehle aur baad ke). Asli shabd normtext.js mein hain.
+  function loadNormTexts() {
+    Promise.all([sb.from("settings").select("*"), loadNormMeta()]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      N.set = {}; (r[0].data || []).forEach(function (row) { N.set[row.k] = row.v; });
+      drawNorm();
+    });
+  }
+  function normTextHtml() {
+    var groups = window.NORM_TEXTS || [];
+    if (!groups.length) return '<div class="hint bad">The file normtext.js is missing on the website. Upload it and refresh this page.</div>';
+    return '<p class="hint">Change any words shown on the survey page, before and after a student submits the form. Leave a box empty and save to bring back its original text. In the result lines, keep {d} where the marks should appear and {n} where the number of entries should appear.</p>'
+      + '<form id="nt-form">' + groups.map(function (g) {
+        return '<div class="panel"><h2>' + esc(g[0]) + '</h2><div class="fields">' + g[1].map(function (f) { return textField(f, N.set || {}, "nt-"); }).join("") + "</div></div>";
+      }).join("")
+      + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(normLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
   }
   function normListHtml(total) {
     return '<div class="tools"><input type="search" id="nq" value="' + esc(N.q) + '" placeholder="Search by name, mobile, roll number, district or paper code" aria-label="Search">'
@@ -1229,6 +1248,18 @@
         if (r.error) throw r.error;
         flash("Logo saved. Refresh the website to see the change."); publishPaperCache(); loadSettings();
       }).catch(function (err) { lbtn.disabled = false; lbtn.textContent = "Save Logo"; fail(err); });
+    }
+    if (e.target.id === "nt-form") {
+      var nrow = [];
+      (window.NORM_TEXTS || []).forEach(function (g) { g[1].forEach(function (f) {
+        var v = $("nt-" + f[0]).value.trim();
+        nrow.push({ k: "t_" + f[0], v: v === f[2] ? "" : v }); // default jaisa ho to khaali, taaki default hi chale
+      }); });
+      return sb.from("settings").upsert(nrow).then(function (r) {
+        if (r.error) return fail(r.error);
+        nrow.forEach(function (x) { (N.set = N.set || {})[x.k] = x.v; });
+        flash("Page text saved. The survey page shows the changes within a minute or two."); publishPaperCache();
+      });
     }
     if (e.target.id === "pt-form") {
       var prow = paperTextGroup()[1].map(function (f) {

@@ -11,46 +11,48 @@
 <meta property="og:title" content="CET 12th Level 2026 – नॉर्मलाइजेशन से नंबर बढ़ेंगे या घटेंगे?">
 <meta property="og:description" content="अपनी शिफ्ट और सही/गलत प्रश्न भरें — लाखों छात्रों के डेटा से शिफ्ट-वार नॉर्मलाइजेशन का अनुमान।">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     color-scheme:only light;
-    --bg:#f4f6fb; --card:#fff; --ink:#162033; --ink2:#5a6477; --line:#e2e6ef;
-    --brand:#1d4ed8; --brand2:#0b2e7a; --accent:#f59e0b; --ok:#15803d; --bad:#b91c1c; --warn:#b45309;
-    --radius:14px;
+    /* website ki colour theme: navy + saffron + emerald */
+    --bg:#F4F6FC; --card:#fff; --ink:#0A1640; --ink2:#5B6685; --line:#DDE3F0;
+    --brand:#1B3A9B; --brand2:#0A1640; --accent:#FF6A13; --accent2:#FFB020; --ok:#0B7A4B; --bad:#C0183C; --warn:#B45309;
+    --radius:16px; --display:"Sora","Hind",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
-  header{background:linear-gradient(135deg,var(--brand2),var(--brand));color:#fff;padding:22px 16px 56px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+  header{background:radial-gradient(120% 90% at 85% 0%,#2447C4 0%,rgba(36,71,196,0) 60%),linear-gradient(160deg,#0A1640,#132B80);color:#fff;padding:22px 16px 56px}
   .wrap{max-width:680px;margin:0 auto}
   .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;opacity:.95}
-  .brand .logo{width:34px;height:34px;border-radius:9px;background:#fff;color:var(--brand2);display:grid;place-items:center;font-weight:700}
-  h1{font-size:24px;line-height:1.3;margin:14px 0 6px}
+  .brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:grid;place-items:center;font-weight:700}
+  h1{font-family:var(--display);font-size:24px;line-height:1.35;margin:14px 0 6px}
   header p{margin:0;opacity:.9;font-size:15px}
   main{margin-top:-40px;padding:0 12px 40px}
-  .card{background:var(--card);border-radius:var(--radius);box-shadow:0 6px 24px rgba(16,32,64,.08);padding:20px 18px;margin-bottom:14px}
-  .step{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:18px;font-weight:700}
-  .step b{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:0 14px 40px -24px rgba(10,22,64,.45);padding:20px 18px;margin-bottom:14px}
+  .step{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-family:var(--display);font-size:18px;font-weight:700}
+  .step b{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
   label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
   label small{font-weight:400;color:var(--ink2)}
   input[type=text],input[type=tel],input[type=number],select{width:100%;padding:12px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
-  input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(29,78,216,.15)}
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,106,19,.18)}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .shifts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .shift input{position:absolute;opacity:0;pointer-events:none}
   .shift span{display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;transition:.15s}
   .shift span strong{display:block;font-size:15px}
   .shift span em{font-style:normal;color:var(--ink2);font-size:13px}
-  .shift input:checked + span{border-color:var(--brand);background:#eef3ff;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
-  .shift input:focus-visible + span{outline:2px solid var(--brand)}
+  .shift input:checked + span{border-color:var(--accent);background:#FFF1E4;box-shadow:0 0 0 3px rgba(255,106,19,.15)}
+  .shift input:focus-visible + span{outline:2px solid var(--accent)}
   .counts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .count{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
   .count label{margin:0 0 6px}
   .count input{font-size:20px;font-weight:700;text-align:center}
-  .count.auto{background:#f8fafc}
+  .count.auto{background:var(--bg)}
   .count.auto output{display:block;font-size:20px;font-weight:700;text-align:center;padding:9px 0}
-  .scorebox{margin-top:14px;border-radius:12px;padding:14px;background:#0b2e7a;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .scorebox .big{font-size:30px;font-weight:700}
+  .scorebox{margin-top:14px;border-radius:12px;padding:14px;background:linear-gradient(160deg,#0A1640,#132B80);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .scorebox .big{font-family:var(--display);font-size:30px;font-weight:700;color:var(--accent2)}
   .scorebox small{opacity:.85;font-size:12px;display:block}
   .msg{font-size:14px;margin-top:8px;padding:8px 10px;border-radius:8px}
   .msg.err{background:#fef2f2;color:var(--bad)}
@@ -58,37 +60,35 @@
   .pills{display:flex;flex-wrap:wrap;gap:8px}
   .pill input{position:absolute;opacity:0;pointer-events:none}
   .pill span{display:inline-block;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:14px}
-  .pill input:checked + span{border-color:var(--brand);background:#eef3ff;color:var(--brand2);font-weight:600}
+  .pill input:checked + span{border-color:var(--accent);background:#FFF1E4;color:#9A3A00;font-weight:600}
   .consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:13px;color:var(--ink2)}
   .consent input{margin-top:4px;width:18px;height:18px;flex:none}
-  button.primary{width:100%;padding:15px;border:0;border-radius:12px;background:var(--accent);color:#1f1300;font:inherit;font-size:18px;font-weight:700;cursor:pointer;margin-top:14px}
+  button.primary{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer;margin-top:14px;box-shadow:0 12px 24px -12px var(--accent)}
   button.primary:disabled{opacity:.6;cursor:wait}
   .hint{font-size:13px;color:var(--ink2);margin:4px 0 0}
-  .result h2{margin:0 0 4px;font-size:22px}
+  .result h2{margin:0 0 4px;font-family:var(--display);font-size:21px}
   .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
-  .stat div{background:#f4f6fb;border-radius:10px;padding:10px;text-align:center}
-  .stat b{display:block;font-size:22px}
+  .stat div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+  .stat b{display:block;font-family:var(--display);font-size:22px;color:var(--accent)}
   .stat span{font-size:12px;color:var(--ink2)}
   .delta-up{color:var(--ok)} .delta-down{color:var(--bad)}
   .share{display:flex;gap:10px;margin-top:12px}
   .share a,.share button{flex:1;text-align:center;padding:12px;border-radius:10px;font:inherit;font-weight:600;text-decoration:none;border:0;cursor:pointer}
-  .wa{background:#16a34a;color:#fff}
-  .copy{background:#e8edf7;color:var(--brand2)}
-  .yt{display:block;text-align:center;margin-top:10px;color:var(--brand);font-weight:600}
+  .wa{background:#0FA968;color:#fff}
+  .copy{background:#E9EDF8;color:var(--brand2)}
+  .yt{display:block;text-align:center;margin-top:10px;color:var(--accent);font-weight:700}
   .progress{height:8px;background:#e8edf7;border-radius:99px;overflow:hidden;margin:8px 0 4px}
-  .progress i{display:block;height:100%;background:var(--brand)}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
   .closed{text-align:center;padding:30px 18px}
   .brand a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px}
   .brand img{height:38px;width:auto;border-radius:9px;background:#fff;padding:3px}
   .brand .tag{font-weight:400;opacity:.85;font-size:12px;display:block}
-  .promo{background:linear-gradient(135deg,#0b2e7a,#1d4ed8);color:#fff}
-  .promo h3{margin:0 0 4px;font-size:18px}
-  .promo p{margin:0 0 12px;opacity:.9;font-size:14px}
+  .promo{background:radial-gradient(120% 90% at 85% 0%,#2447C4 0%,rgba(36,71,196,0) 60%),linear-gradient(160deg,#0A1640,#132B80);color:#fff}
+  .promo h3{margin:0 0 14px;font-family:var(--display);font-size:18px}
   .promo .btns{display:grid;gap:10px}
   .promo a{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:10px;font-weight:700;text-decoration:none}
-  .promo .app{background:#fff;color:#0b2e7a}
-  .promo .win{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)}
-  .promo .enroll{background:#f59e0b;color:#1f1300}
+  .promo .app{background:#fff;color:#0A1640}
+  .promo .enroll{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
   footer a{color:inherit}
   footer{text-align:center;font-size:12px;color:var(--ink2);padding:10px 0 30px}
   .hidden{display:none!important}
@@ -98,132 +98,129 @@
 <body>
 <header>
   <div class="wrap">
-    <div class="brand"><a id="brandLink" href="https://qualityeducation.in"><img id="brandLogo" alt="Quality Education" class="hidden"><div class="logo" id="brandBadge">QE</div><span>Quality Education<span class="tag">NR Sir · qualityeducation.in</span></span></a></div>
-    <h1>CET 12th Level 2026 – नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?</h1>
-    <p>अपनी शिफ्ट और प्रश्नों की गिनती भरें। हज़ारों छात्रों के डेटा से हम हर शिफ्ट का नॉर्मलाइजेशन निकालेंगे — सिर्फ़ 1 मिनट।</p>
+    <div class="brand"><a id="brandLink" href="https://qualityeducation.in"><img id="brandLogo" alt="Quality Education" class="hidden"><div class="logo" id="brandBadge">QE</div><span>Quality Education<span class="tag" data-nt="norm_tag">NR Sir · qualityeducation.in</span></span></a></div>
+    <h1 data-nt="norm_h1">CET 12th Level 2026 – नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?</h1>
+    <p data-nt="norm_sub">अपनी शिफ्ट और प्रश्नों की गिनती भरें। हज़ारों छात्रों के डेटा से हम हर शिफ्ट का नॉर्मलाइजेशन निकालेंगे — सिर्फ़ 1 मिनट।</p>
   </div>
 </header>
 
 <main class="wrap">
   <div id="closedBox" class="card closed hidden">
-    <h2>फॉर्म अभी बंद है</h2>
-    <p>यह फॉर्म अभी उपलब्ध नहीं है। शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए हमारा YouTube चैनल देखें।</p>
-    <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener">▶ Quality Education YouTube</a>
+    <h2 data-nt="norm_closed_title">फॉर्म अभी बंद है</h2>
+    <p data-nt="norm_closed_text">यह फॉर्म अभी उपलब्ध नहीं है। शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए हमारा YouTube चैनल देखें।</p>
+    <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_closed_yt">▶ Quality Education YouTube</a>
   </div>
-
-  <div id="testBox" class="card hidden" style="border:2px dashed var(--accent);background:#fffbeb;padding:12px 16px;font-size:14px"><b>Test mode:</b> यह फॉर्म अभी बंद है और सिर्फ़ आपको (admin) दिख रहा है। Admin &gt; Normalization में Enable करने पर सबको दिखेगा।</div>
 
   <form id="f" class="hidden" novalidate>
     <section class="card">
-      <div class="step"><b>1</b>आपकी जानकारी</div>
-      <label for="name">पूरा नाम *</label>
+      <div class="step"><b>1</b><span data-nt="norm_s1">आपकी जानकारी</span></div>
+      <label for="name" data-nt="norm_name">पूरा नाम *</label>
       <input id="name" type="text" maxlength="80" autocomplete="name" required>
-      <label for="mobile">मोबाइल नंबर * <small>(एक नंबर से एक ही एंट्री; दोबारा भरने पर पुरानी एंट्री अपडेट होगी)</small></label>
-      <input id="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का नंबर" required>
+      <label for="mobile"><span data-nt="norm_mobile">मोबाइल नंबर *</span> <small data-nt="norm_mobile_note">(एक नंबर से एक ही एंट्री; दोबारा भरने पर पुरानी एंट्री अपडेट होगी)</small></label>
+      <input id="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" required>
       <div class="row">
         <div>
-          <label for="district">ज़िला</label>
-          <select id="district"><option value="">चुनें</option></select>
+          <label for="district" data-nt="norm_district">ज़िला</label>
+          <select id="district"><option value="" data-nt="norm_choose">चुनें</option></select>
         </div>
         <div>
-          <label for="category">वर्ग (Category)</label>
+          <label for="category" data-nt="norm_category">वर्ग (Category)</label>
           <select id="category">
-            <option value="">चुनें</option><option>GEN</option><option>EWS</option><option>OBC</option><option>MBC</option><option>SC</option><option>ST</option>
+            <option value="" data-nt="norm_choose">चुनें</option><option>GEN</option><option>EWS</option><option>OBC</option><option>MBC</option><option>SC</option><option>ST</option>
           </select>
         </div>
       </div>
       <div class="row">
         <div>
-          <label for="gender">लिंग</label>
-          <select id="gender"><option value="">चुनें</option><option value="M">पुरुष</option><option value="F">महिला</option><option value="O">अन्य</option></select>
+          <label for="gender" data-nt="norm_gender">लिंग</label>
+          <select id="gender"><option value="" data-nt="norm_choose">चुनें</option><option value="M">पुरुष</option><option value="F">महिला</option><option value="O">अन्य</option></select>
         </div>
         <div>
-          <label for="roll">रोल नंबर <small>(वैकल्पिक)</small></label>
+          <label for="roll"><span data-nt="norm_roll">रोल नंबर</span> <small data-nt="norm_optional">(वैकल्पिक)</small></label>
           <input id="roll" type="text" maxlength="20" inputmode="numeric">
         </div>
       </div>
     </section>
 
     <section class="card">
-      <div class="step"><b>2</b>आपकी परीक्षा शिफ्ट *</div>
+      <div class="step"><b>2</b><span data-nt="norm_s2">आपकी परीक्षा शिफ्ट *</span></div>
       <div class="shifts" id="shifts"></div>
-      <label for="paper">पेपर कोड / सीरीज़ <small>(वैकल्पिक, जैसे 56Z)</small></label>
+      <label for="paper"><span data-nt="norm_paper">पेपर कोड / सीरीज़</span> <small data-nt="norm_paper_note">(वैकल्पिक, जैसे 56Z)</small></label>
       <input id="paper" type="text" maxlength="10" style="text-transform:uppercase">
     </section>
 
     <section class="card">
-      <div class="step"><b>3</b>आंसर की से मिलान करके भरें *</div>
-      <p class="hint">कुल 120 प्रश्न। सही +2, गलत −⅓ (0.67), E गोला भरा = 0, कोई भी गोला नहीं भरा = −0.67</p>
+      <div class="step"><b>3</b><span data-nt="norm_s3">आंसर की से मिलान करके भरें *</span></div>
+      <p class="hint" data-nt="norm_s3_hint">कुल 120 प्रश्न। सही +2, गलत −⅓ (0.67), E गोला भरा = 0, कोई भी गोला नहीं भरा = −0.67</p>
       <div class="counts" style="margin-top:12px">
-        <div class="count"><label for="c">✅ सही प्रश्न</label><input id="c" type="number" inputmode="numeric" min="0" max="120"></div>
-        <div class="count"><label for="w">❌ गलत प्रश्न</label><input id="w" type="number" inputmode="numeric" min="0" max="120"></div>
-        <div class="count"><label for="e">⭕ E विकल्प भरा</label><input id="e" type="number" inputmode="numeric" min="0" max="120" placeholder="0"></div>
-        <div class="count auto"><label>⬜ कुछ नहीं भरा <small>(अपने-आप)</small></label><output id="b">–</output></div>
+        <div class="count"><label for="c" data-nt="norm_c">✅ सही प्रश्न</label><input id="c" type="number" inputmode="numeric" min="0" max="120"></div>
+        <div class="count"><label for="w" data-nt="norm_w">❌ गलत प्रश्न</label><input id="w" type="number" inputmode="numeric" min="0" max="120"></div>
+        <div class="count"><label for="e" data-nt="norm_e">⭕ E विकल्प भरा</label><input id="e" type="number" inputmode="numeric" min="0" max="120" placeholder="0"></div>
+        <div class="count auto"><label><span data-nt="norm_b">⬜ कुछ नहीं भरा</span> <small data-nt="norm_b_note">(अपने-आप)</small></label><output id="b">–</output></div>
       </div>
       <div class="scorebox">
-        <div><small>आपके Raw अंक (240 में से)</small><div class="big" id="raw">–</div></div>
-        <div style="text-align:right"><small>प्रयास किए</small><div class="big" id="att" style="font-size:22px">–</div></div>
+        <div><small data-nt="norm_raw">आपके Raw अंक (240 में से)</small><div class="big" id="raw">–</div></div>
+        <div style="text-align:right"><small data-nt="norm_att">प्रयास किए</small><div class="big" id="att" style="font-size:22px">–</div></div>
       </div>
       <div id="countMsg" class="msg hidden"></div>
 
-      <label style="margin-top:16px">ये अंक कैसे निकाले? *</label>
+      <label style="margin-top:16px" data-nt="norm_src">ये अंक कैसे निकाले? *</label>
       <div class="pills">
-        <label class="pill"><input type="radio" name="src" value="exact"><span>आंसर की से मिलान किया (सटीक)</span></label>
-        <label class="pill"><input type="radio" name="src" value="approx"><span>अंदाज़े से</span></label>
+        <label class="pill"><input type="radio" name="src" value="exact"><span data-nt="norm_src_exact">आंसर की से मिलान किया (सटीक)</span></label>
+        <label class="pill"><input type="radio" name="src" value="approx"><span data-nt="norm_src_approx">अंदाज़े से</span></label>
       </div>
 
-      <label style="margin-top:16px">आपको पेपर कैसा लगा?</label>
+      <label style="margin-top:16px" data-nt="norm_diff">आपको पेपर कैसा लगा?</label>
       <div class="pills" id="diff">
-        <label class="pill"><input type="radio" name="diff" value="1"><span>बहुत आसान</span></label>
-        <label class="pill"><input type="radio" name="diff" value="2"><span>आसान</span></label>
-        <label class="pill"><input type="radio" name="diff" value="3"><span>मध्यम</span></label>
-        <label class="pill"><input type="radio" name="diff" value="4"><span>कठिन</span></label>
-        <label class="pill"><input type="radio" name="diff" value="5"><span>बहुत कठिन</span></label>
+        <label class="pill"><input type="radio" name="diff" value="1"><span data-nt="norm_d1">बहुत आसान</span></label>
+        <label class="pill"><input type="radio" name="diff" value="2"><span data-nt="norm_d2">आसान</span></label>
+        <label class="pill"><input type="radio" name="diff" value="3"><span data-nt="norm_d3">मध्यम</span></label>
+        <label class="pill"><input type="radio" name="diff" value="4"><span data-nt="norm_d4">कठिन</span></label>
+        <label class="pill"><input type="radio" name="diff" value="5"><span data-nt="norm_d5">बहुत कठिन</span></label>
       </div>
     </section>
 
     <section class="card">
-      <label class="consent"><input type="checkbox" id="consent">मैं सहमत हूँ कि मेरी दी गई जानकारी का उपयोग केवल शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए होगा। मेरा नाम/मोबाइल सार्वजनिक नहीं किया जाएगा।</label>
+      <label class="consent"><input type="checkbox" id="consent"><span data-nt="norm_consent">मैं सहमत हूँ कि मेरी दी गई जानकारी का उपयोग केवल शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए होगा। मेरा नाम/मोबाइल सार्वजनिक नहीं किया जाएगा।</span></label>
       <div id="formMsg" class="msg err hidden"></div>
-      <button class="primary" id="submitBtn" type="submit">सबमिट करें और अपना अनुमान देखें →</button>
+      <button class="primary" id="submitBtn" type="submit" data-nt="norm_submit">सबमिट करें और अपना अनुमान देखें →</button>
     </section>
   </form>
 
   <section id="result" class="card result hidden" aria-live="polite">
-    <h2>धन्यवाद! आपकी एंट्री सेव हो गई ✅</h2>
+    <h2 data-nt="norm_done">धन्यवाद! आपकी एंट्री सेव हो गई ✅</h2>
     <p class="hint" id="resShift"></p>
     <div class="stat">
-      <div><b id="resRaw">–</b><span>Raw अंक</span></div>
-      <div><b id="resPct">–</b><span>शिफ्ट में Percentile*</span></div>
-      <div><b id="resNorm">–</b><span>अनुमानित Normalized*</span></div>
+      <div><b id="resRaw">–</b><span data-nt="norm_r_raw">Raw अंक</span></div>
+      <div><b id="resPct">–</b><span data-nt="norm_r_pct">शिफ्ट में Percentile*</span></div>
+      <div><b id="resNorm">–</b><span data-nt="norm_r_norm">अनुमानित Normalized*</span></div>
     </div>
     <p id="resDelta" style="font-weight:600;margin:0 0 8px"></p>
     <div id="resWait">
       <p class="hint" id="resWaitText"></p>
       <div id="resBars"></div>
     </div>
-    <p class="hint">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा — 2–3 दिन बाद यही लिंक दोबारा खोलें।</p>
+    <p class="hint" data-nt="norm_note">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा — 2–3 दिन बाद यही लिंक दोबारा खोलें।</p>
     <div class="share">
-      <a class="wa" id="waBtn" target="_blank" rel="noopener">WhatsApp पर भेजें</a>
-      <button class="copy" id="copyBtn" type="button">लिंक कॉपी करें</button>
+      <a class="wa" id="waBtn" target="_blank" rel="noopener" data-nt="norm_wa">WhatsApp पर भेजें</a>
+      <button class="copy" id="copyBtn" type="button" data-nt="norm_copy">लिंक कॉपी करें</button>
     </div>
-    <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
+    <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
   </section>
 
 <section class="card promo" data-promo>
-    <h3>Quality Education के साथ तैयारी जारी रखें</h3>
-    <p>CET के बाद की भर्तियों (पटवारी, VDO, LDC, जेल प्रहरी आदि) के लिए NR Sir के वीडियो कोर्स और टेस्ट सीरीज़।</p>
+    <h3 data-nt="norm_promo">Quality Education के साथ तैयारी जारी रखें</h3>
     <div class="btns">
-      <a class="app" data-link="APP_ANDROID_URL" target="_blank" rel="noopener">📱 Quality Education App डाउनलोड करें</a>
-      <a class="win" data-link="APP_WINDOWS_URL" target="_blank" rel="noopener">💻 Windows App डाउनलोड करें</a>
-      <a class="enroll" data-link="COURSES_URL" target="_blank" rel="noopener">🎓 कोर्स में Enroll करें</a>
+      <a class="app" data-link="APP_ANDROID_URL" target="_blank" rel="noopener" data-nt="norm_app">📱 Quality Education App डाउनलोड करें</a>
+      <a class="enroll" data-link="COURSES_URL" target="_blank" rel="noopener" data-nt="norm_enroll">🎓 कोर्स में Enroll करें</a>
     </div>
   </section>
 
-  <footer>© Quality Education · <a href="https://qualityeducation.in">qualityeducation.in</a> · <a data-link="YOUTUBE_URL" target="_blank" rel="noopener">YouTube</a><br>यह सर्वे RSSB से संबद्ध नहीं है।</footer>
+  <footer>© Quality Education · <a href="https://qualityeducation.in">qualityeducation.in</a> · <a data-link="YOUTUBE_URL" target="_blank" rel="noopener">YouTube</a><br><span data-nt="norm_foot">यह सर्वे RSSB से संबद्ध नहीं है।</span></footer>
 </main>
 
 <script src="config.js"></script>
+<script src="normtext.js"></script>
 <script>
 /* Supabase ka URL aur key website ki config.js se aate hain (wahi jo baaki site use karti hai). */
 const SUPABASE_URL      = (window.QE && window.QE.url ? window.QE.url : 'https://YOUR-PROJECT-ID.supabase.co').replace(/\/+$/, '');
@@ -234,7 +231,6 @@ const LINKS = {
   WEBSITE_URL:     'https://qualityeducation.in',
   LOGO_URL:        '',
   APP_ANDROID_URL: '',
-  APP_WINDOWS_URL: '',
   COURSES_URL:     'all.html?type=courses',
   YOUTUBE_URL:     'https://www.youtube.com/@Quality_Education',
 };
@@ -343,6 +339,15 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
 (() => {
   const $ = (id) => document.getElementById(id);
   const okUrl = (u) => /^(https:\/\/|\/|[a-z0-9_-]+\.html)/i.test(u || '');
+  // Shabd: Admin > Normalization > Page Text mein badla hua, warna normtext.js wala asli text.
+  const DEF = {}, SET = {};
+  (window.NORM_TEXTS || []).forEach((g) => g[1].forEach((f) => { DEF[f[0]] = f[2]; }));
+  const NT = (k) => SET['t_' + k] || DEF[k] || '';
+  function applyTexts() {
+    document.querySelectorAll('[data-nt]').forEach((el) => { const v = NT(el.dataset.nt); if (v) el.textContent = v; });
+    document.querySelectorAll('[data-ntp]').forEach((el) => { const v = NT(el.dataset.ntp); if (v) el.placeholder = v; });
+    setShare();
+  }
   function applyLinks() {
     document.querySelectorAll('[data-link]').forEach((a) => { const u = LINKS[a.dataset.link]; if (okUrl(u)) { a.href = u; a.classList.remove('hidden'); } else a.classList.add('hidden'); });
     document.querySelectorAll('[data-promo]').forEach((p) => p.classList.toggle('hidden', !p.querySelector('a:not(.hidden)')));
@@ -350,16 +355,23 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     if (okUrl(LINKS.LOGO_URL)) { $('brandLogo').src = LINKS.LOGO_URL; $('brandLogo').classList.remove('hidden'); $('brandBadge').classList.add('hidden'); }
   }
   applyLinks();
-  // Admin > Settings ka logo aur app / YouTube ke link: website ki taiyaar file se (database ko nahi chhuta). Na mile to upar wale hi rehte hain.
-  if (!SUPABASE_URL.includes('YOUR-PROJECT')) fetch(`${SUPABASE_URL}/storage/v1/object/public/cache/paper.json?t=${Math.floor(Date.now() / 600000)}`)
-    .then((r) => (r.ok ? r.json() : null)).then((c) => {
-      const set = (c && c.set) || {}, https = (u) => (/^https:\/\//.test(u || '') ? u : '');
-      LINKS.LOGO_URL = https(set.logo_url) || LINKS.LOGO_URL;
-      LINKS.APP_ANDROID_URL = https(set.play_url) || LINKS.APP_ANDROID_URL;
-      LINKS.APP_WINDOWS_URL = https(set.windows_url) || LINKS.APP_WINDOWS_URL;
-      LINKS.YOUTUBE_URL = https(set.youtube) || LINKS.YOUTUBE_URL;
-      applyLinks();
-    }).catch(() => {});
+  // Admin ke badle hue shabd, logo aur app / YouTube ke link. Pehle website ki taiyaar file se (database ko nahi chhuta);
+  // wo na mile to settings se seedha. Kuch na mile to asli shabd hi rehte hain.
+  function useSettings(set) {
+    const https = (u) => (/^https:\/\//.test(u || '') ? u : '');
+    Object.keys(set).forEach((k) => { if (/^t_norm_/.test(k) && set[k]) SET[k] = set[k]; });
+    LINKS.LOGO_URL = https(set.logo_url) || LINKS.LOGO_URL;
+    LINKS.APP_ANDROID_URL = https(set.play_url) || LINKS.APP_ANDROID_URL;
+    LINKS.YOUTUBE_URL = https(set.youtube) || LINKS.YOUTUBE_URL;
+    applyLinks(); applyTexts();
+  }
+  if (!SUPABASE_URL.includes('YOUR-PROJECT')) fetch(`${SUPABASE_URL}/storage/v1/object/public/cache/paper.json?t=${Math.floor(Date.now() / 60000)}`)
+    .then((r) => { if (!r.ok) throw 0; return r.json(); })
+    .then((c) => { if (!c || !c.set) throw 0; useSettings(c.set); })
+    .catch(() => fetch(`${SUPABASE_URL}/rest/v1/settings?select=k,v&or=(k.like.t_norm_*,k.in.(logo_url,play_url,youtube))`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => { const set = {}; (rows || []).forEach((x) => { set[x.k] = x.v; }); useSettings(set); })
+      .catch(() => {}));
   const DISTRICTS = ['अजमेर','अलवर','बालोतरा','बांसवाड़ा','बारां','बाड़मेर','ब्यावर','भरतपुर','भीलवाड़ा','बीकानेर','बूंदी','चित्तौड़गढ़','चूरू','दौसा','डीग','धौलपुर','डीडवाना-कुचामन','डूंगरपुर','हनुमानगढ़','जयपुर','जैसलमेर','जालोर','झालावाड़','झुंझुनूं','जोधपुर','करौली','खैरथल-तिजारा','कोटा','कोटपूतली-बहरोड़','नागौर','पाली','फलोदी','प्रतापगढ़','राजसमंद','सलूम्बर','सवाई माधोपुर','सीकर','सिरोही','श्रीगंगानगर','टोंक','उदयपुर','राजस्थान से बाहर'];
   const dSel = $('district');
   DISTRICTS.forEach((d) => { const o = document.createElement('option'); o.value = o.textContent = d; dSel.appendChild(o); });
@@ -427,7 +439,6 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     config = c || config;
     if (!config.form_open) return closed();
     $('f').classList.remove('hidden');
-    if (config.preview) $('testBox').classList.remove('hidden');
   }).catch(closed); else closed();
 
   const ERR = {
@@ -452,7 +463,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     if (!$('consent').checked) return showErr('कृपया सहमति वाले बॉक्स पर टिक करें।');
     if (!configured) return showErr('Admin: config.js में Supabase का URL और key नहीं मिला।');
 
-    const btn = $('submitBtn'); btn.disabled = true; btn.textContent = 'सेव हो रहा है…';
+    const btn = $('submitBtn'); btn.disabled = true; btn.textContent = NT('norm_saving');
     try {
       const res = await rpc('cet_norm_submit', {
         p_name: name, p_mobile: mobile, p_roll: $('roll').value, p_district: $('district').value,
@@ -463,14 +474,14 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     } catch (err) {
       const k = Object.keys(ERR).find((k) => String(err.message).includes(k));
       showErr(k ? ERR[k] : 'सेव नहीं हो पाया, नेटवर्क जाँचकर दोबारा कोशिश करें।');
-    } finally { btn.disabled = false; btn.textContent = 'सबमिट करें और अपना अनुमान देखें →'; }
+    } finally { btn.disabled = false; btn.textContent = NT('norm_submit'); }
   });
 
   async function showResult(shift, raw, updated) {
     $('f').classList.add('hidden'); $('result').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const s = CETNorm.SHIFTS[shift - 1];
-    $('resShift').textContent = `${s.dateHi} ${s.slotHi} शिफ्ट (शिफ्ट ${shift})${updated ? ' · आपकी पुरानी एंट्री अपडेट की गई' : ''}`;
+    $('resShift').textContent = `${s.dateHi} ${s.slotHi} शिफ्ट (शिफ्ट ${shift})${updated ? ' · ' + NT('norm_updated') : ''}`;
     $('resRaw').textContent = raw.toFixed(2);
     let dist = [];
     try { dist = await rpc('cet_norm_distribution'); } catch (_) {}
@@ -483,24 +494,26 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
       const r = CETNorm.normalize(model, shift, raw, 'avg');
       $('resNorm').textContent = r.normalized.toFixed(2);
       const d = r.delta;
+      // {d} ki jagah ank aate hain (hare ya laal rang mein); baaki shabd admin ke likhe hue, surakshit tareeke se
+      const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
       $('resDelta').innerHTML = Math.abs(d) < 0.5
-        ? 'अनुमान: आपकी शिफ्ट में नॉर्मलाइजेशन का असर लगभग शून्य है।'
-        : `अनुमान: नॉर्मलाइजेशन से लगभग <span class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '+' : ''}${d.toFixed(1)} अंक</span> ${d > 0 ? 'बढ़ सकते हैं' : 'घट सकते हैं'}।`;
+        ? esc(NT('norm_zero'))
+        : esc(NT(d > 0 ? 'norm_up' : 'norm_down')).replace('{d}', `<span class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</span>`);
       $('resWait').classList.add('hidden');
     } else {
       $('resNorm').textContent = '⏳';
-      $('resWaitText').textContent = `अनुमान तब दिखेगा जब हर शिफ्ट से कम से कम ${minN} छात्र फॉर्म भर देंगे। अभी तक:`;
+      $('resWaitText').textContent = NT('norm_wait').replace('{n}', minN);
       $('resBars').innerHTML = CETNorm.SHIFTS.map((x, i) =>
         `<div style="font-size:13px">शिफ्ट ${x.code} (${x.dateHi} ${x.slotHi}): ${counts[i]}/${minN}<div class="progress"><i style="width:${Math.min(100, (100 * counts[i]) / minN)}%"></i></div></div>`).join('');
     }
   }
 
   const url = location.href.split('#')[0];
-  const shareText = `Quality Education (NR Sir) – CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे? अपनी शिफ्ट और अंक भरें 👉 ${url}`;
-  $('waBtn').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  function setShare() { $('waBtn').href = `https://wa.me/?text=${encodeURIComponent(NT('norm_share') + ' ' + url)}`; }
   $('copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(url); $('copyBtn').textContent = 'कॉपी हो गया ✓'; } catch (_) { prompt('लिंक कॉपी करें:', url); }
+    try { await navigator.clipboard.writeText(url); $('copyBtn').textContent = NT('norm_copied'); } catch (_) { prompt(NT('norm_copy'), url); }
   });
+  applyTexts();
 })();
 </script>
 </body>
