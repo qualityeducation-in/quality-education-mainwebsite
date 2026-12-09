@@ -85,6 +85,7 @@
   .backrow input{flex:1;min-width:0}
   .backrow button{flex:none;border:0;border-radius:10px;padding:0 16px;background:#0A1640;color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .backrow button:disabled{opacity:.6;cursor:wait}
+  .otherBtn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
   .tg{background:#EAF4FF;border:1.5px solid #B9D8FF;border-radius:12px;padding:14px;margin:0 0 12px;text-align:center}
   .tg p{margin:0 0 12px;font-weight:600;line-height:1.55}
   .tgBtn{display:block;text-align:center;padding:13px;border-radius:10px;background:#229ED9;color:#fff;font-weight:700;text-decoration:none}
@@ -233,6 +234,7 @@
       <a class="wa" id="waBtn" target="_blank" rel="noopener" data-nt="norm_wa">WhatsApp पर भेजें</a>
       <button class="copy" id="copyBtn" type="button" data-nt="norm_copy">लिंक कॉपी करें</button>
     </div>
+    <button type="button" class="otherBtn" id="otherBtn" data-nt="norm_other">← किसी और नंबर से देखें / नया फॉर्म भरें</button>
     <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
   </section>
 
@@ -521,6 +523,17 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     } catch (_) { say(NT('norm_back_fail')); }
     $('backBtn').disabled = false;
   });
+  // Nateeje wale page se wapas: is phone mein yaad rakhi entry bhula kar form aur "mobile number se dekhein" wala dabba dobara dikhata hai.
+  // (Database ki entry waise hi rehti hai; sirf yeh phone use bhool jata hai.)
+  $('otherBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    $('result').classList.add('hidden'); $('backBox').classList.remove('hidden');
+    $('backMobile').value = ''; $('backMsg').classList.add('hidden');
+    if (formOpen) { $('closedBox').classList.add('hidden'); $('f').reset(); refresh(); $('formMsg').classList.add('hidden'); $('f').classList.remove('hidden'); }
+    else $('closedBox').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   const ERR = {
     INVALID_MOBILE: 'सही 10 अंकों का मोबाइल नंबर भरें।', INVALID_NAME: 'अपना नाम भरें।', INVALID_SHIFT: 'अपनी शिफ्ट चुनें।',
     INVALID_COUNTS: 'प्रश्नों की गिनती जाँचें (कुल 120)।', INVALID_SOURCE: 'बताएं कि अंक कैसे निकाले।', ALREADY_SUBMITTED: '', FORM_CLOSED: 'फॉर्म अभी बंद है।',

@@ -53,6 +53,7 @@ window.NORM_TEXTS = [
     ["norm_tg_msg_nodate", "Message when no result date is set", "आपके Normalized अंक जल्द ही हमारे Telegram चैनल पर बताए जाएँगे। अभी हमारा Telegram चैनल जॉइन कर लें।", true],
     ["norm_tg_btn", "Telegram button", "📢 Telegram चैनल जॉइन करें"],
     ["norm_ok", "Button that closes the popup", "ठीक है"],
+    ["norm_other", "Button to go back (check another number or fill a new form)", "← किसी और नंबर से देखें / नया फॉर्म भरें"],
     ["norm_saved", "Heading when a student comes back before the result date", "आपकी एंट्री सेव है ✅"],
     ["norm_dup_title", "Popup heading when the mobile number was already used", "आप पहले ही फॉर्म सबमिट कर चुके हैं"],
     ["norm_dup", "Popup text when the mobile number was already used", "इस मोबाइल नंबर से फॉर्म पहले ही भरा जा चुका है। एक नंबर से एक ही बार फॉर्म भरा जा सकता है।", true]]],
