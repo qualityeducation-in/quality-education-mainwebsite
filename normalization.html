@@ -80,6 +80,12 @@
   .progress{height:8px;background:#e8edf7;border-radius:99px;overflow:hidden;margin:8px 0 4px}
   .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
   .closed{text-align:center;padding:30px 18px}
+  .back h3{margin:0 0 2px;font-family:var(--display);font-size:16px}
+  .backrow{display:flex;gap:8px;margin-top:10px}
+  .backrow input{flex:1;min-width:0}
+  .backrow button{flex:none;border:0;border-radius:10px;padding:0 16px;background:#0A1640;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .backrow button:disabled{opacity:.6;cursor:wait}
+  .editBtn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
   .brand a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px}
   .brand img{height:38px;width:auto;border-radius:9px;background:#fff;padding:3px}
   .brand .tag{font-weight:400;opacity:.85;font-size:12px;display:block}
@@ -111,13 +117,23 @@
     <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_closed_yt">▶ Quality Education YouTube</a>
   </div>
 
+  <section id="backBox" class="card back hidden">
+    <h3 data-nt="norm_back_title">पहले फॉर्म भर चुके हैं?</h3>
+    <p class="hint" data-nt="norm_back_text">दोबारा भरने की ज़रूरत नहीं। अपना मोबाइल नंबर डालें और ताज़ा अनुमान देखें।</p>
+    <div class="backrow">
+      <input id="backMobile" type="tel" inputmode="numeric" maxlength="16" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" aria-label="Mobile">
+      <button type="button" id="backBtn" data-nt="norm_back_btn">अनुमान देखें</button>
+    </div>
+    <div id="backMsg" class="msg err hidden"></div>
+  </section>
+
   <form id="f" class="hidden" novalidate>
     <section class="card">
       <div class="step"><b>1</b><span data-nt="norm_s1">आपकी जानकारी</span></div>
       <label for="name" data-nt="norm_name">पूरा नाम *</label>
       <input id="name" type="text" maxlength="80" autocomplete="name" required>
       <label for="mobile"><span data-nt="norm_mobile">मोबाइल नंबर *</span> <small data-nt="norm_mobile_note">(एक नंबर से एक ही एंट्री; दोबारा भरने पर पुरानी एंट्री अपडेट होगी)</small></label>
-      <input id="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" required>
+      <input id="mobile" type="tel" inputmode="numeric" maxlength="16" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" required>
       <div class="row">
         <div>
           <label for="district" data-nt="norm_district">ज़िला</label>
@@ -188,7 +204,7 @@
   </form>
 
   <section id="result" class="card result hidden" aria-live="polite">
-    <h2 data-nt="norm_done">धन्यवाद! आपकी एंट्री सेव हो गई ✅</h2>
+    <h2 id="resTitle" data-nt="norm_done">धन्यवाद! आपकी एंट्री सेव हो गई ✅</h2>
     <p class="hint" id="resShift"></p>
     <div class="stat">
       <div><b id="resRaw">–</b><span data-nt="norm_r_raw">Raw अंक</span></div>
@@ -200,11 +216,12 @@
       <p class="hint" id="resWaitText"></p>
       <div id="resBars"></div>
     </div>
-    <p class="hint" data-nt="norm_note">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा — 2–3 दिन बाद यही लिंक दोबारा खोलें।</p>
+    <p class="hint" data-nt="norm_note">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा। 2–3 दिन बाद यही लिंक दोबारा खोलें: आपका ताज़ा अनुमान अपने-आप दिखेगा, दोबारा फॉर्म नहीं भरना पड़ेगा।</p>
     <div class="share">
       <a class="wa" id="waBtn" target="_blank" rel="noopener" data-nt="norm_wa">WhatsApp पर भेजें</a>
       <button class="copy" id="copyBtn" type="button" data-nt="norm_copy">लिंक कॉपी करें</button>
     </div>
+    <button type="button" class="editBtn hidden" id="editBtn" data-nt="norm_edit">अपनी एंट्री बदलें / दोबारा भरें</button>
     <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
   </section>
 
@@ -403,7 +420,9 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     if (b > 12) { m.textContent = `ध्यान दें: ${b} प्रश्नों में कोई भी गोला नहीं भरा — 10% (12) से ज़्यादा खाली छोड़ने पर अयोग्य होने का नियम है। कृपया दोबारा जाँचें।`; m.className = 'msg warn'; }
   }
   ['c', 'w', 'e'].forEach((id) => $(id).addEventListener('input', refresh));
-  $('mobile').addEventListener('input', (ev) => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 10); });
+  // +91 ya 0 ke saath likha / paste kiya number bhi sahi 10 ank banta hai
+  const tenDigits = (v) => { v = v.replace(/\D/g, ''); return v.length > 10 && /^(91|0)/.test(v) ? v.slice(-10) : v.slice(0, 10); };
+  $('mobile').addEventListener('input', (ev) => { ev.target.value = tenDigits(ev.target.value); });
 
   const configured = !SUPABASE_URL.includes('YOUR-PROJECT');
   // Admin isi browser mein admin.html par login ho to uska token saath jata hai, taaki band form ko bhi wo test kar sake.
@@ -436,12 +455,45 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
 
   // Form tabhi dikhta hai jab server kahe ki khula hai (Admin > Normalization > Enable), ya dekhne wala admin ho.
   let config = { form_open: false, min_per_shift: 100 };
-  const closed = () => { $('f').classList.add('hidden'); $('closedBox').classList.remove('hidden'); };
+  const closed = () => { $('f').classList.add('hidden'); if ($('result').classList.contains('hidden')) $('closedBox').classList.remove('hidden'); };
+  let formOpen = false;
+  // Jisne isi phone / browser se pehle form bhara tha, use link kholte hi apna taaza anumaan dikhta hai (dobara bharna nahi padta).
+  const SAVE_KEY = 'qe_cet_norm_me';
+  function savedEntry() {
+    try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (v && v.shift >= 1 && v.shift <= 6 && isFinite(v.raw)) return v; } catch (_) {}
+    return null;
+  }
+  function remember(shift, raw, mobile) { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shift, raw, mobile: mobile || '' })); } catch (_) {} }
+  const mine = savedEntry();
   if (configured) rpc('cet_norm_public_config', TEST_KEY ? { p_key: TEST_KEY } : {}).then((c) => {
-    config = c || config;
-    if (!config.form_open) return closed();
+    config = c || config; formOpen = !!config.form_open;
+    $('backBox').classList.toggle('hidden', !!mine);            // "pehle bhar chuke hain?" wala dabba (form band ho tab bhi)
+    if (mine) return showResult(mine.shift, +mine.raw, false, true);
+    if (!formOpen) return closed();
     $('f').classList.remove('hidden');
-  }).catch(closed); else closed();
+  }).catch(() => { if (mine) showResult(mine.shift, +mine.raw, false, true); else closed(); }); else closed();
+
+  // Doosre phone / browser se: mobile number daal kar apna anumaan dekhna
+  $('backMobile').addEventListener('input', (ev) => { ev.target.value = tenDigits(ev.target.value); });
+  $('backBtn').addEventListener('click', async () => {
+    const m = $('backMobile').value.trim(), msg = $('backMsg'); msg.classList.add('hidden');
+    const say = (t) => { msg.textContent = t; msg.classList.remove('hidden'); };
+    if (!/^[6-9]\d{9}$/.test(m)) return say(ERR.INVALID_MOBILE);
+    $('backBtn').disabled = true;
+    try {
+      const r = await rpc('cet_norm_lookup', { p_mobile: m });
+      if (r && r.found) { remember(+r.shift_code, +r.raw_score, m); await showResult(+r.shift_code, +r.raw_score, false, true); }
+      else say(NT('norm_back_none'));
+    } catch (_) { say(NT('norm_back_fail')); }
+    $('backBtn').disabled = false;
+  });
+  $('editBtn').addEventListener('click', () => {
+    $('result').classList.add('hidden'); $('backBox').classList.add('hidden');
+    if (!formOpen) return closed();
+    $('closedBox').classList.add('hidden'); $('f').classList.remove('hidden');
+    const sv = savedEntry(); if (sv && sv.mobile && !$('mobile').value) $('mobile').value = sv.mobile;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 
   const ERR = {
     INVALID_MOBILE: 'सही 10 अंकों का मोबाइल नंबर भरें।', INVALID_NAME: 'अपना नाम भरें।', INVALID_SHIFT: 'अपनी शिफ्ट चुनें।',
@@ -473,6 +525,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
         p_category: $('category').value, p_gender: $('gender').value, p_shift: shift, p_paper: $('paper').value,
         p_correct: c, p_wrong: w, p_e: e, p_blank: b, p_source: src, p_difficulty: diff ? +diff : null,
       });
+      remember(shift, +res.raw_score, mobile);
       await showResult(shift, +res.raw_score, res.updated);
     } catch (err) {
       const k = Object.keys(ERR).find((k) => String(err.message).includes(k));
@@ -480,8 +533,11 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     } finally { btn.disabled = false; btn.textContent = NT('norm_submit'); }
   });
 
-  async function showResult(shift, raw, updated) {
-    $('f').classList.add('hidden'); $('result').classList.remove('hidden');
+  async function showResult(shift, raw, updated, again) {
+    $('f').classList.add('hidden'); $('closedBox').classList.add('hidden'); $('backBox').classList.add('hidden'); $('result').classList.remove('hidden');
+    // dobara aane wale ko "taaza anumaan" wali heading aur entry badalne ka button (form khula ho tabhi)
+    $('resTitle').dataset.nt = again ? 'norm_again' : 'norm_done'; $('resTitle').textContent = NT($('resTitle').dataset.nt);
+    $('editBtn').classList.toggle('hidden', !formOpen);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const s = CETNorm.SHIFTS[shift - 1];
     $('resShift').textContent = `${s.dateHi} ${s.slotHi} शिफ्ट (शिफ्ट ${shift})${updated ? ' · ' + NT('norm_updated') : ''}`;

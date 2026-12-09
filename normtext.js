@@ -6,6 +6,12 @@ window.NORM_TEXTS = [
     ["norm_tag", "Small line under the institute name", "NR Sir · qualityeducation.in"],
     ["norm_h1", "Main heading", "CET 12th Level 2026 – नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?", true],
     ["norm_sub", "Line under the heading", "अपनी शिफ्ट और प्रश्नों की गिनती भरें। हज़ारों छात्रों के डेटा से हम हर शिफ्ट का नॉर्मलाइजेशन निकालेंगे — सिर्फ़ 1 मिनट।", true]]],
+  ["Box for students who already filled in the form", [
+    ["norm_back_title", "Heading", "पहले फॉर्म भर चुके हैं?"],
+    ["norm_back_text", "Line under the heading", "दोबारा भरने की ज़रूरत नहीं। अपना मोबाइल नंबर डालें और ताज़ा अनुमान देखें।", true],
+    ["norm_back_btn", "Button", "अनुमान देखें"],
+    ["norm_back_none", "Message when the number is not found", "इस नंबर से कोई एंट्री नहीं मिली। कृपया नीचे फॉर्म भरें।", true],
+    ["norm_back_fail", "Message when it could not be checked", "अभी जाँच नहीं हो पाई। थोड़ी देर बाद दोबारा कोशिश करें।", true]]],
   ["Form, step 1: student details", [
     ["norm_s1", "Step 1 heading", "आपकी जानकारी"],
     ["norm_name", "Name label", "पूरा नाम *"],
@@ -42,6 +48,8 @@ window.NORM_TEXTS = [
     ["norm_submit", "Submit button", "सबमिट करें और अपना अनुमान देखें →"],
     ["norm_saving", "Button text while saving", "सेव हो रहा है…"]]],
   ["After submitting: result", [
+    ["norm_again", "Heading when a student comes back later", "आपका ताज़ा अनुमान 📊"],
+    ["norm_edit", "Button to change the entry", "अपनी एंट्री बदलें / दोबारा भरें"],
     ["norm_done", "Thank-you heading", "धन्यवाद! आपकी एंट्री सेव हो गई ✅"],
     ["norm_updated", "Added when an old entry was replaced", "आपकी पुरानी एंट्री अपडेट की गई"],
     ["norm_r_raw", "Label under the raw marks", "Raw अंक"],
@@ -51,7 +59,7 @@ window.NORM_TEXTS = [
     ["norm_up", "Result line when marks go up ({d} = marks)", "अनुमान: नॉर्मलाइजेशन से लगभग {d} अंक बढ़ सकते हैं।", true],
     ["norm_down", "Result line when marks go down ({d} = marks)", "अनुमान: नॉर्मलाइजेशन से लगभग {d} अंक घट सकते हैं।", true],
     ["norm_wait", "Line shown until every shift has enough entries ({n} = entries needed)", "अनुमान तब दिखेगा जब हर शिफ्ट से कम से कम {n} छात्र फॉर्म भर देंगे। अभी तक:", true],
-    ["norm_note", "Small note under the result", "* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा — 2–3 दिन बाद यही लिंक दोबारा खोलें।", true],
+    ["norm_note", "Small note under the result", "* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा। 2–3 दिन बाद यही लिंक दोबारा खोलें: आपका ताज़ा अनुमान अपने-आप दिखेगा, दोबारा फॉर्म नहीं भरना पड़ेगा।", true],
     ["norm_wa", "WhatsApp button", "WhatsApp पर भेजें"],
     ["norm_copy", "Copy link button", "लिंक कॉपी करें"],
     ["norm_copied", "Copy button after copying", "कॉपी हो गया ✓"],
