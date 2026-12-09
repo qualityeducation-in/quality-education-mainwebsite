@@ -854,6 +854,8 @@
       N.counts = [0, 0, 0, 0, 0, 0];
       N.missing = !!r[1].error; // update11.sql abhi nahi chala
       (r[1].data || []).forEach(function (d) { if (d.shift_code >= 1 && d.shift_code <= 6) N.counts[d.shift_code - 1] += d.n; });
+      // Har entry ke normalized ank ke liye wahi hisaab jo student ke page par chalta hai (saari entries, ausat wala tareeka)
+      N.model = typeof CETNorm !== "undefined" && r[1].data && r[1].data.length ? CETNorm.buildModel(r[1].data.map(function (d) { return { shift_code: d.shift_code, raw_score: d.raw_score, n: d.n }; })) : null;
     });
   }
   function loadNorm(keepShell) {
@@ -887,14 +889,25 @@
       + '<button class="btn sm line" type="button" data-npage="' + (N.page + 1) + '"' + (N.page >= pages - 1 ? " disabled" : "") + ">Next ›</button>"
       + '<button class="btn sm line" type="button" data-npage="' + (pages - 1) + '"' + (N.page >= pages - 1 ? " disabled" : "") + ">Last »</button></span></div>";
   }
+  // Ek entry ka percentile, normalized ank aur badlaav (hisaab na ho sake to null)
+  function normOf(x) {
+    if (!N.model || !N.model.tables[x.shift_code]) return null;
+    return CETNorm.normalize(N.model, x.shift_code, Number(x.raw_score), "avg");
+  }
   function normArea() {
+    var weak = N.counts.some(function (n) { return n < N.min; });
     var rows = N.rows.length ? N.rows.map(function (x) {
+      var nr = normOf(x);
       return '<tr><td class="num">' + fmtDate(x.updated_at) + "</td><td><b>" + esc(x.name) + '</b></td><td class="num"><a href="tel:+91' + esc(x.mobile) + '">' + esc(x.mobile) + "</a></td><td>"
         + esc(x.district) + "</td><td>" + esc(x.category) + '</td><td class="num">S' + x.shift_code + "</td><td>" + esc(x.paper) + '</td><td class="num">' + x.correct + " / " + x.wrong + " / " + x.e_marked + " / " + x.blank
-        + '</td><td class="num"><b>' + Number(x.raw_score).toFixed(2) + "</b></td><td>" + (x.source === "exact" ? "Answer key" : "Estimate") + '</td><td class="acts"><button class="link danger" type="button" data-ndel="' + x.id + '">Delete</button></td></tr>';
-    }).join("") : '<tr><td colspan="11" class="none">' + (N.q || N.shift ? "No entries match this search." : "No entries yet. Every student who submits the form will appear here.") + "</td></tr>";
-    return normPager() + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>District</th><th>Category</th><th>Shift</th><th>Paper</th><th>Right / Wrong / E / Blank</th><th>Raw score</th><th>Source</th><th></th></tr></thead><tbody>'
-      + rows + "</tbody></table></div>" + (N.rows.length > 15 ? normPager() : "");
+        + '</td><td class="num"><b>' + Number(x.raw_score).toFixed(2) + "</b></td>"
+        + (nr ? '<td class="num">' + nr.percentile.toFixed(1) + '</td><td class="num nrm"><b>' + nr.normalized.toFixed(2) + '</b></td><td class="num ' + (Math.abs(nr.delta) < 0.5 ? "" : nr.delta > 0 ? "nup" : "ndown") + '"><b>' + (nr.delta > 0 ? "+" : nr.delta < 0 ? "−" : "") + Math.abs(nr.delta).toFixed(2) + "</b></td>" : '<td class="num">—</td><td class="num">—</td><td class="num">—</td>')
+        + "<td>" + (x.source === "exact" ? "Answer key" : "Estimate") + '</td><td class="acts"><button class="link danger" type="button" data-ndel="' + x.id + '">Delete</button></td></tr>';
+    }).join("") : '<tr><td colspan="14" class="none">' + (N.q || N.shift ? "No entries match this search." : "No entries yet. Every student who submits the form will appear here.") + "</td></tr>";
+    return normPager() + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>District</th><th>Category</th><th>Shift</th><th>Paper</th><th>Right / Wrong / E / Blank</th><th>Raw score</th><th>Percentile in shift</th><th>Normalized marks</th><th>Change</th><th>Source</th><th></th></tr></thead><tbody>'
+      + rows + "</tbody></table></div>" + (N.rows.length > 15 ? normPager() : "")
+      + '<p class="an-note">Normalized marks are worked out from all entries of all six shifts, with the same formula the student page uses. They change as new entries arrive.'
+      + (weak ? " <b>Some shifts have fewer than " + N.min + " entries, so these numbers are not reliable yet.</b>" : "") + ' The shift-by-shift table is under "Analysis".</p>';
   }
   function drawNorm() {
     var total = N.counts.reduce(function (a, b) { return a + b; }, 0);
@@ -1071,8 +1084,8 @@
         if (r.error) { end(); return fail(r.error); }
         all = all.concat(r.data || []);
         if ((r.data || []).length === 1000 && all.length < 500000) return page(from + 1000);
-        csvFile("cet-normalization", [["Date", "Name", "Mobile", "Roll Number", "District", "Category", "Gender", "Shift", "Paper Code", "Right", "Wrong", "E Marked", "Blank", "Raw Score", "Source", "Difficulty (1 very easy - 5 very hard)"]].concat(all.map(function (x) {
-          return [fmtDate(x.updated_at), x.name, x.mobile, x.roll, x.district, x.category, x.gender, x.shift_code, x.paper, x.correct, x.wrong, x.e_marked, x.blank, x.raw_score, x.source === "exact" ? "Answer key" : "Estimate", x.difficulty || ""];
+        csvFile("cet-normalization", [["Date", "Name", "Mobile", "Roll Number", "District", "Category", "Gender", "Shift", "Paper Code", "Right", "Wrong", "E Marked", "Blank", "Raw Score", "Percentile in Shift", "Normalized Marks", "Change", "Source", "Difficulty (1 very easy - 5 very hard)"]].concat(all.map(function (x) {
+          return [fmtDate(x.updated_at), x.name, x.mobile, x.roll, x.district, x.category, x.gender, x.shift_code, x.paper, x.correct, x.wrong, x.e_marked, x.blank, x.raw_score].concat((function (nr) { return nr ? [nr.percentile.toFixed(2), nr.normalized.toFixed(2), nr.delta.toFixed(2)] : ["", "", ""]; })(normOf(x)), [x.source === "exact" ? "Answer key" : "Estimate", x.difficulty || ""]);
         })));
         end();
       });

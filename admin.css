@@ -184,3 +184,6 @@ code.eg{display:block;margin:8px 0;padding:8px 12px;background:var(--bg);border:
 .nset h2{font-size:1.05rem;margin:0 0 6px}
 .nset .fields{align-items:end}
 #n-date{max-width:220px}
+td.nrm{background:#FFF6EC}
+td.nup b{color:#0B7A4B}
+td.ndown b{color:#C0183C}
