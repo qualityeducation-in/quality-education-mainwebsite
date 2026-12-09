@@ -85,7 +85,15 @@
   .backrow input{flex:1;min-width:0}
   .backrow button{flex:none;border:0;border-radius:10px;padding:0 16px;background:#0A1640;color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .backrow button:disabled{opacity:.6;cursor:wait}
-  .editBtn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+  .tg{background:#EAF4FF;border:1.5px solid #B9D8FF;border-radius:12px;padding:14px;margin:0 0 12px;text-align:center}
+  .tg p{margin:0 0 12px;font-weight:600;line-height:1.55}
+  .tgBtn{display:block;text-align:center;padding:13px;border-radius:10px;background:#229ED9;color:#fff;font-weight:700;text-decoration:none}
+  .stat.one{grid-template-columns:1fr}
+  .pop{border:0;border-radius:18px;padding:22px 20px 18px;width:min(92vw,420px);text-align:center;box-shadow:0 30px 80px -20px rgba(10,22,64,.6);color:var(--ink);font:inherit}
+  .pop::backdrop{background:rgba(10,22,64,.6)}
+  .pop h3{margin:0 0 8px;font-family:var(--display);font-size:19px;line-height:1.4}
+  .pop p{margin:0 0 16px;line-height:1.6}
+  .popOk{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
   .brand a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px}
   .brand img{height:38px;width:auto;border-radius:9px;background:#fff;padding:3px}
   .brand .tag{font-weight:400;opacity:.85;font-size:12px;display:block}
@@ -119,10 +127,10 @@
 
   <section id="backBox" class="card back hidden">
     <h3 data-nt="norm_back_title">पहले फॉर्म भर चुके हैं?</h3>
-    <p class="hint" data-nt="norm_back_text">दोबारा भरने की ज़रूरत नहीं। अपना मोबाइल नंबर डालें और ताज़ा अनुमान देखें।</p>
+    <p class="hint" data-nt="norm_back_text">दोबारा भरने की ज़रूरत नहीं। अपना मोबाइल नंबर डालें और अपनी एंट्री देखें।</p>
     <div class="backrow">
       <input id="backMobile" type="tel" inputmode="numeric" maxlength="16" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" aria-label="Mobile">
-      <button type="button" id="backBtn" data-nt="norm_back_btn">अनुमान देखें</button>
+      <button type="button" id="backBtn" data-nt="norm_back_btn">देखें</button>
     </div>
     <div id="backMsg" class="msg err hidden"></div>
   </section>
@@ -132,7 +140,7 @@
       <div class="step"><b>1</b><span data-nt="norm_s1">आपकी जानकारी</span></div>
       <label for="name" data-nt="norm_name">पूरा नाम *</label>
       <input id="name" type="text" maxlength="80" autocomplete="name" required>
-      <label for="mobile"><span data-nt="norm_mobile">मोबाइल नंबर *</span> <small data-nt="norm_mobile_note">(एक नंबर से एक ही एंट्री; दोबारा भरने पर पुरानी एंट्री अपडेट होगी)</small></label>
+      <label for="mobile"><span data-nt="norm_mobile">मोबाइल नंबर *</span> <small data-nt="norm_mobile_note">(एक नंबर से एक ही बार फॉर्म भरा जा सकता है)</small></label>
       <input id="mobile" type="tel" inputmode="numeric" maxlength="16" placeholder="10 अंकों का नंबर" data-ntp="norm_mobile_ph" required>
       <div class="row">
         <div>
@@ -211,19 +219,29 @@
       <div><b id="resPct">–</b><span data-nt="norm_r_pct">शिफ्ट में Percentile*</span></div>
       <div><b id="resNorm">–</b><span data-nt="norm_r_norm">अनुमानित Normalized*</span></div>
     </div>
+    <div id="tgBox" class="tg hidden">
+      <p id="tgMsg"></p>
+      <a class="tgBtn" data-tg target="_blank" rel="noopener" data-nt="norm_tg_btn">📢 Telegram चैनल जॉइन करें</a>
+    </div>
     <p id="resDelta" style="font-weight:600;margin:0 0 8px"></p>
     <div id="resWait">
       <p class="hint" id="resWaitText"></p>
       <div id="resBars"></div>
     </div>
-    <p class="hint" data-nt="norm_note">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा। 2–3 दिन बाद यही लिंक दोबारा खोलें: आपका ताज़ा अनुमान अपने-आप दिखेगा, दोबारा फॉर्म नहीं भरना पड़ेगा।</p>
+    <p class="hint" id="resNote" data-nt="norm_note">* यह अनुमान सिर्फ़ इस सर्वे में भरे गए डेटा पर आधारित है, बोर्ड का आधिकारिक परिणाम नहीं। जितने ज़्यादा छात्र भरेंगे, अनुमान उतना सटीक होगा। 2–3 दिन बाद यही लिंक दोबारा खोलें: आपका ताज़ा अनुमान अपने-आप दिखेगा, दोबारा फॉर्म नहीं भरना पड़ेगा।</p>
     <div class="share">
       <a class="wa" id="waBtn" target="_blank" rel="noopener" data-nt="norm_wa">WhatsApp पर भेजें</a>
       <button class="copy" id="copyBtn" type="button" data-nt="norm_copy">लिंक कॉपी करें</button>
     </div>
-    <button type="button" class="editBtn hidden" id="editBtn" data-nt="norm_edit">अपनी एंट्री बदलें / दोबारा भरें</button>
     <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
   </section>
+
+<dialog id="pop" class="pop" aria-labelledby="popTitle">
+    <h3 id="popTitle"></h3>
+    <p id="popMsg"></p>
+    <a class="tgBtn" data-tg target="_blank" rel="noopener" data-nt="norm_tg_btn">📢 Telegram चैनल जॉइन करें</a>
+    <button type="button" class="popOk" id="popOk" data-nt="norm_ok">ठीक है</button>
+  </dialog>
 
 <section class="card promo" data-promo>
     <h3 data-nt="norm_promo">Quality Education के साथ तैयारी जारी रखें</h3>
@@ -364,6 +382,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     document.querySelectorAll('[data-nt]').forEach((el) => { const v = NT(el.dataset.nt); if (v) el.textContent = v; });
     document.querySelectorAll('[data-ntp]').forEach((el) => { const v = NT(el.dataset.ntp); if (v) el.placeholder = v; });
     setShare();
+    if (!$('tgBox').classList.contains('hidden')) $('tgMsg').textContent = tgText(); // shabd baad mein aaye hon to sandesh taaza
   }
   function applyLinks() {
     document.querySelectorAll('[data-link]').forEach((a) => { const u = LINKS[a.dataset.link]; if (okUrl(u)) { a.href = u; a.classList.remove('hidden'); } else a.classList.add('hidden'); });
@@ -454,7 +473,20 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   }
 
   // Form tabhi dikhta hai jab server kahe ki khula hai (Admin > Normalization > Enable), ya dekhne wala admin ho.
-  let config = { form_open: false, min_per_shift: 100 };
+  let config = { form_open: false, min_per_shift: 100, released: false, result_date: null, telegram: '' };
+  // Telegram ka sandesh: Admin > Normalization ki "result date" ke saath (date na ho to bina date wala sandesh)
+  const HI_MONTHS = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+  function niceDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${+m[3]} ${HI_MONTHS[+m[2] - 1]} ${m[1]}` : ''; }
+  function tgText() { const d = niceDate(config.result_date); return d ? NT('norm_tg_msg').replace('{date}', d) : NT('norm_tg_msg_nodate'); }
+  function tgLinks() {
+    const u = /^https:\/\//.test(config.telegram || '') ? config.telegram : '';
+    document.querySelectorAll('[data-tg]').forEach((a) => { if (u) a.href = u; a.classList.toggle('hidden', !u); });
+  }
+  function popup(title, text) {
+    $('popTitle').textContent = title; $('popMsg').textContent = text; tgLinks();
+    const d = $('pop'); if (d.showModal) { if (!d.open) d.showModal(); } else alert(title + '\n\n' + text);
+  }
+  $('popOk').addEventListener('click', () => $('pop').close());
   const closed = () => { $('f').classList.add('hidden'); if ($('result').classList.contains('hidden')) $('closedBox').classList.remove('hidden'); };
   let formOpen = false;
   // Jisne isi phone / browser se pehle form bhara tha, use link kholte hi apna taaza anumaan dikhta hai (dobara bharna nahi padta).
@@ -466,7 +498,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   function remember(shift, raw, mobile) { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ shift, raw, mobile: mobile || '' })); } catch (_) {} }
   const mine = savedEntry();
   if (configured) rpc('cet_norm_public_config', TEST_KEY ? { p_key: TEST_KEY } : {}).then((c) => {
-    config = c || config; formOpen = !!config.form_open;
+    config = Object.assign(config, c || {}); formOpen = !!config.form_open; tgLinks();
     $('backBox').classList.toggle('hidden', !!mine);            // "pehle bhar chuke hain?" wala dabba (form band ho tab bhi)
     if (mine) return showResult(mine.shift, +mine.raw, false, true);
     if (!formOpen) return closed();
@@ -487,17 +519,9 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     } catch (_) { say(NT('norm_back_fail')); }
     $('backBtn').disabled = false;
   });
-  $('editBtn').addEventListener('click', () => {
-    $('result').classList.add('hidden'); $('backBox').classList.add('hidden');
-    if (!formOpen) return closed();
-    $('closedBox').classList.add('hidden'); $('f').classList.remove('hidden');
-    const sv = savedEntry(); if (sv && sv.mobile && !$('mobile').value) $('mobile').value = sv.mobile;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
   const ERR = {
     INVALID_MOBILE: 'सही 10 अंकों का मोबाइल नंबर भरें।', INVALID_NAME: 'अपना नाम भरें।', INVALID_SHIFT: 'अपनी शिफ्ट चुनें।',
-    INVALID_COUNTS: 'प्रश्नों की गिनती जाँचें (कुल 120)।', INVALID_SOURCE: 'बताएं कि अंक कैसे निकाले।', FORM_CLOSED: 'फॉर्म अभी बंद है।',
+    INVALID_COUNTS: 'प्रश्नों की गिनती जाँचें (कुल 120)।', INVALID_SOURCE: 'बताएं कि अंक कैसे निकाले।', ALREADY_SUBMITTED: '', FORM_CLOSED: 'फॉर्म अभी बंद है।',
   };
   function showErr(t) { const m = $('formMsg'); m.textContent = t; m.classList.remove('hidden'); m.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 
@@ -527,21 +551,27 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
       });
       remember(shift, +res.raw_score, mobile);
       await showResult(shift, +res.raw_score, res.updated);
+      if (!config.released) popup(NT('norm_tg_title'), tgText()); // abhi ank nahi: Telegram wala sandesh
     } catch (err) {
       const k = Object.keys(ERR).find((k) => String(err.message).includes(k));
+      if (k === 'ALREADY_SUBMITTED') return popup(NT('norm_dup_title'), NT('norm_dup') + (config.released ? '' : ' ' + tgText())); // ek number se ek hi baar
       showErr(k ? ERR[k] : 'सेव नहीं हो पाया, नेटवर्क जाँचकर दोबारा कोशिश करें।');
     } finally { btn.disabled = false; btn.textContent = NT('norm_submit'); }
   });
 
   async function showResult(shift, raw, updated, again) {
     $('f').classList.add('hidden'); $('closedBox').classList.add('hidden'); $('backBox').classList.add('hidden'); $('result').classList.remove('hidden');
-    // dobara aane wale ko "taaza anumaan" wali heading aur entry badalne ka button (form khula ho tabhi)
-    $('resTitle').dataset.nt = again ? 'norm_again' : 'norm_done'; $('resTitle').textContent = NT($('resTitle').dataset.nt);
-    $('editBtn').classList.toggle('hidden', !formOpen);
+    const pending = !config.released; // result date se pehle: sirf raw ank aur Telegram wala sandesh
+    $('resTitle').dataset.nt = !again ? 'norm_done' : pending ? 'norm_saved' : 'norm_again'; $('resTitle').textContent = NT($('resTitle').dataset.nt);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const s = CETNorm.SHIFTS[shift - 1];
-    $('resShift').textContent = `${s.dateHi} ${s.slotHi} शिफ्ट (शिफ्ट ${shift})${updated ? ' · ' + NT('norm_updated') : ''}`;
+    $('resShift').textContent = `${s.dateHi} ${s.slotHi} शिफ्ट (शिफ्ट ${shift})`;
     $('resRaw').textContent = raw.toFixed(2);
+    $('resPct').parentNode.classList.toggle('hidden', pending); $('resNorm').parentNode.classList.toggle('hidden', pending);
+    $('resRaw').parentNode.parentNode.classList.toggle('one', pending);
+    ['resDelta', 'resWait', 'resNote'].forEach((id) => $(id).classList.toggle('hidden', pending));
+    $('tgBox').classList.toggle('hidden', !pending); $('tgMsg').textContent = tgText(); tgLinks();
+    if (pending) return;
     let dist = [];
     try { dist = await rpc('cet_norm_distribution'); } catch (_) {}
     const model = CETNorm.buildModel(dist.map((d) => ({ shift_code: d.shift_code, raw_score: d.raw_score, n: d.n })));

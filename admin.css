@@ -180,3 +180,7 @@ code.eg{display:block;margin:8px 0;padding:8px 12px;background:var(--bg);border:
 .an-calc-out span{display:grid;gap:2px;min-width:150px;padding:10px 14px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line)}
 .an-calc-out small{color:var(--muted);font-weight:600;font-size:.78rem}
 .an-calc-out b{font-size:1.4rem}
+.nset{border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
+.nset h2{font-size:1.05rem;margin:0 0 6px}
+.nset .fields{align-items:end}
+#n-date{max-width:220px}

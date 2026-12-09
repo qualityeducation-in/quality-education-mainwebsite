@@ -847,6 +847,9 @@
       (r[0].data || []).forEach(function (row) { set[row.k] = row.v; });
       N.on = set.cet_norm_open === "1";
       N.min = parseInt(set.cet_norm_min, 10) || 100;
+      N.date = /^\d{4}-\d{2}-\d{2}$/.test(set.cet_norm_result_date || "") ? set.cet_norm_result_date : "";
+      N.show = set.cet_norm_show !== "0";
+      N.telegram = set.telegram || "";
       N.counts = [0, 0, 0, 0, 0, 0];
       N.missing = !!r[1].error; // update11.sql abhi nahi chala
       (r[1].data || []).forEach(function (d) { if (d.shift_code >= 1 && d.shift_code <= 6) N.counts[d.shift_code - 1] += d.n; });
@@ -863,6 +866,16 @@
       if (!N.rows.length && N.page > 0) { N.page = 0; return loadNorm(keepShell); }
       if (keepShell && $("norm-area")) $("norm-area").innerHTML = normArea(); else drawNorm();
     });
+  }
+  // Aaj ki tareekh bharat ke samay mein (YYYY-MM-DD), result date se milane ke liye
+  function todayIST() { return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); }
+  function normStatus() {
+    var nice = N.date ? new Date(N.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "";
+    if (!N.date) return "<b>Right now:</b> no result date is set. Students see the message without a date, and estimates stay hidden.";
+    if (!N.show) return "<b>Right now:</b> students are told the result comes on Telegram on " + nice + ". Estimates are never shown on the page.";
+    return todayIST() >= N.date
+      ? "<b>Right now:</b> the result date (" + nice + ") has arrived, so students who open the page see their own estimate."
+      : "<b>Right now:</b> estimates are hidden. Students are told the result comes on Telegram on " + nice + "; from that day the page also shows each student their own estimate.";
   }
   function normPager() {
     var pages = Math.max(1, Math.ceil(N.found / N.size)), from = N.found ? N.page * N.size + 1 : 0, to = Math.min(N.found, (N.page + 1) * N.size);
@@ -901,8 +914,13 @@
           : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else test the form while it is disabled."></label>'
             + '<button class="btn sm line" type="button" id="n-key-new">Create Test Link</button></div>')
         : '<small class="help">To share a test link with other people while the form is disabled, run update13.sql in Supabase once.</small>')
-      + '<form id="n-min-form" class="plink"><label>Entries needed in every shift before students see the estimate<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
-      + '<button class="btn sm line" type="submit">Save</button></form>'
+      + '<form id="n-min-form" class="nset"><h2>Result on Telegram</h2>'
+      + '<p class="an-note" style="margin:0 0 12px">After submitting, a student sees only the raw marks and a message to join your Telegram channel. The normalized marks are not shown until the result date. One mobile number can submit the form only once.</p>'
+      + '<div class="fields"><label>Result date (shown to students in the Telegram message)<input id="n-date" type="date" value="' + esc(N.date) + '"></label>'
+      + '<label>Entries needed in every shift before an estimate is shown<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
+      + '<label class="check full"><input type="checkbox" id="n-show"' + (N.show ? " checked" : "") + "> From the result date, also show each student's own estimate on the survey page (untick to share results only on Telegram)</label></div>"
+      + '<p class="an-note">' + normStatus() + "<br>Telegram channel link: " + (/^https:\/\//.test(N.telegram) ? '<a href="' + esc(N.telegram) + '" target="_blank" rel="noopener">' + esc(N.telegram) + "</a>" : "<b>not set</b>. Add it under Settings &gt; Telegram, otherwise the Join button stays hidden.") + "</p>"
+      + '<p style="margin:12px 0 0"><button class="btn sm" type="submit">Save</button></p></form>'
       + '<div class="nshifts">' + N.counts.map(function (n, i) { return '<span class="' + (n >= N.min ? "ok" : "") + '"><b>' + n + "</b>Shift " + (i + 1) + "<small>" + NORM_SHIFTS[i] + "</small></span>"; }).join("")
       + '<span class="tot"><b>' + total + "</b>Total<small>entries</small></span></div>"
       + '<small class="help">The text of the bar on the home page can be changed under Website Text &gt; Normalization Survey.</small></div>'
@@ -1228,10 +1246,11 @@
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
     if (e.target.id === "n-min-form") {
-      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100));
-      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }]).then(function (r) {
+      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100)), ndate = $("n-date").value, nshow = $("n-show").checked;
+      if (ndate && !/^\d{4}-\d{2}-\d{2}$/.test(ndate)) return flash("Please choose a valid result date.", true);
+      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }, { k: "cet_norm_result_date", v: ndate }, { k: "cet_norm_show", v: nshow ? "1" : "0" }]).then(function (r) {
         if (r.error) return fail(r.error);
-        N.min = nmin; flash("Saved. Students see the estimate once every shift has " + nmin + " entries."); drawNorm();
+        N.min = nmin; N.date = ndate; N.show = nshow; flash("Saved."); drawNorm();
       });
     }
     if (e.target.id === "pc-form") {
