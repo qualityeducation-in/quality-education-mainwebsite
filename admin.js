@@ -852,6 +852,8 @@
       N.telegram = set.telegram || "";
       N.tgOwn = set.cet_norm_telegram || "";
       N.back = set.cet_norm_back === "1";
+      N.other = set.cet_norm_other === "1";
+      N.video = set.cet_norm_video || "";
       N.counts = [0, 0, 0, 0, 0, 0];
       N.missing = !!r[1].error; // update11.sql abhi nahi chala
       (r[1].data || []).forEach(function (d) { if (d.shift_code >= 1 && d.shift_code <= 6) N.counts[d.shift_code - 1] += d.n; });
@@ -896,6 +898,7 @@
     return CETNorm.normalize(N.model, x.shift_code, Number(x.raw_score), "avg");
   }
   // Chhahon shift ka ausat: raw ank, normalized ank aur ausat badlaav (saari entries, wahi formula jo student ke page par)
+  var NORM_LEVELS = { 1: "बहुत आसान", 2: "आसान", 3: "मध्यम", 4: "कठिन", 5: "बहुत कठिन" }; // survey page ke "paper ka star" wale paanch vikalp
   function shiftAvgHtml() {
     if (!N.model || !N.model.present.length) return '<p class="an-note" style="margin:6px 0 12px">Average marks of each shift appear here once entries start coming in.</p>';
     var all = { n: 0, raw: 0, norm: 0 };
@@ -921,9 +924,9 @@
         + esc(x.district) + "</td><td>" + esc(x.category) + '</td><td class="num">S' + x.shift_code + "</td><td>" + esc(x.paper) + '</td><td class="num">' + x.correct + " / " + x.wrong + " / " + x.e_marked + " / " + x.blank
         + '</td><td class="num"><b>' + Number(x.raw_score).toFixed(2) + "</b></td>"
         + (nr ? '<td class="num">' + nr.percentile.toFixed(1) + '</td><td class="num nrm"><b>' + nr.normalized.toFixed(2) + '</b></td><td class="num ' + (Math.abs(nr.delta) < 0.5 ? "" : nr.delta > 0 ? "nup" : "ndown") + '"><b>' + (nr.delta > 0 ? "+" : nr.delta < 0 ? "−" : "") + Math.abs(nr.delta).toFixed(2) + "</b></td>" : '<td class="num">—</td><td class="num">—</td><td class="num">—</td>')
-        + "<td>" + (x.source === "exact" ? "Answer key" : "Estimate") + '</td><td class="acts"><button class="link danger" type="button" data-ndel="' + x.id + '">Delete</button></td></tr>';
-    }).join("") : '<tr><td colspan="14" class="none">' + (N.q || N.shift ? "No entries match this search." : "No entries yet. Every student who submits the form will appear here.") + "</td></tr>";
-    return normPager() + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>District</th><th>Category</th><th>Shift</th><th>Paper</th><th>Right / Wrong / E / Blank</th><th>Raw score</th><th>Percentile in shift</th><th>Normalized marks</th><th>Change</th><th>Source</th><th></th></tr></thead><tbody>'
+        + "<td>" + (NORM_LEVELS[x.difficulty] || '<span class="none">not answered</span>') + "</td><td>" + (x.source === "exact" ? "Answer key" : "Estimate") + '</td><td class="acts"><button class="link danger" type="button" data-ndel="' + x.id + '">Delete</button></td></tr>';
+    }).join("") : '<tr><td colspan="15" class="none">' + (N.q || N.shift ? "No entries match this search." : "No entries yet. Every student who submits the form will appear here.") + "</td></tr>";
+    return normPager() + '<div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Mobile</th><th>District</th><th>Category</th><th>Shift</th><th>Paper</th><th>Right / Wrong / E / Blank</th><th>Raw score</th><th>Percentile in shift</th><th>Normalized marks</th><th>Change</th><th>Paper level</th><th>Source</th><th></th></tr></thead><tbody>'
       + rows + "</tbody></table></div>" + (N.rows.length > 15 ? normPager() : "")
       + '<p class="an-note">Normalized marks are worked out from all entries of all six shifts, with the same formula the student page uses. They change as new entries arrive.'
       + (weak ? " <b>Some shifts have fewer than " + N.min + " entries, so these numbers are not reliable yet.</b>" : "") + ' The shift-by-shift table is under "Analysis".</p>';
@@ -952,6 +955,8 @@
       + '<div class="fields"><label>Result date (shown to students in the Telegram message)<input id="n-date" type="date" value="' + esc(N.date) + '"></label>'
       + '<label>Entries needed in every shift before an estimate is shown<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
       + '<label class="full">Telegram channel link for this survey (the Join button opens it). Leave empty to use the website link from Settings<input id="n-tg" type="url" maxlength="200" placeholder="https://t.me/your_channel" value="' + esc(N.tgOwn) + '"></label>'
+      + '<label class="full">Video link under the result (YouTube video link). The video link appears on the page only when a link is added here; leave empty to hide it<input id="n-video" type="url" maxlength="300" placeholder="https://www.youtube.com/watch?v=..." value="' + esc(N.video) + '"></label>'
+      + '<label class="check full"><input type="checkbox" id="n-other"' + (N.other ? " checked" : "") + '> Show the "Fill a new form" button under the result (lets the same phone open the form again)</label>'
       + '<label class="check full"><input type="checkbox" id="n-back"' + (N.back ? " checked" : "") + '> Show the "Already filled in the form?" box at the top of the page (a student enters a mobile number to see that entry again)</label>'
       + '<label class="check full"><input type="checkbox" id="n-show"' + (N.show ? " checked" : "") + "> From the result date, also show each student's own estimate on the survey page (untick to share results only on Telegram)</label></div>"
       + '<p class="an-note">' + normStatus() + "<br>Join button opens: " + (function () {
@@ -1105,8 +1110,8 @@
         if (r.error) { end(); return fail(r.error); }
         all = all.concat(r.data || []);
         if ((r.data || []).length === 1000 && all.length < 500000) return page(from + 1000);
-        csvFile("cet-normalization", [["Date", "Name", "Mobile", "Roll Number", "District", "Category", "Gender", "Shift", "Paper Code", "Right", "Wrong", "E Marked", "Blank", "Raw Score", "Percentile in Shift", "Normalized Marks", "Change", "Source", "Difficulty (1 very easy - 5 very hard)"]].concat(all.map(function (x) {
-          return [fmtDate(x.updated_at), x.name, x.mobile, x.roll, x.district, x.category, x.gender, x.shift_code, x.paper, x.correct, x.wrong, x.e_marked, x.blank, x.raw_score].concat((function (nr) { return nr ? [nr.percentile.toFixed(2), nr.normalized.toFixed(2), nr.delta.toFixed(2)] : ["", "", ""]; })(normOf(x)), [x.source === "exact" ? "Answer key" : "Estimate", x.difficulty || ""]);
+        csvFile("cet-normalization", [["Date", "Name", "Mobile", "Roll Number", "District", "Category", "Gender", "Shift", "Paper Code", "Right", "Wrong", "E Marked", "Blank", "Raw Score", "Percentile in Shift", "Normalized Marks", "Change", "Source", "Paper Level", "Paper Level (1 very easy - 5 very hard)"]].concat(all.map(function (x) {
+          return [fmtDate(x.updated_at), x.name, x.mobile, x.roll, x.district, x.category, x.gender, x.shift_code, x.paper, x.correct, x.wrong, x.e_marked, x.blank, x.raw_score].concat((function (nr) { return nr ? [nr.percentile.toFixed(2), nr.normalized.toFixed(2), nr.delta.toFixed(2)] : ["", "", ""]; })(normOf(x)), [x.source === "exact" ? "Answer key" : "Estimate", NORM_LEVELS[x.difficulty] || "", x.difficulty || ""]);
         })));
         end();
       });
@@ -1285,12 +1290,13 @@
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
     if (e.target.id === "n-min-form") {
-      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100)), ndate = $("n-date").value, nshow = $("n-show").checked, nback = $("n-back").checked, ntg = $("n-tg").value.trim();
+      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100)), ndate = $("n-date").value, nshow = $("n-show").checked, nback = $("n-back").checked, ntg = $("n-tg").value.trim(), nother = $("n-other").checked, nvideo = $("n-video").value.trim();
       if (ndate && !/^\d{4}-\d{2}-\d{2}$/.test(ndate)) return flash("Please choose a valid result date.", true);
       if (ntg && !/^https:\/\/\S+$/.test(ntg)) { $("n-tg").focus(); return flash("The Telegram link must start with https:// (for example https://t.me/your_channel).", true); }
-      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }, { k: "cet_norm_result_date", v: ndate }, { k: "cet_norm_show", v: nshow ? "1" : "0" }, { k: "cet_norm_telegram", v: ntg }, { k: "cet_norm_back", v: nback ? "1" : "0" }]).then(function (r) {
+      if (nvideo && !/^https:\/\/\S+$/.test(nvideo)) { $("n-video").focus(); return flash("The video link must start with https:// (paste the link of the YouTube video).", true); }
+      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }, { k: "cet_norm_result_date", v: ndate }, { k: "cet_norm_show", v: nshow ? "1" : "0" }, { k: "cet_norm_telegram", v: ntg }, { k: "cet_norm_back", v: nback ? "1" : "0" }, { k: "cet_norm_other", v: nother ? "1" : "0" }, { k: "cet_norm_video", v: nvideo }]).then(function (r) {
         if (r.error) return fail(r.error);
-        N.min = nmin; N.date = ndate; N.show = nshow; N.tgOwn = ntg; N.back = nback; flash("Saved. The survey page shows the change within a minute or two."); publishPaperCache(); drawNorm();
+        N.min = nmin; N.date = ndate; N.show = nshow; N.tgOwn = ntg; N.back = nback; N.other = nother; N.video = nvideo; flash("Saved. The survey page shows the change within a minute or two."); publishPaperCache(); drawNorm();
       });
     }
     if (e.target.id === "pc-form") {

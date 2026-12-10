@@ -53,7 +53,7 @@ window.NORM_TEXTS = [
     ["norm_tg_msg_nodate", "Message when no result date is set", "आपके Normalized अंक जल्द ही हमारे Telegram चैनल पर बताए जाएँगे। अभी हमारा Telegram चैनल जॉइन कर लें।", true],
     ["norm_tg_btn", "Telegram button", "📢 Telegram चैनल जॉइन करें"],
     ["norm_ok", "Button that closes the popup", "ठीक है"],
-    ["norm_other", "Button to go back (check another number or fill a new form)", "← किसी और नंबर से देखें / नया फॉर्म भरें"],
+    ["norm_other", "Fill a new form button (shown only when turned on in Normalization)", "← किसी और नंबर से देखें / नया फॉर्म भरें"],
     ["norm_saved", "Heading when a student comes back before the result date", "आपकी एंट्री सेव है ✅"],
     ["norm_dup_title", "Popup heading when the mobile number was already used", "आप पहले ही फॉर्म सबमिट कर चुके हैं"],
     ["norm_dup", "Popup text when the mobile number was already used", "इस मोबाइल नंबर से फॉर्म पहले ही भरा जा चुका है। एक नंबर से एक ही बार फॉर्म भरा जा सकता है।", true]]],
@@ -72,7 +72,7 @@ window.NORM_TEXTS = [
     ["norm_copy", "Copy link button", "लिंक कॉपी करें"],
     ["norm_copied", "Copy button after copying", "कॉपी हो गया ✓"],
     ["norm_share", "Message sent on WhatsApp (the link is added at the end)", "Quality Education (NR Sir) – CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे? अपनी शिफ्ट और अंक भरें 👉", true],
-    ["norm_yt", "YouTube link under the result", "▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education"]]],
+    ["norm_yt", "Video link under the result (shown only when a video link is added in Normalization)", "▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education"]]],
   ["Blue box at the bottom, footer and closed message", [
     ["norm_promo", "Heading of the blue box", "Quality Education के साथ तैयारी जारी रखें"],
     ["norm_app", "App button", "📱 Quality Education App डाउनलोड करें"],

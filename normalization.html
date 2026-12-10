@@ -234,8 +234,8 @@
       <a class="wa" id="waBtn" target="_blank" rel="noopener" data-nt="norm_wa">WhatsApp पर भेजें</a>
       <button class="copy" id="copyBtn" type="button" data-nt="norm_copy">लिंक कॉपी करें</button>
     </div>
-    <button type="button" class="otherBtn" id="otherBtn" data-nt="norm_other">← किसी और नंबर से देखें / नया फॉर्म भरें</button>
-    <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
+    <button type="button" class="otherBtn hidden" id="otherBtn" data-nt="norm_other">← किसी और नंबर से देखें / नया फॉर्म भरें</button>
+    <a class="yt hidden" id="resVideo" target="_blank" rel="noopener" data-nt="norm_yt">▶ शिफ्ट-वार एनालिसिस वीडियो – Quality Education</a>
   </section>
 
 <dialog id="pop" class="pop" aria-labelledby="popTitle">
@@ -406,12 +406,15 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     LINKS.YOUTUBE_URL = https(set.youtube) || LINKS.YOUTUBE_URL;
     LINKS.NORM_TELEGRAM = https(set.cet_norm_telegram);
     backOn = set.cet_norm_back === '1'; setBack(backWanted);
+    // "Naya form bharein" button aur nateeje ke neeche video ka link: admin ne on kiya / link dala ho tabhi dikhte hain
+    $('otherBtn').classList.toggle('hidden', set.cet_norm_other !== '1');
+    const vid = https(set.cet_norm_video); $('resVideo').classList.toggle('hidden', !vid); if (vid) $('resVideo').href = vid; else $('resVideo').removeAttribute('href');
     applyLinks(); applyTexts(); tgLinks();
   }
   if (!SUPABASE_URL.includes('YOUR-PROJECT')) fetch(`${SUPABASE_URL}/storage/v1/object/public/cache/paper.json?t=${Math.floor(Date.now() / 60000)}`)
     .then((r) => { if (!r.ok) throw 0; return r.json(); })
     .then((c) => { if (!c || !c.set) throw 0; useSettings(c.set); })
-    .catch(() => fetch(`${SUPABASE_URL}/rest/v1/settings?select=k,v&or=(k.like.t_norm_*,k.in.(logo_url,play_url,youtube,cet_norm_telegram,cet_norm_back))`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
+    .catch(() => fetch(`${SUPABASE_URL}/rest/v1/settings?select=k,v&or=(k.like.t_norm_*,k.in.(logo_url,play_url,youtube,cet_norm_telegram,cet_norm_back,cet_norm_other,cet_norm_video))`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => { const set = {}; (rows || []).forEach((x) => { set[x.k] = x.v; }); useSettings(set); })
       .catch(() => {}));
