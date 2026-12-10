@@ -895,6 +895,24 @@
     if (!N.model || !N.model.tables[x.shift_code]) return null;
     return CETNorm.normalize(N.model, x.shift_code, Number(x.raw_score), "avg");
   }
+  // Chhahon shift ka ausat: raw ank, normalized ank aur ausat badlaav (saari entries, wahi formula jo student ke page par)
+  function shiftAvgHtml() {
+    if (!N.model || !N.model.present.length) return '<p class="an-note" style="margin:6px 0 12px">Average marks of each shift appear here once entries start coming in.</p>';
+    var all = { n: 0, raw: 0, norm: 0 };
+    var rows = CETNorm.SHIFTS.map(function (sh, i) {
+      var t = N.model.tables[sh.code];
+      if (!t) return "<tr><td><b>Shift " + sh.code + "</b> <small>" + NORM_SHIFTS[i] + '</small></td><td class="num">0</td><td class="none" colspan="5">No entries yet</td></tr>';
+      var sum = 0; t.pts.forEach(function (p) { sum += p.n * CETNorm.normalize(N.model, sh.code, p.s, "avg").normalized; });
+      var nm = sum / t.N, d = nm - t.mean;
+      all.n += t.N; all.raw += t.mean * t.N; all.norm += sum;
+      return "<tr" + (t.N < N.min ? ' class="weak"' : "") + "><td><b>Shift " + sh.code + "</b> <small>" + NORM_SHIFTS[i] + '</small></td><td class="num">' + t.N + '</td><td class="num"><b>' + t.mean.toFixed(2)
+        + '</b></td><td class="num nrm"><b>' + nm.toFixed(2) + '</b></td><td class="num ' + (Math.abs(d) < 0.5 ? "" : d > 0 ? "nup" : "ndown") + '"><b>' + (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2)
+        + '</b></td><td class="num">' + t.min.toFixed(2) + '</td><td class="num">' + t.max.toFixed(2) + "</td></tr>";
+    }).join("");
+    return '<h2 class="subh" style="margin-top:6px">Average marks of each shift</h2><div class="scroll"><table class="an-table avgt"><thead><tr><th>Shift</th><th>Entries</th><th>Average raw marks</th><th>Average normalized marks</th><th>Average change</th><th>Lowest raw</th><th>Highest raw</th></tr></thead><tbody>'
+      + rows + '<tr class="totrow"><td><b>All shifts</b></td><td class="num"><b>' + all.n + '</b></td><td class="num"><b>' + (all.raw / all.n).toFixed(2) + '</b></td><td class="num"><b>' + (all.norm / all.n).toFixed(2) + '</b></td><td></td><td></td><td></td></tr>'
+      + '</tbody></table></div><p class="an-note" style="margin-bottom:12px">Average of the students who filled in the form. A shift with a lower average raw mark had the tougher paper, so its marks go up after normalization. Shifts on a yellow line have fewer than ' + N.min + " entries.</p>";
+  }
   function normArea() {
     var weak = N.counts.some(function (n) { return n < N.min; });
     var rows = N.rows.length ? N.rows.map(function (x) {
@@ -943,6 +961,7 @@
       + '<p style="margin:12px 0 0"><button class="btn sm" type="submit">Save</button></p></form>'
       + '<div class="nshifts">' + N.counts.map(function (n, i) { return '<span class="' + (n >= N.min ? "ok" : "") + '"><b>' + n + "</b>Shift " + (i + 1) + "<small>" + NORM_SHIFTS[i] + "</small></span>"; }).join("")
       + '<span class="tot"><b>' + total + "</b>Total<small>entries</small></span></div>"
+      + shiftAvgHtml()
       + '<small class="help">The text of the bar on the home page can be changed under Website Text &gt; Normalization Survey.</small></div>'
       + '<div class="subnav"><button type="button" data-nsub="list" class="' + (N.sub === "list" ? "on" : "") + '">Entries</button>'
       + '<button type="button" data-nsub="analysis" class="' + (N.sub === "analysis" ? "on" : "") + '">Analysis</button>'

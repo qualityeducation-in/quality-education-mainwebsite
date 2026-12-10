@@ -187,3 +187,6 @@ code.eg{display:block;margin:8px 0;padding:8px 12px;background:var(--bg);border:
 td.nrm{background:#FFF6EC}
 td.nup b{color:#0B7A4B}
 td.ndown b{color:#C0183C}
+.an-table tr.totrow td{background:var(--bg);border-top:2px solid var(--line)}
+.avgt td small{color:var(--muted);font-weight:500}
+.avgt tr.totrow td{background:var(--bg);border-top:2px solid var(--line)}
