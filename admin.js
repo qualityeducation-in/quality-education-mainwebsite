@@ -851,6 +851,7 @@
       N.show = set.cet_norm_show !== "0";
       N.telegram = set.telegram || "";
       N.tgOwn = set.cet_norm_telegram || "";
+      N.back = set.cet_norm_back === "1";
       N.counts = [0, 0, 0, 0, 0, 0];
       N.missing = !!r[1].error; // update11.sql abhi nahi chala
       (r[1].data || []).forEach(function (d) { if (d.shift_code >= 1 && d.shift_code <= 6) N.counts[d.shift_code - 1] += d.n; });
@@ -933,6 +934,7 @@
       + '<div class="fields"><label>Result date (shown to students in the Telegram message)<input id="n-date" type="date" value="' + esc(N.date) + '"></label>'
       + '<label>Entries needed in every shift before an estimate is shown<input id="n-min" type="number" min="1" max="100000" value="' + N.min + '"></label>'
       + '<label class="full">Telegram channel link for this survey (the Join button opens it). Leave empty to use the website link from Settings<input id="n-tg" type="url" maxlength="200" placeholder="https://t.me/your_channel" value="' + esc(N.tgOwn) + '"></label>'
+      + '<label class="check full"><input type="checkbox" id="n-back"' + (N.back ? " checked" : "") + '> Show the "Already filled in the form?" box at the top of the page (a student enters a mobile number to see that entry again)</label>'
       + '<label class="check full"><input type="checkbox" id="n-show"' + (N.show ? " checked" : "") + "> From the result date, also show each student's own estimate on the survey page (untick to share results only on Telegram)</label></div>"
       + '<p class="an-note">' + normStatus() + "<br>Join button opens: " + (function () {
         var u = /^https:\/\//.test(N.tgOwn) ? N.tgOwn : /^https:\/\//.test(N.telegram) ? N.telegram : "";
@@ -1264,12 +1266,12 @@
     e.preventDefault();
     if (e.target.id === "e-form") return saveEntity();
     if (e.target.id === "n-min-form") {
-      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100)), ndate = $("n-date").value, nshow = $("n-show").checked, ntg = $("n-tg").value.trim();
+      var nmin = Math.min(100000, Math.max(1, parseInt($("n-min").value, 10) || 100)), ndate = $("n-date").value, nshow = $("n-show").checked, nback = $("n-back").checked, ntg = $("n-tg").value.trim();
       if (ndate && !/^\d{4}-\d{2}-\d{2}$/.test(ndate)) return flash("Please choose a valid result date.", true);
       if (ntg && !/^https:\/\/\S+$/.test(ntg)) { $("n-tg").focus(); return flash("The Telegram link must start with https:// (for example https://t.me/your_channel).", true); }
-      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }, { k: "cet_norm_result_date", v: ndate }, { k: "cet_norm_show", v: nshow ? "1" : "0" }, { k: "cet_norm_telegram", v: ntg }]).then(function (r) {
+      return sb.from("settings").upsert([{ k: "cet_norm_min", v: String(nmin) }, { k: "cet_norm_result_date", v: ndate }, { k: "cet_norm_show", v: nshow ? "1" : "0" }, { k: "cet_norm_telegram", v: ntg }, { k: "cet_norm_back", v: nback ? "1" : "0" }]).then(function (r) {
         if (r.error) return fail(r.error);
-        N.min = nmin; N.date = ndate; N.show = nshow; N.tgOwn = ntg; flash("Saved. The survey page shows the change within a minute or two."); publishPaperCache(); drawNorm();
+        N.min = nmin; N.date = ndate; N.show = nshow; N.tgOwn = ntg; N.back = nback; flash("Saved. The survey page shows the change within a minute or two."); publishPaperCache(); drawNorm();
       });
     }
     if (e.target.id === "pc-form") {

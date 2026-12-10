@@ -386,6 +386,9 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     setShare();
     if (!$('tgBox').classList.contains('hidden')) $('tgMsg').textContent = tgText(); // shabd baad mein aaye hon to sandesh taaza
   }
+  // "Pehle form bhar chuke hain?" wala dabba: Admin > Normalization mein on ho tabhi dikhta hai (shuru mein chhupa rehta hai).
+  let backOn = false, backWanted = false;
+  function setBack(want) { backWanted = !!want; document.getElementById('backBox').classList.toggle('hidden', !(backOn && backWanted)); }
   function applyLinks() {
     document.querySelectorAll('[data-link]').forEach((a) => { const u = LINKS[a.dataset.link]; if (okUrl(u)) { a.href = u; a.classList.remove('hidden'); } else a.classList.add('hidden'); });
     document.querySelectorAll('[data-promo]').forEach((p) => p.classList.toggle('hidden', !p.querySelector('a:not(.hidden)')));
@@ -402,12 +405,13 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     LINKS.APP_ANDROID_URL = https(set.play_url) || LINKS.APP_ANDROID_URL;
     LINKS.YOUTUBE_URL = https(set.youtube) || LINKS.YOUTUBE_URL;
     LINKS.NORM_TELEGRAM = https(set.cet_norm_telegram);
+    backOn = set.cet_norm_back === '1'; setBack(backWanted);
     applyLinks(); applyTexts(); tgLinks();
   }
   if (!SUPABASE_URL.includes('YOUR-PROJECT')) fetch(`${SUPABASE_URL}/storage/v1/object/public/cache/paper.json?t=${Math.floor(Date.now() / 60000)}`)
     .then((r) => { if (!r.ok) throw 0; return r.json(); })
     .then((c) => { if (!c || !c.set) throw 0; useSettings(c.set); })
-    .catch(() => fetch(`${SUPABASE_URL}/rest/v1/settings?select=k,v&or=(k.like.t_norm_*,k.in.(logo_url,play_url,youtube,cet_norm_telegram))`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
+    .catch(() => fetch(`${SUPABASE_URL}/rest/v1/settings?select=k,v&or=(k.like.t_norm_*,k.in.(logo_url,play_url,youtube,cet_norm_telegram,cet_norm_back))`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => { const set = {}; (rows || []).forEach((x) => { set[x.k] = x.v; }); useSettings(set); })
       .catch(() => {}));
@@ -503,7 +507,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   const mine = savedEntry();
   if (configured) rpc('cet_norm_public_config', TEST_KEY ? { p_key: TEST_KEY } : {}).then((c) => {
     config = Object.assign(config, c || {}); formOpen = !!config.form_open; tgLinks();
-    $('backBox').classList.toggle('hidden', !!mine);            // "pehle bhar chuke hain?" wala dabba (form band ho tab bhi)
+    setBack(!mine);                                             // "pehle bhar chuke hain?" wala dabba (admin ne on rakha ho tabhi)
     if (mine) return showResult(mine.shift, +mine.raw, false, true);
     if (!formOpen) return closed();
     $('f').classList.remove('hidden');
@@ -527,7 +531,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   // (Database ki entry waise hi rehti hai; sirf yeh phone use bhool jata hai.)
   $('otherBtn').addEventListener('click', () => {
     try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
-    $('result').classList.add('hidden'); $('backBox').classList.remove('hidden');
+    $('result').classList.add('hidden'); setBack(true);
     $('backMobile').value = ''; $('backMsg').classList.add('hidden');
     if (formOpen) { $('closedBox').classList.add('hidden'); $('f').reset(); refresh(); $('formMsg').classList.add('hidden'); $('f').classList.remove('hidden'); }
     else $('closedBox').classList.remove('hidden');
@@ -575,7 +579,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
   });
 
   async function showResult(shift, raw, updated, again) {
-    $('f').classList.add('hidden'); $('closedBox').classList.add('hidden'); $('backBox').classList.add('hidden'); $('result').classList.remove('hidden');
+    $('f').classList.add('hidden'); $('closedBox').classList.add('hidden'); setBack(false); $('result').classList.remove('hidden');
     const pending = !config.released; // result date se pehle: sirf raw ank aur Telegram wala sandesh
     $('resTitle').dataset.nt = !again ? 'norm_done' : pending ? 'norm_saved' : 'norm_again'; $('resTitle').textContent = NT($('resTitle').dataset.nt);
     window.scrollTo({ top: 0, behavior: 'smooth' });
