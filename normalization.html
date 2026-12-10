@@ -123,6 +123,10 @@
   <div id="closedBox" class="card closed hidden">
     <h2 data-nt="norm_closed_title">फॉर्म अभी बंद है</h2>
     <p data-nt="norm_closed_text">यह फॉर्म अभी उपलब्ध नहीं है। शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए हमारा YouTube चैनल देखें।</p>
+    <div id="closedTg" class="tg hidden" style="margin-top:14px">
+      <p id="closedTgMsg"></p>
+      <a class="tgBtn" data-tg target="_blank" rel="noopener" data-nt="norm_tg_btn">📢 Telegram चैनल जॉइन करें</a>
+    </div>
     <a class="yt" data-link="YOUTUBE_URL" target="_blank" rel="noopener" data-nt="norm_closed_yt">▶ Quality Education YouTube</a>
   </div>
 
@@ -385,6 +389,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     document.querySelectorAll('[data-ntp]').forEach((el) => { const v = NT(el.dataset.ntp); if (v) el.placeholder = v; });
     setShare();
     if (!$('tgBox').classList.contains('hidden')) $('tgMsg').textContent = tgText(); // shabd baad mein aaye hon to sandesh taaza
+    $('closedTgMsg').textContent = tgText();
   }
   // "Pehle form bhar chuke hain?" wala dabba: Admin > Normalization mein on ho tabhi dikhta hai (shuru mein chhupa rehta hai).
   let backOn = false, backWanted = false;
@@ -492,6 +497,8 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     // Admin > Normalization mein is survey ke liye alag link ho to wahi; warna website ka Telegram link
     const own = (LINKS.NORM_TELEGRAM || '').trim(), u = /^https:\/\//.test(own) ? own : /^https:\/\//.test(config.telegram || '') ? config.telegram : '';
     document.querySelectorAll('[data-tg]').forEach((a) => { if (u) a.href = u; a.classList.toggle('hidden', !u); });
+    // Form band hone wale dabbe mein bhi wahi Telegram sandesh aur button (link ho tabhi)
+    $('closedTg').classList.toggle('hidden', !u); $('closedTgMsg').textContent = tgText();
   }
   function popup(title, text) {
     $('popTitle').textContent = title; $('popMsg').textContent = text; tgLinks();
