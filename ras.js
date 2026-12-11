@@ -78,6 +78,39 @@
     if (mine) window.scrollTo({ top: 0 });
   }
 
+  // Payment popup: package and amount, the QR code and UPI ID set in Admin > RAS Mains > Payment, and a WhatsApp
+  // button to send the screenshot. The package is assigned by an admin after checking the payment.
+  var payPop = $("ras-pay");
+  // A package can have its own UPI ID / QR code; when it has neither, the common ones are used.
+  // (A package's own UPI ID is never mixed with the common QR code, or the other way round.)
+  function paySet(x) {
+    var s = Q.SET, wa = String(s.ras_wa || "").replace(/\D/g, "").slice(-10);
+    var ownUpi = String((x && x.pay_upi) || "").trim(), ownQr = Q.safeLink(x && x.pay_qr), own = !!(ownUpi || ownQr);
+    return {
+      upi: own ? ownUpi : String(s.ras_upi || "").trim(),
+      name: String((own ? x.pay_name : s.ras_upi_name) || "").trim(),
+      qr: own ? ownQr : Q.safeLink(s.ras_qr),
+      wa: /^[6-9]\d{9}$/.test(wa) ? wa : ""
+    };
+  }
+  function payReady(x) { var p = paySet(x); return !!(p.upi || p.qr); }
+  function openPay(x) {
+    var p = paySet(x), price = Number(x.price) || 0;
+    $("pay-pack").textContent = x.title;
+    $("pay-amount").textContent = price ? Q.inr(price) : "";
+    $("pay-amount").parentNode.hidden = !price;
+    $("pay-qr-box").hidden = !p.qr; if (p.qr) $("pay-qr").src = p.qr;
+    $("pay-upi-box").hidden = !p.upi; $("pay-upi").textContent = p.upi; $("pay-copy").textContent = "Copy";
+    $("pay-name-row").hidden = !(p.upi && p.name); $("pay-name").textContent = p.name;
+    var wa = $("pay-wa");
+    wa.hidden = !p.wa;
+    if (p.wa) {
+      $("pay-wa-text").textContent = T("ras_pay_wa") + " · " + p.wa;
+      wa.href = "https://wa.me/91" + p.wa + "?text=" + encodeURIComponent("Hello, I have paid for " + x.title + (price ? " (" + Q.inr(price) + ")" : "") + ".\nName: " + (me.name || "") + "\nMobile: " + me.phone + "\nI am sharing the payment screenshot.");
+    }
+    openPop(payPop);
+  }
+
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
@@ -88,6 +121,7 @@
     if (isOwned(x.id)) return;
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
+    if (payReady(x)) return openPay(x);
     $("ras-pop-pack").textContent = x.title;
     $("ras-pop-enq").href = "index.html?exam=RAS&int=" + encodeURIComponent("Test Series") + "&msg=" + encodeURIComponent("I want to buy the RAS Mains Test Series package: " + x.title + ".") + "#contact";
     openPop(pop);
@@ -100,6 +134,21 @@
     if (e.target.closest("#ras-all")) return setMine(false);
     if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search); drawAcct(); loadOwned(); });
     if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
+    if (e.target.closest("[data-pay-close]") || e.target === payPop) return closePop(payPop);
+    if (e.target.closest("#pay-copy")) {
+      var cb = $("pay-copy"), id = $("pay-upi").textContent;
+      var ok = function () { cb.textContent = "Copied"; };
+      if (navigator.clipboard) navigator.clipboard.writeText(id).then(ok, function () {});
+      else {
+        // Older browsers: copy through a temporary text box.
+        var box = document.createElement("textarea");
+        box.value = id; box.setAttribute("readonly", ""); box.style.position = "fixed"; box.style.opacity = "0";
+        payPop.appendChild(box); box.select();
+        try { if (document.execCommand("copy")) ok(); } catch (err) {}
+        box.remove();
+      }
+      return;
+    }
     if (e.target.closest("[data-login-close]")) { wanted = null; wantMine = false; closePop(loginPop); }
   });
 

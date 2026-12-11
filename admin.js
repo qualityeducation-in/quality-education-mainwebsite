@@ -36,6 +36,9 @@
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
         ["buy_url", "Buy Now link (optional). If a link is added, Buy Now opens it. Leave empty for now: Buy Now then shows a short message with an Enquire button", "text", 500],
+        ["pay_upi", "UPI ID for this package only (optional). Leave empty to use the common UPI ID from the Payment tab", "text", 80],
+        ["pay_name", "Name on that UPI account (optional)", "text", 60],
+        ["pay_qr", "QR code for this package only (optional)", "image", "Leave empty to use the common QR code from the Payment tab. If you add a UPI ID or a QR code here, only these are shown for this package."],
         ["sort", "Display order (lower number first)", "number"],
         ["is_active", "Show on website", "check"]
       ]
@@ -225,7 +228,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "students", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "students", "payment", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -258,6 +261,7 @@
     else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
     else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
     else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
+    else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
     else loadEntity();
   }
 
@@ -881,8 +885,9 @@
             + '<button class="btn sm line" type="button" id="r-key-new">New Link</button><button class="btn sm line" type="button" id="r-key-off">Turn Off</button></div>'
           : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else see the page while it is disabled."></label>'
             + '<button class="btn sm line" type="button" id="r-key-new">Create Test Link</button></div>')
-      + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub !== "texts" && S.rsub !== "students" ? "on" : "") + '">Packages</button>'
+      + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub === "list" || !S.rsub ? "on" : "") + '">Packages</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
+      + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
   }
   function loadRasTexts() {
@@ -891,7 +896,7 @@
       var s = {}, g = rasTextFields();
       (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
       var isLogin = function (f) { return /^login_/.test(f[0]); };
-      var isHome = function (f) { return /^Home page section|^Menu/.test(f[1]); }, isPop = function (f) { return /^Popup/.test(f[1]); }, isOff = function (f) { return /disabled/.test(f[1]); };
+      var isHome = function (f) { return /^Home page section|^Menu/.test(f[1]); }, isPop = function (f) { return /^Popup|^Payment popup/.test(f[1]); }, isOff = function (f) { return /disabled/.test(f[1]); };
       var box = function (title, list) { return '<div class="panel"><h2>' + title + '</h2><div class="fields">' + list.map(function (f) { return textField(f, s, "rt-"); }).join("") + "</div></div>"; };
       view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
         + '<p class="hint">Change any words shown in the RAS Mains section of the home page and on the RAS Mains Test Series page. Leave a box empty and save to bring back its original text.</p>'
@@ -901,7 +906,45 @@
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
-  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : drawEntity(); }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : drawEntity(); }
+
+  // Payment details shown to a student after Buy Now: UPI ID, QR code and the WhatsApp number for the screenshot.
+  // Saved in the settings table (keys ras_upi, ras_upi_name, ras_qr, ras_wa).
+  function loadRasPayment() {
+    Promise.all([sb.from("settings").select("*"), loadRasMeta()]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      var s = {};
+      (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
+      var on = !!((s.ras_upi || "").trim() || (s.ras_qr || "").trim());
+      view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
+        + '<p class="hint">' + (on ? "<b>Payment details are set.</b> " : "<b>Payment details are not set yet.</b> Until a UPI ID or a QR code is added, Buy Now shows the \"Online purchase opens soon\" message. ")
+        + "After Buy Now (and login), the student sees a popup with the package name, the amount, this QR code and UPI ID, and a WhatsApp button to send the payment screenshot. Check the payment in your bank or UPI app, then assign the package in the Students tab.</p>"
+        + '<form class="panel" id="pay-form"><h2>Common payment details (used for every package)</h2><div class="fields">'
+        + '<label>UPI ID (e.g. qualityeducation@upi)<input id="pay-upi" maxlength="80" autocomplete="off" value="' + esc(s.ras_upi || "") + '"></label>'
+        + '<label>Name on the UPI account (shown in the student\'s UPI app)<input id="pay-name" maxlength="60" value="' + esc(s.ras_upi_name || "") + '"></label>'
+        + fieldHtml(["ras_qr", "QR code image", "image", "Upload the QR code from your UPI or bank app. A square image works best. JPG, PNG or WebP."], { ras_qr: s.ras_qr || "" })
+        + '<label class="full">WhatsApp number for payment screenshots (10 digits)<input id="pay-wa" type="tel" inputmode="numeric" maxlength="16" value="' + esc(s.ras_wa || "") + '"></label>'
+        + '</div><div class="savebar"><button class="btn" type="submit" id="pay-save">Save Payment Details</button></div></form>'
+        + '<p class="hint"><b>Different UPI ID or QR code for one package:</b> open the Packages tab, press Edit on that package and fill "UPI ID for this package only" or "QR code for this package only". That package then shows its own details; all other packages keep showing the common ones above.</p>'
+        + '<p class="hint">The line shown under the QR code ("After the payment, share the payment screenshot…") and the other words of the popup can be changed in the Page Text tab, in the box "Message after Buy Now".</p>';
+    });
+  }
+  function saveRasPayment() {
+    var upi = $("pay-upi").value.trim(), name = $("pay-name").value.trim(), waRaw = $("pay-wa").value.replace(/\D/g, ""), btn = $("pay-save");
+    var wa = waRaw.length > 10 ? waRaw.slice(-10) : waRaw;
+    if (upi && !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(upi)) { $("pay-upi").focus(); return flash("This does not look like a UPI ID. It should look like name@bank, without spaces.", true); }
+    if (wa && !/^[6-9]\d{9}$/.test(wa)) { $("pay-wa").focus(); return flash("Enter a valid 10-digit WhatsApp number.", true); }
+    var file = $("e-ras_qr-file").files[0];
+    btn.disabled = true;
+    (file ? uploadImage(file, "pay", { keepPng: true, max: 900 }) : Promise.resolve($("e-ras_qr").value.trim())).then(function (qr) {
+      return sb.from("settings").upsert([{ k: "ras_upi", v: upi }, { k: "ras_upi_name", v: name }, { k: "ras_qr", v: qr }, { k: "ras_wa", v: wa }]).then(function (r) {
+        if (r.error) throw r.error;
+        publishPaperCache();
+        flash(upi || qr ? "Payment details saved. Buy Now now shows the payment popup on the website." : "Payment details cleared. Buy Now shows the \"Online purchase opens soon\" message again.");
+        loadRasPayment();
+      });
+    }).catch(function (err) { btn.disabled = false; fail(err); });
+  }
 
   // Students who created a profile on the website (table: students, SQL: update17.sql). 100 per page, newest first.
   function stuQuery(sel, opts) {
@@ -1598,6 +1641,7 @@
         flash("Page text saved. The survey page shows the changes within a minute or two."); publishPaperCache();
       });
     }
+    if (e.target.id === "pay-form") return saveRasPayment();
     if (e.target.id === "stu-new-form") return createStudent();
     if (e.target.id === "assign-form") return assignPackage();
     if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }

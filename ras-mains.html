@@ -77,6 +77,15 @@
   <a class="btn" id="ras-pop-enq" href="index.html#contact" data-t="ras_soon_btn">Enquire Now</a>
 </dialog>
 
+<dialog id="ras-pay" class="lg-pop pay-pop" aria-labelledby="pay-title">
+  <div class="lg-pop-head"><h3 id="pay-title" data-t="ras_pay_title">Complete your payment</h3><button type="button" class="x" aria-label="Close" data-pay-close>✕</button></div>
+  <div class="pay-pack"><b id="pay-pack"></b><span><small data-t="ras_pay_amount">Amount to pay</small><strong id="pay-amount"></strong></span></div>
+  <div class="pay-qr" id="pay-qr-box" hidden><p data-t="ras_pay_scan">Scan this QR code with any UPI app</p><img id="pay-qr" alt="UPI QR code"></div>
+  <div class="pay-upi" id="pay-upi-box" hidden><span><small data-t="ras_pay_upi">UPI ID</small><b id="pay-upi"></b><em id="pay-name-row" hidden><small data-t="ras_pay_name">Name</small> <i id="pay-name"></i></em></span><button type="button" class="btn sm line" id="pay-copy">Copy</button></div>
+  <p class="pay-text" data-t="ras_pay_text">After the payment, share the payment screenshot and your details on this WhatsApp number. Your test series will be assigned within 24 hours.</p>
+  <a class="btn pay-wa" id="pay-wa" target="_blank" rel="noopener" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z"/></svg><span id="pay-wa-text"></span></a>
+</dialog>
+
 <dialog id="ras-login" class="lg-pop" aria-labelledby="lg-pop-title">
   <div class="lg-pop-head"><h3 id="lg-pop-title" data-t="login_title">Login to continue</h3><button type="button" class="x" aria-label="Close" data-login-close>✕</button></div>
   <p class="lg-sub" data-t="login_sub">Login with your mobile number. If you are new here, create your profile first.</p>
@@ -87,9 +96,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js?v=1218"></script>
-<script src="cards.js?v=1218"></script>
-<script src="student.js?v=1218"></script>
-<script src="ras.js?v=1218"></script>
+<script src="shared.js?v=1220"></script>
+<script src="cards.js?v=1220"></script>
+<script src="student.js?v=1220"></script>
+<script src="ras.js?v=1220"></script>
 </body>
 </html>
