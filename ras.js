@@ -15,7 +15,8 @@
   }
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
-  var me = null, packs = [], owned = [], pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
+  var me = null, packs = [], owned = [], myPacks = [], mine = false, wantMine = location.hash === "#my";
+  var pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
   function openPop(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   function closePop(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
 
@@ -25,7 +26,7 @@
     onDone: function (student) {
       me = student; drawAcct(); closePop(loginPop);
       var id = wanted; wanted = null;
-      loadOwned().then(function () { if (id != null) buy(id); });
+      loadOwned().then(function () { if (wantMine) setMine(true); else if (id != null) buy(id); });
     }
   });
   function openLogin(id, mode) { wanted = id == null ? null : id; openPop(loginPop); loginForm.show(mode || "in"); }
@@ -34,7 +35,9 @@
   function drawAcct() {
     var box = $("ras-acct");
     box.innerHTML = me
-      ? '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + '</b></span><button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button>"
+      ? '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + "</b></span>"
+        + '<span class="acts"><button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
+        + '<button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button></span>"
       : '<span class="who"></span><button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
     box.classList.toggle("guest", !me);
     box.hidden = false;
@@ -42,8 +45,12 @@
 
   // Packages the logged-in student already has (assigned by an admin). Their Buy Now button becomes a "Purchased" label.
   function isOwned(id) { return owned.indexOf(Number(id)) > -1; }
+  // "My Packages" shows only the packages of the logged-in student; the normal view shows every package.
   function drawGrid() {
-    $("ras-grid").innerHTML = packs.map(function (x) { return Q.rasCardHtml(x, true); }).join("") || '<p class="load-note">' + Q.esc(T("ras_empty")) + "</p>";
+    var list = mine ? myPacks : packs;
+    $("ras-head").hidden = mine; $("ras-my-head").hidden = !mine;
+    $("ras-grid").innerHTML = list.map(function (x) { return Q.rasCardHtml(x, true); }).join("")
+      || '<div class="ras-none"><p>' + Q.esc(T(mine ? "ras_my_empty" : "ras_empty")) + "</p>" + (mine ? '<button type="button" class="btn" id="ras-all">' + Q.esc(T("ras_my_all")) + "</button>" : "") + "</div>";
     document.querySelectorAll("#ras-grid [data-ras-buy]").forEach(function (b) {
       if (!isOwned(b.dataset.rasBuy)) return;
       var tag = document.createElement("span");
@@ -51,12 +58,24 @@
       b.replaceWith(tag);
     });
   }
+  function setOwned(list, ids) { myPacks = list; owned = ids.map(Number); drawGrid(); }
   function loadOwned() {
-    if (!me) { owned = []; drawGrid(); return Promise.resolve(); }
-    return Q.stu.sb.rpc("student_my_packages").then(function (r) {
-      owned = (!r.error && Array.isArray(r.data) ? r.data : []).map(Number);
-      drawGrid();
-    }, function () { owned = []; drawGrid(); });
+    if (!me) { mine = false; setOwned([], []); return Promise.resolve(); }
+    var cl = Q.stu.sb;
+    return cl.rpc("student_my_package_list").then(function (r) {
+      if (!r.error && Array.isArray(r.data)) return setOwned(r.data, r.data.map(function (x) { return x.id; }));
+      // Older database (update19.sql not run yet): fall back to the ids and the packages shown on the page.
+      return cl.rpc("student_my_packages").then(function (r2) {
+        var ids = (!r2.error && Array.isArray(r2.data) ? r2.data : []).map(Number);
+        setOwned(packs.filter(function (p) { return ids.indexOf(Number(p.id)) > -1; }), ids);
+      });
+    }).catch(function () { setOwned([], []); });
+  }
+  function setMine(on) {
+    mine = !!on && !!me; wantMine = false;
+    history.replaceState(null, "", location.pathname + location.search + (mine ? "#my" : ""));
+    drawAcct(); drawGrid();
+    if (mine) window.scrollTo({ top: 0 });
   }
 
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
@@ -77,9 +96,11 @@
     var b = e.target.closest("[data-ras-buy]");
     if (b) return buy(b.dataset.rasBuy);
     if (e.target.closest("#ras-in")) return openLogin(null);
-    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; drawAcct(); loadOwned(); });
+    if (e.target.closest("#ras-my")) return setMine(!mine);
+    if (e.target.closest("#ras-all")) return setMine(false);
+    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search); drawAcct(); loadOwned(); });
     if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
-    if (e.target.closest("[data-login-close]")) { wanted = null; closePop(loginPop); }
+    if (e.target.closest("[data-login-close]")) { wanted = null; wantMine = false; closePop(loginPop); }
   });
 
   if (!sb) return closed();
@@ -98,6 +119,10 @@
       qs.delete("buy");
       history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
     }
-    loadOwned().then(function () { if (want) buy(want); });
+    // A link ending in #my opens My Packages (after login when needed).
+    loadOwned().then(function () {
+      if (wantMine) { if (me) setMine(true); else openLogin(null); }
+      else if (want) buy(want);
+    });
   }).catch(closed);
 })();

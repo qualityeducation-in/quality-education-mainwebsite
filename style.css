@@ -799,3 +799,6 @@ dialog.lg-pop::backdrop{background:rgba(6,13,43,.6)}
 @media (max-width:340px){.lg-two{grid-template-columns:1fr}}
 .ras-acct.guest{border:0;background:transparent;padding:0;margin-bottom:14px}
 .ras-owned{display:inline-flex;align-items:center;gap:4px;background:#E3F7EE;color:#0B7A4B;font-weight:700;font-size:.85rem;border-radius:10px;padding:8px 14px}
+.ras-acct .acts{display:flex;gap:8px;flex:none}
+.ras-none{grid-column:1/-1;text-align:center;padding:34px 16px;color:var(--muted);display:grid;gap:16px;justify-items:center}
+@media (max-width:520px){.ras-acct:not(.guest){flex-wrap:wrap;padding:10px 12px}.ras-acct .acts{width:100%}.ras-acct .acts .btn{flex:1}}
