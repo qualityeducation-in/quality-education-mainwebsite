@@ -49,42 +49,7 @@
   <div class="lg-card" id="lg-card" hidden>
     <h1 data-t="login_title">Login to continue</h1>
     <p class="lg-sub" data-t="login_sub">Login with your mobile number. If you are new here, create your profile first.</p>
-    <div class="lg-tabs" id="lg-tabs" role="tablist">
-      <button type="button" id="lg-tab-in" class="on" data-mode="in" data-t="login_tab_in">Login</button>
-      <button type="button" id="lg-tab-up" data-mode="up" data-t="login_tab_up">Create New Profile</button>
-    </div>
-
-    <div id="lg-in">
-      <form id="in-form" class="lg-form" novalidate>
-        <label><span data-t="login_phone">Mobile number (10 digits)</span><input id="in-phone" type="tel" inputmode="numeric" autocomplete="username" maxlength="16" required></label>
-        <label><span data-t="login_pass">Password</span><span class="lg-pass"><input id="in-pass" type="password" autocomplete="current-password" maxlength="72" required><button type="button" data-eye="in-pass">Show</button></span></label>
-        <button class="btn" type="submit" id="in-btn" data-t="login_btn_in">Login</button>
-        <p class="msg" id="in-msg" role="alert"></p>
-      </form>
-      <p class="lg-links"><a href="#new" data-mode="up" data-t="login_to_up">New here? Create a new profile</a><a href="#" id="lg-forgot" data-t="login_forgot">Forgot password?</a></p>
-      <div class="lg-forgot" id="lg-forgot-box" hidden><p data-t="login_forgot_text">Call us from your registered mobile number and we will set a new password for you.</p><a class="btn sm line" id="lg-call" hidden></a></div>
-    </div>
-
-    <div id="lg-up" hidden>
-      <form id="up-form" class="lg-form" novalidate>
-        <label><span data-t="login_name">Full name</span><input id="up-name" type="text" autocomplete="name" maxlength="80" required></label>
-        <label><span data-t="login_email">Mail ID</span><input id="up-email" type="email" inputmode="email" autocomplete="email" maxlength="120" required></label>
-        <label><span data-t="login_phone">Mobile number (10 digits)</span><input id="up-phone" type="tel" inputmode="numeric" autocomplete="username" maxlength="16" required></label>
-        <label><span data-t="login_father">Father's name</span><input id="up-father" type="text" maxlength="80" required></label>
-        <div class="lg-two">
-          <label><span data-t="login_category">Category</span><select id="up-category" required></select></label>
-          <label><span data-t="login_gender">Gender</span><select id="up-gender" required></select></label>
-        </div>
-        <div class="lg-two">
-          <label><span data-t="login_state">State</span><select id="up-state" required></select></label>
-          <label><span data-t="login_city">City</span><input id="up-city" type="text" autocomplete="address-level2" maxlength="60" required></label>
-        </div>
-        <label><span data-t="login_pass_new">Set password (at least 6 characters)</span><span class="lg-pass"><input id="up-pass" type="password" autocomplete="new-password" minlength="6" maxlength="72" required><button type="button" data-eye="up-pass">Show</button></span></label>
-        <button class="btn" type="submit" id="up-btn" data-t="login_btn_up">Create Profile</button>
-        <p class="msg" id="up-msg" role="alert"></p>
-      </form>
-      <p class="lg-links"><a href="#" data-mode="in" data-t="login_to_in">Already have a profile? Login</a></p>
-    </div>
+    <div id="lg-holder"></div>
 
     <div id="lg-me" class="lg-me" hidden>
       <p><span data-t="login_as">Logged in as</span><br><b id="lg-me-name"></b></p>
@@ -105,9 +70,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js?v=1213"></script>
-<script src="cards.js?v=1213"></script>
-<script src="student.js?v=1213"></script>
-<script src="login.js?v=1213"></script>
+<script src="shared.js?v=1214"></script>
+<script src="cards.js?v=1214"></script>
+<script src="student.js?v=1214"></script>
+<script src="login.js?v=1214"></script>
 </body>
 </html>

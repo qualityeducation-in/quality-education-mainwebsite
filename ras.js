@@ -15,37 +15,51 @@
   }
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
-  var me = null, packs = [], pop = $("ras-pop");
-  var here = "ras-mains.html" + (key ? "?test=" + encodeURIComponent(key) : "");
-  function loginUrl(id) { return "login.html?next=" + encodeURIComponent(here + (id ? (key ? "&" : "?") + "buy=" + id : "")); }
+  var me = null, packs = [], pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
+  function openPop(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+  function closePop(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
+
+  // Login / create profile happens in a popup on this page. After it, the student continues with the
+  // package whose Buy Now button was pressed (if any).
+  var loginForm = Q.stu.mountForm($("lg-holder"), {
+    onDone: function (student) {
+      me = student; drawAcct(); closePop(loginPop);
+      var id = wanted; wanted = null;
+      if (id != null) buy(id);
+    }
+  });
+  function openLogin(id, mode) { wanted = id == null ? null : id; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
   function drawAcct() {
     var box = $("ras-acct");
     box.innerHTML = me
       ? '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + '</b></span><button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button>"
-      : '<span class="who"></span><a class="btn sm line" href="' + Q.esc(loginUrl()) + '">' + Q.esc(T("login_link")) + "</a>";
+      : '<span class="who"></span><button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
+    box.classList.toggle("guest", !me);
     box.hidden = false;
   }
 
-  // Buy Now. A visitor is sent to the login page first and comes back here with ?buy=<id>.
+  // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
   function buy(id) {
     var x = packs.filter(function (p) { return String(p.id) === String(id); })[0];
     if (!x) return;
-    if (!me) { location.href = loginUrl(x.id); return; }
+    if (!me) return openLogin(x.id);
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
     $("ras-pop-pack").textContent = x.title;
     $("ras-pop-enq").href = "index.html?exam=RAS&int=" + encodeURIComponent("Test Series") + "&msg=" + encodeURIComponent("I want to buy the RAS Mains Test Series package: " + x.title + ".") + "#contact";
-    if (pop.showModal) pop.showModal(); else pop.setAttribute("open", "");
+    openPop(pop);
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ras-buy]");
     if (b) return buy(b.dataset.rasBuy);
+    if (e.target.closest("#ras-in")) return openLogin(null);
     if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; drawAcct(); });
-    if (e.target.closest("[data-ras-close]") || e.target === pop) { if (pop.close) pop.close(); else pop.removeAttribute("open"); }
+    if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
+    if (e.target.closest("[data-login-close]")) { wanted = null; closePop(loginPop); }
   });
 
   if (!sb) return closed();
@@ -55,15 +69,16 @@
     if (r[0].error || !d || !d.open) return closed();
     texts();
     me = r[2]; packs = d.packages || [];
+    loginForm.setPhone(Q.SET.phone);
     $("ras-grid").innerHTML = packs.map(function (x) { return Q.rasCardHtml(x, true); }).join("") || '<p class="load-note">' + Q.esc(T("ras_empty")) + "</p>";
     drawAcct();
     $("ras-load").hidden = true; $("ras-closed").hidden = true; $("ras-open").hidden = false;
-    // Back from the login page: continue with the package the student had chosen.
+    // A link with ?buy=<id> (for example from the login page) continues with that package.
     var qs = new URLSearchParams(location.search), want = qs.get("buy");
     if (want) {
       qs.delete("buy");
       history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
-      if (me) buy(want);
+      buy(want);
     }
   }).catch(closed);
 })();

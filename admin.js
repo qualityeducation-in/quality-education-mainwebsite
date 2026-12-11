@@ -851,7 +851,7 @@
   }
 
   /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
-  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false };
+  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false };
   var STU_PER = 100;
   function rasLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "ras-mains.html"; }
   // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
@@ -935,7 +935,45 @@
           }).join("") + "</tbody></table></div>" : "")
         + (pages > 1 ? '<div class="pager"><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage - 1) + '"' + (R.stuPage ? "" : " disabled") + ">‹ Previous</button><span>Page " + (R.stuPage + 1) + " of " + pages
           + '</span><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage + 1) + '"' + (R.stuPage < pages - 1 ? "" : " disabled") + ">Next ›</button></div>" : "");
-    view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + body;
+    view.innerHTML = '<div class="head"><h1>RAS Mains</h1>' + (R.stuBad || R.stuNew ? "" : '<button class="btn" type="button" id="stu-new">+ Add Student</button>') + "</div>"
+      + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + body;
+  }
+  // Admin creates a profile for a student (same fields as the website form). The student can then login
+  // on the website with this mobile number and password.
+  function studentForm() {
+    var st = Q.stu, f = function (label, inner) { return "<label>" + label + inner + "</label>"; };
+    return '<form class="panel" id="stu-new-form" autocomplete="off"><h2>Add Student</h2><div class="fields">'
+      + f("Full name", '<input id="sn-name" maxlength="80" required>') + f("Father's name", '<input id="sn-father" maxlength="80" required>')
+      + f("Mobile number (10 digits). This is the login id", '<input id="sn-phone" type="tel" inputmode="numeric" maxlength="16" required>')
+      + f("Mail ID", '<input id="sn-email" type="email" maxlength="120" required>')
+      + f("Category", '<select id="sn-category" required>' + st.options(st.CATEGORIES, "Select") + "</select>")
+      + f("Gender", '<select id="sn-gender" required>' + st.options(st.GENDERS, "Select") + "</select>")
+      + f("State", '<select id="sn-state" required>' + st.options(st.STATES, "", "Rajasthan") + "</select>")
+      + f("City", '<input id="sn-city" maxlength="60" required>')
+      + f("Password for the student (at least 6 characters). Tell the student this password", '<input id="sn-pass" type="text" autocomplete="off" minlength="6" maxlength="72" required>')
+      + '</div><div class="savebar"><button class="btn" type="submit" id="sn-save">Create Profile</button> <button class="btn line" type="button" id="stu-new-cancel">Cancel</button></div></form>';
+  }
+  function createStudent() {
+    var st = Q.stu, val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); }, btn = $("sn-save");
+    var p = { name: val("sn-name"), email: val("sn-email").toLowerCase(), phone: st.cleanPhone($("sn-phone").value), father: val("sn-father"),
+      category: $("sn-category").value, gender: $("sn-gender").value, state: $("sn-state").value, city: val("sn-city") };
+    var pass = $("sn-pass").value, bad = st.checkProfile(p, pass);
+    if (bad) { $("sn-" + bad[0]).focus(); return flash(bad[1], true); }
+    // A throw-away client: the new login must not replace the admin's own login or a student login in this browser.
+    var tmp = window.supabase.createClient(Q.url, Q.key, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "qe-admin-new-student" } });
+    var stop = function (err, text) { btn.disabled = false; flash(st.errText(err, text), true); };
+    btn.disabled = true;
+    tmp.auth.signUp({ email: st.email(p.phone), password: pass, options: { data: p } }).then(function (r) {
+      if (r.error) return stop(r.error, /already registered|already exists/i.test(r.error.message || "") ? "This mobile number already has a profile. Use Set Password if the student forgot the password." : "The profile could not be created.");
+      if (!r.data || !r.data.session) return stop({ message: "Email confirmation is turned on in Supabase" }, "The profile could not be created.");
+      return st.saveProfile(p, tmp).then(function (r2) {
+        tmp.auth.signOut({ scope: "local" }).catch(function () {});
+        if (r2.error) return stop(r2.error, "The login was created, but the profile details could not be saved.");
+        R.stuNew = false; R.stuPage = 0; R.stuQ = "";
+        flash("Profile created for " + p.name + " (" + p.phone + "). The student can now login on the website with this mobile number and password.");
+        loadStudents();
+      });
+    }).catch(function (err) { stop(err, "The profile could not be created."); });
   }
   function studentsCsv(btn) {
     btn.disabled = true;
@@ -1385,6 +1423,7 @@
     if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; return render(); }
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
     if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
+    if (t.id === "stu-new" || t.id === "stu-new-cancel") { R.stuNew = t.id === "stu-new"; drawStudents(); if (R.stuNew) $("sn-name").focus(); return; }
     if (t.id === "stu-csv") return studentsCsv(t);
     if (t.dataset.stuPass) {
       var np = window.prompt("New password for " + t.dataset.stuName + " (" + t.dataset.stuPass + ").\nAt least 6 characters. Tell the student this password after saving.", "");
@@ -1503,6 +1542,7 @@
         flash("Page text saved. The survey page shows the changes within a minute or two."); publishPaperCache();
       });
     }
+    if (e.target.id === "stu-new-form") return createStudent();
     if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "rt-form") {
       var rrow = rasTextFields().map(function (f) {

@@ -748,7 +748,7 @@ dialog.ras-pop p.pk{color:var(--ink);font-weight:700;margin-bottom:8px}
 dialog.ras-pop p.pk:empty{display:none}
 dialog.ras-pop .x{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:50%;border:0;background:var(--bg);font-weight:700;cursor:pointer}
 
-/* ---------- Student login (login.html) and the account strip on ras-mains.html ---------- */
+/* ---------- Student login: form (login.html and the popup on ras-mains.html) and the account strip ---------- */
 .ras-acct{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto 22px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px 10px 16px}
 .ras-acct .who{display:grid;min-width:0}
 .ras-acct .who small{color:var(--muted);font-size:.78rem}
@@ -756,37 +756,45 @@ dialog.ras-pop .x{position:absolute;right:10px;top:10px;width:32px;height:32px;b
 .ras-acct .who:empty{display:none}
 .ras-acct .who:empty + .btn{margin-left:auto}
 .ras-acct .btn{flex:none}
-.login-page .sec{padding-top:34px}
-.lg-card{max-width:440px;margin:0 auto;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:28px 24px 24px}
-.lg-card h1{font-size:1.5rem;text-align:center;margin-bottom:6px}
-.lg-sub{text-align:center;color:var(--muted);margin-bottom:18px;font-size:.95rem}
-.lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border-radius:12px;padding:5px;margin-bottom:18px}
-.lg-tabs button{border:0;background:transparent;border-radius:9px;padding:11px 6px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.93rem}
-.lg-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(10,22,64,.12)}
-.lg-form{display:grid;gap:14px}
-.lg-form label{display:grid;gap:6px;font-weight:600;font-size:.9rem}
-.lg-form input{background:#fff;font-size:1rem;min-height:48px;padding:12px}
-.lg-pass{position:relative;display:block}
-.lg-pass input{padding-right:68px}
-.lg-pass button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--sky);font-weight:700;font-size:.85rem;padding:8px;cursor:pointer}
-.lg-form .btn{width:100%;min-height:50px;font-size:1rem}
-.lg-form .btn.busy{opacity:.6;pointer-events:none}
-.lg-form .msg{margin-top:0;text-align:center}
-.lg-form .msg:empty{display:none}
-.lg-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;margin-top:16px;font-size:.92rem}
-.lg-links a{color:var(--sky);font-weight:600}
-.lg-forgot{margin-top:12px;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:.92rem;color:var(--muted)}
-.lg-forgot .btn{margin-top:10px}
-.lg-me{display:grid;gap:12px;text-align:center}
-.lg-me p{color:var(--muted)} .lg-me b{color:var(--ink);font-size:1.1rem}
-@media (max-width:520px){
-  .login-page .sec{padding-top:18px}
-  .lg-card{padding:22px 16px 20px;border-radius:16px}
-  .lg-card h1{font-size:1.3rem}
-  .ras-acct{padding:8px 10px 8px 12px;margin-bottom:16px}
-}
 .login-page{padding-bottom:0}
-.lg-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.lg-two label{min-width:0}
-.lg-form select{background-color:#fff;font-size:1rem;min-height:48px;padding:12px}
-@media (max-width:360px){.lg-two{grid-template-columns:1fr}}
+.login-page .sec{padding-top:34px}
+.lg-card{max-width:420px;margin:0 auto;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:24px 22px 22px}
+.lg-card h1,.lg-pop h3{font-size:1.25rem;line-height:1.25}
+.lg-card h1{text-align:center;margin-bottom:4px}
+.lg-sub{color:var(--muted);margin-bottom:14px;font-size:.86rem;line-height:1.45}
+.lg-card .lg-sub{text-align:center}
+.lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border-radius:10px;padding:4px;margin-bottom:14px}
+.lg-tabs button{border:0;background:transparent;border-radius:8px;padding:9px 6px;font-weight:600;color:var(--muted);cursor:pointer;font-size:.88rem}
+.lg-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(10,22,64,.14)}
+.lg-form{display:grid;gap:10px}
+.lg-form label{display:grid;gap:4px;min-width:0;font-weight:600;font-size:.78rem;color:#46526F;letter-spacing:.01em}
+.lg-form input,.lg-form select{background-color:#fff;border:1px solid #D5DBEA;border-radius:9px;height:42px;min-height:0;padding:0 11px;font-size:1rem;font-weight:500;color:var(--ink);width:100%}
+.lg-form select{padding-right:4px}
+.lg-form input:focus,.lg-form select:focus{border-color:var(--sky);box-shadow:0 0 0 3px rgba(47,107,255,.13);outline:0}
+.lg-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lg-pass{position:relative;display:block}
+.lg-pass input{padding-right:62px}
+.lg-pass button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--sky);font-weight:600;font-size:.8rem;padding:8px;cursor:pointer}
+.lg-form .btn{width:100%;height:44px;padding:0 16px;font-size:.95rem;margin-top:4px;box-shadow:none}
+.lg-form .btn.busy{opacity:.6;pointer-events:none}
+.lg-form .msg{margin-top:0;min-height:0;text-align:center;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere}
+.lg-form .msg:empty{display:none}
+.lg-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-top:12px;font-size:.85rem}
+.lg-links a{color:var(--sky);font-weight:600}
+.lg-forgot{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.85rem;color:var(--muted)}
+.lg-forgot .btn{margin-top:8px}
+.lg-me{display:grid;gap:10px;text-align:center}
+.lg-me p{color:var(--muted);font-size:.9rem} .lg-me b{color:var(--ink);font-size:1.05rem}
+.lg-me .btn{height:44px;padding:0 16px}
+dialog.lg-pop{border:0;border-radius:16px;padding:18px 20px 20px;width:min(94vw,420px);max-height:92vh;max-height:92dvh;overflow-y:auto;box-shadow:var(--shadow);color:var(--ink)}
+dialog.lg-pop::backdrop{background:rgba(6,13,43,.6)}
+.lg-pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.lg-pop-head .x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:var(--bg);font-weight:700;cursor:pointer;color:var(--ink)}
+@media (max-width:520px){
+  .login-page .sec{padding-top:16px}
+  .lg-card{padding:18px 14px 16px;border-radius:14px}
+  .ras-acct{padding:8px 10px 8px 12px;margin-bottom:16px}
+  dialog.lg-pop{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+}
+@media (max-width:340px){.lg-two{grid-template-columns:1fr}}
+.ras-acct.guest{border:0;background:transparent;padding:0;margin-bottom:14px}
