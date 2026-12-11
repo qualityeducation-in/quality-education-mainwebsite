@@ -798,3 +798,4 @@ dialog.lg-pop::backdrop{background:rgba(6,13,43,.6)}
 }
 @media (max-width:340px){.lg-two{grid-template-columns:1fr}}
 .ras-acct.guest{border:0;background:transparent;padding:0;margin-bottom:14px}
+.ras-owned{display:inline-flex;align-items:center;gap:4px;background:#E3F7EE;color:#0B7A4B;font-weight:700;font-size:.85rem;border-radius:10px;padding:8px 14px}

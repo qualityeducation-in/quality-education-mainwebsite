@@ -851,7 +851,7 @@
   }
 
   /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
-  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false };
+  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false, packs: [], own: [], ownBad: false, assign: null };
   var STU_PER = 100;
   function rasLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "ras-mains.html"; }
   // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
@@ -915,7 +915,13 @@
       R.stuBad = !!r[0].error;
       R.stu = r[0].data || []; R.stuCount = r[0].count || 0;
       if (!R.stuBad && !R.stu.length && R.stuPage > 0) { R.stuPage = 0; return loadStudents(); }
-      drawStudents();
+      if (R.stuBad || !R.stu.length) { R.own = []; return drawStudents(); }
+      // Packages (for the Assign list) and the packages already assigned to the students on this page.
+      return Promise.all([sb.from("ras_packages").select("*").order("sort"),
+        sb.from("student_packages").select("*").in("student_id", R.stu.map(function (x) { return x.id; }))]).then(function (p) {
+        R.packs = p[0].data || []; R.ownBad = !!p[1].error; R.own = p[1].data || [];
+        drawStudents();
+      });
     });
   }
   function drawStudents() {
@@ -927,16 +933,54 @@
         + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
         + '<button class="btn sm line" type="button" id="stu-csv"' + (R.stuCount ? "" : " disabled") + ">Download CSV</button></form>"
         + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ ? " matching" : "") + " students" : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
-        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>City</th><th></th></tr></thead><tbody>'
+        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>City</th><th>Packages</th><th></th></tr></thead><tbody>'
           + R.stu.map(function (x) {
             return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
               + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + "</a>" : "—") + "</td><td>" + esc(x.category || "—") + "</td><td>" + esc(x.gender || "—") + "</td><td>" + esc(x.state || "—") + "</td><td>" + esc(x.city || "—")
+              + "</td><td>" + ownHtml(x)
               + '</td><td class="acts"><button class="link" type="button" data-stu-pass="' + esc(x.phone) + '" data-stu-name="' + esc(x.name) + '">Set Password</button></td></tr>';
           }).join("") + "</tbody></table></div>" : "")
         + (pages > 1 ? '<div class="pager"><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage - 1) + '"' + (R.stuPage ? "" : " disabled") + ">‹ Previous</button><span>Page " + (R.stuPage + 1) + " of " + pages
           + '</span><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage + 1) + '"' + (R.stuPage < pages - 1 ? "" : " disabled") + ">Next ›</button></div>" : "");
     view.innerHTML = '<div class="head"><h1>RAS Mains</h1>' + (R.stuBad || R.stuNew ? "" : '<button class="btn" type="button" id="stu-new">+ Add Student</button>') + "</div>"
-      + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + body;
+      + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + (R.assign && !R.stuBad ? assignForm() : "") + body;
+  }
+  // Packages of one student as small labels (each with a remove button), plus the Assign link.
+  function packTitle(id) { var p = R.packs.filter(function (x) { return x.id === id; })[0]; return p ? p.title : "Package " + id; }
+  function ownHtml(x) {
+    if (R.ownBad) return '<span class="none">Run update18.sql</span>';
+    var mine = R.own.filter(function (o) { return o.student_id === x.id; });
+    return '<div class="ownp">' + mine.map(function (o) {
+      return '<span class="ownchip" title="' + esc((o.amount ? "₹" + o.amount + " · " : "") + (o.note || "") + " · " + fmtDate(o.created_at)) + '">' + esc(packTitle(o.package_id))
+        + '<button type="button" aria-label="Remove this package" data-own-del="' + o.id + '" data-own-name="' + esc(x.name) + '" data-own-pack="' + esc(packTitle(o.package_id)) + '">×</button></span>';
+    }).join("") + '<button class="link" type="button" data-assign="' + esc(x.id) + '">+ Assign</button></div>';
+  }
+  function assignForm() {
+    var x = R.stu.filter(function (st) { return st.id === R.assign; })[0];
+    if (!x) return "";
+    var has = R.own.filter(function (o) { return o.student_id === x.id; }).map(function (o) { return o.package_id; });
+    var free = R.packs.filter(function (p) { return has.indexOf(p.id) < 0; });
+    return '<form class="panel" id="assign-form"><h2>Assign a package to ' + esc(x.name) + " (" + esc(x.phone) + ")</h2>"
+      + (free.length
+        ? '<div class="fields"><label class="full">Package<select id="as-pack" required>' + (free.length > 1 ? '<option value="">Select a package</option>' : "")
+          + free.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title) + (p.price ? " (₹" + p.price + ")" : "") + (p.is_active ? "" : " · hidden on website") + "</option>"; }).join("") + "</select></label>"
+          + '<label>Amount received (₹), for your record<input id="as-amount" type="number" min="0" max="1000000" inputmode="numeric" placeholder="e.g. 5000"></label>'
+          + '<label>Note, for your record (e.g. UPI, UTR number, cash, offline)<input id="as-note" maxlength="200"></label></div>'
+          + '<div class="savebar"><button class="btn" type="submit" id="as-save">Assign Package</button> <button class="btn line" type="button" id="assign-cancel">Cancel</button></div>'
+        : '<p class="hint">' + (R.packs.length ? "This student already has every package." : "No package has been added yet. Add one in the Packages tab first.") + '</p><div class="savebar"><button class="btn line" type="button" id="assign-cancel">Close</button></div>')
+      + "</form>";
+  }
+  function assignPackage() {
+    var pid = Number($("as-pack").value), amount = Math.max(0, Math.round(Number($("as-amount").value) || 0)), btn = $("as-save");
+    if (!pid) { $("as-pack").focus(); return flash("Select a package.", true); }
+    var x = R.stu.filter(function (st) { return st.id === R.assign; })[0];
+    btn.disabled = true;
+    sb.from("student_packages").insert([{ student_id: R.assign, package_id: pid, amount: amount, note: $("as-note").value.trim() }]).then(function (r) {
+      if (r.error) { btn.disabled = false; return r.error.code === "23505" ? flash("This student already has this package.", true) : fail(r.error); }
+      R.assign = null;
+      flash(packTitle(pid) + " assigned to " + (x ? x.name : "the student") + ". It now shows as Purchased for this student on the website.");
+      loadStudents();
+    });
   }
   // Admin creates a profile for a student (same fields as the website form). The student can then login
   // on the website with this mobile number and password.
@@ -1423,7 +1467,19 @@
     if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; return render(); }
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
     if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
-    if (t.id === "stu-new" || t.id === "stu-new-cancel") { R.stuNew = t.id === "stu-new"; drawStudents(); if (R.stuNew) $("sn-name").focus(); return; }
+    if (t.dataset.assign || t.id === "assign-cancel") {
+      R.assign = t.dataset.assign || null; R.stuNew = false; drawStudents();
+      if (R.assign && $("assign-form")) $("assign-form").scrollIntoView({ block: "center" });
+      return;
+    }
+    if (t.dataset.ownDel) {
+      if (!window.confirm("Remove " + t.dataset.ownPack + " from " + t.dataset.ownName + "? The student will no longer have this package.")) return;
+      return sb.from("student_packages").delete().eq("id", Number(t.dataset.ownDel)).then(function (r) {
+        if (r.error) return fail(r.error);
+        flash(t.dataset.ownPack + " removed from " + t.dataset.ownName + "."); loadStudents();
+      });
+    }
+    if (t.id === "stu-new" || t.id === "stu-new-cancel") { R.stuNew = t.id === "stu-new"; R.assign = null; drawStudents(); if (R.stuNew) $("sn-name").focus(); return; }
     if (t.id === "stu-csv") return studentsCsv(t);
     if (t.dataset.stuPass) {
       var np = window.prompt("New password for " + t.dataset.stuName + " (" + t.dataset.stuPass + ").\nAt least 6 characters. Tell the student this password after saving.", "");
@@ -1543,6 +1599,7 @@
       });
     }
     if (e.target.id === "stu-new-form") return createStudent();
+    if (e.target.id === "assign-form") return assignPackage();
     if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "rt-form") {
       var rrow = rasTextFields().map(function (f) {

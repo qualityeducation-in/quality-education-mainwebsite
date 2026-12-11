@@ -165,6 +165,7 @@
       ["ras_page_title", "Page: main heading", "RAS Mains Test Series"],
       ["ras_page_sub", "Page: text under the heading", "Choose the package that suits your preparation. Every package comes with its own set of tests.", true],
       ["ras_buy", "Page: buy button on each package", "Buy Now"],
+      ["ras_owned", "Page: label on a package the student already has", "Purchased"],
       ["ras_empty", "Page: text when no package has been added", "Packages will be available here soon."],
       ["ras_soon_title", "Popup after Buy Now: heading", "Online purchase opens soon"],
       ["ras_soon_text", "Popup after Buy Now: text", "Online purchase of this package is opening shortly. Send us an enquiry and our team will help you enrol.", true],

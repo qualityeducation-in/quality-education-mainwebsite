@@ -15,7 +15,7 @@
   }
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
-  var me = null, packs = [], pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
+  var me = null, packs = [], owned = [], pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
   function openPop(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   function closePop(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
 
@@ -25,7 +25,7 @@
     onDone: function (student) {
       me = student; drawAcct(); closePop(loginPop);
       var id = wanted; wanted = null;
-      if (id != null) buy(id);
+      loadOwned().then(function () { if (id != null) buy(id); });
     }
   });
   function openLogin(id, mode) { wanted = id == null ? null : id; openPop(loginPop); loginForm.show(mode || "in"); }
@@ -40,6 +40,25 @@
     box.hidden = false;
   }
 
+  // Packages the logged-in student already has (assigned by an admin). Their Buy Now button becomes a "Purchased" label.
+  function isOwned(id) { return owned.indexOf(Number(id)) > -1; }
+  function drawGrid() {
+    $("ras-grid").innerHTML = packs.map(function (x) { return Q.rasCardHtml(x, true); }).join("") || '<p class="load-note">' + Q.esc(T("ras_empty")) + "</p>";
+    document.querySelectorAll("#ras-grid [data-ras-buy]").forEach(function (b) {
+      if (!isOwned(b.dataset.rasBuy)) return;
+      var tag = document.createElement("span");
+      tag.className = "ras-owned"; tag.textContent = "✓ " + T("ras_owned");
+      b.replaceWith(tag);
+    });
+  }
+  function loadOwned() {
+    if (!me) { owned = []; drawGrid(); return Promise.resolve(); }
+    return Q.stu.sb.rpc("student_my_packages").then(function (r) {
+      owned = (!r.error && Array.isArray(r.data) ? r.data : []).map(Number);
+      drawGrid();
+    }, function () { owned = []; drawGrid(); });
+  }
+
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
@@ -47,6 +66,7 @@
     var x = packs.filter(function (p) { return String(p.id) === String(id); })[0];
     if (!x) return;
     if (!me) return openLogin(x.id);
+    if (isOwned(x.id)) return;
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
     $("ras-pop-pack").textContent = x.title;
@@ -57,7 +77,7 @@
     var b = e.target.closest("[data-ras-buy]");
     if (b) return buy(b.dataset.rasBuy);
     if (e.target.closest("#ras-in")) return openLogin(null);
-    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; drawAcct(); });
+    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; drawAcct(); loadOwned(); });
     if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
     if (e.target.closest("[data-login-close]")) { wanted = null; closePop(loginPop); }
   });
@@ -70,15 +90,14 @@
     texts();
     me = r[2]; packs = d.packages || [];
     loginForm.setPhone(Q.SET.phone);
-    $("ras-grid").innerHTML = packs.map(function (x) { return Q.rasCardHtml(x, true); }).join("") || '<p class="load-note">' + Q.esc(T("ras_empty")) + "</p>";
-    drawAcct();
+    drawGrid(); drawAcct();
     $("ras-load").hidden = true; $("ras-closed").hidden = true; $("ras-open").hidden = false;
     // A link with ?buy=<id> (for example from the login page) continues with that package.
     var qs = new URLSearchParams(location.search), want = qs.get("buy");
     if (want) {
       qs.delete("buy");
       history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
-      buy(want);
     }
+    loadOwned().then(function () { if (want) buy(want); });
   }).catch(closed);
 })();
