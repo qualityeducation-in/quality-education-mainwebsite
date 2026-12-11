@@ -47,6 +47,7 @@
   <nav id="nav" aria-label="Main">
     <a href="#courses" data-t="nav_courses">Courses</a>
     <a href="#tests" data-t="nav_tests">Tests</a>
+    <a href="ras-mains.html" id="nav-ras" data-t="ras_nav" hidden>RAS Mains</a>
     <a href="#books" data-t="nav_books">Books</a>
     <a href="#faculty" data-t="nav_faculty">Faculty</a>
     <a href="#resources" data-t="nav_resources">Resources</a>
@@ -99,6 +100,12 @@
   <div class="chips" id="course-chips"></div>
   <div class="va-row"><a class="view-all" id="courses-all" href="all.html?type=courses" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="course-grid"><p class="load-note">Loading courses…</p></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
+</div></section>
+
+<section class="sec" id="ras-mains" style="padding-top:0" hidden><div class="wrap">
+  <div class="title"><p data-t="ras_eyebrow">Answer Writing Practice</p><h2 data-t="ras_title">RAS Mains Test Series</h2></div>
+  <div class="va-row"><a class="view-all" href="ras-mains.html"><span data-t="ras_all">View All Packages</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="ras-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
 <section class="sec dark" id="tests"><div class="wrap">
@@ -244,8 +251,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js"></script>
-<script src="cards.js"></script>
-<script src="app.js"></script>
+<script src="shared.js?v=1211"></script>
+<script src="cards.js?v=1211"></script>
+<script src="app.js?v=1211"></script>
 </body>
 </html>

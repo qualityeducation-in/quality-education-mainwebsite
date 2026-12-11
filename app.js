@@ -254,6 +254,21 @@
     }).join("");
   }
 
+  // RAS Mains Test Series: the menu link and the packages section show only when enabled in Admin > RAS Mains.
+  // The whole card is a link to ras-mains.html.
+  function renderRas() {
+    var on = (Q.SET.ras_on || "") === "1";
+    if ($("nav-ras")) $("nav-ras").hidden = !on;
+    if (!on || !$("ras-mains") || !Q.rasCardHtml) return;
+    sb.rpc("ras_mains_public").then(function (r) {
+      var rows = (r.data && r.data.packages) || [];
+      if (r.error || !rows.length) return;
+      $("ras-grid").innerHTML = rows.slice(0, Q.LIMIT).map(function (x) { return Q.rasCardHtml(x, false); }).join("");
+      $("ras-mains").hidden = false;
+      updateSliders();
+    }, function () {});
+  }
+
   function renderSettings() {
     var get = function (k) { return (Q.SET[k] || "").trim(); };
 
@@ -340,6 +355,7 @@
       REELS = r[1].data || [];
       renderSettings();
       renderItems();
+      renderRas();
       renderReels();
       renderResults(r[2].data || []);
       renderBlog(r[4] && !r[4].error ? r[4].data || [] : []); // posts table na ho to section chhupa rehta hai

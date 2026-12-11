@@ -23,6 +23,23 @@
   var ENT = {
     courses: { label: "Video Courses", one: "Video Course", table: "items", fixed: { kind: "course" }, fields: itemFields, cols: ["title", "exam", "price", "video_url", "is_active"] },
     tests: { label: "Test Series", one: "Test Series", table: "items", fixed: { kind: "test" }, fields: itemFields, cols: ["title", "exam", "price", "is_active"] },
+    // RAS Mains Test Series packages (ras-mains.html and the home page section). SQL: update16.sql
+    rasmains: {
+      label: "RAS Mains", one: "Package", table: "ras_packages", fixed: {}, cols: ["title", "price", "sort", "is_active"],
+      fields: [
+        ["title", "Package name (e.g. RAS Mains Complete Test Series)", "text", 150, true],
+        ["tag", "Badge (e.g. Most Popular)", "text", 40],
+        ["meta", 'Highlights, separated by " · " (e.g. 20 Tests · Hindi Medium · Copy Evaluation)', "text", 120],
+        ["descr", "Short description", "textarea", 500],
+        ["features", "What the student gets. One point per line; each line is shown with a tick mark on the page", "textarea", 1500],
+        ["image_url", "Thumbnail photo", "image"],
+        ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
+        ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
+        ["buy_url", "Buy Now link (optional). If a link is added, Buy Now opens it. Leave empty for now: Buy Now then shows a short message with an Enquire button", "text", 500],
+        ["sort", "Display order (lower number first)", "number"],
+        ["is_active", "Show on website", "check"]
+      ]
+    },
     books: {
       label: "Books", one: "Book", table: "items", fixed: { kind: "book" }, cols: ["title", "exam", "price", "is_active"],
       hint: "Every book added here appears as a card in the Books section of the website. If the price is left empty, \"Enquire for price\" is shown.",
@@ -203,12 +220,12 @@
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("[data-tab]"); if (!b) return;
-    S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.bulkNote = ""; drawTabs(); render();
+    S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.rsub = "list"; S.bulkNote = ""; drawTabs(); render();
   });
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -216,10 +233,11 @@
     S.tab = p[0]; S.edit = null;
     S.psub = S.tab === "papers" && PSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
     N.sub = S.tab === "norm" && NSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
+    S.rsub = S.tab === "rasmains" && RSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
     return true;
   }
   function saveView() {
-    var sub = S.tab === "papers" ? S.psub : S.tab === "norm" ? N.sub : "list";
+    var sub = S.tab === "papers" ? S.psub : S.tab === "norm" ? N.sub : S.tab === "rasmains" ? (S.rsub || "list") : "list";
     var hash = "#" + S.tab + (sub !== "list" ? "/" + sub : "");
     if (location.hash !== hash) { try { history.replaceState(null, "", hash); } catch (e) { location.hash = hash; } }
   }
@@ -238,6 +256,7 @@
     else if (S.tab === "norm") loadNorm();
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
     else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
+    else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
     else loadEntity();
   }
 
@@ -513,8 +532,9 @@
         return (r.data || []).length === 1000 && acc.length < 20000 ? page(from + 1000, acc) : { data: acc, error: null };
       });
     })(0, []);
-    Promise.all([all, S.tab === "papers" ? loadPaperMeta() : null]).then(function (res) {
+    Promise.all([all, S.tab === "papers" ? loadPaperMeta() : S.tab === "rasmains" ? loadRasMeta() : null]).then(function (res) {
       var r = res[0];
+      if (r.error && S.tab === "rasmains") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div><p class="hint bad"><b>One step is pending.</b> Run update16.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error) return fail(r.error);
       S.rows = r.data || [];
       if (S.tab === "testimonials") { S.pending = S.rows.filter(function (x) { return !x.is_active; }).length; drawTabs(); }
@@ -619,6 +639,7 @@
         + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
         + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
+      + (S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + (isP && S.rows.length > 8 ? '<div class="tools"><input type="search" id="pq" value="' + esc(S.pq) + '" placeholder="Filter by code or symbol (e.g. 57Z)" aria-label="Filter papers"><span class="cnt">' + S.rows.length + " papers in total</span></div>" : "")
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
@@ -827,6 +848,52 @@
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(paperLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
+
+  /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
+  var R = { on: false, key: "", keyBad: false };
+  function rasLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "ras-mains.html"; }
+  function rasTextGroup() { return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title"; }); })[0]; }
+  function loadRasMeta() {
+    return Promise.all([sb.from("settings").select("*").eq("k", "ras_on"), sb.from("cet_norm_secret").select("*").eq("k", "ras_key")]).then(function (r) {
+      R.on = !!(r[0].data && r[0].data[0] && r[0].data[0].v === "1");
+      R.keyBad = !!r[1].error;
+      R.key = (r[1].data && r[1].data[0] && r[1].data[0].v) || "";
+    });
+  }
+  function rasPanel() {
+    return '<div class="panel ppanel"><div class="pstat ' + (R.on ? "on" : "off") + '"><div><b>RAS Mains Test Series is ' + (R.on ? "ENABLED" : "DISABLED") + "</b><span>"
+      + (R.on ? "The page is open for everyone. The home page shows the RAS Mains section and the menu link."
+        : "The page is closed and nothing is shown on the home page. You can still open the page while you are logged in here, to test it.") + "</span></div>"
+      + '<button class="btn sm' + (R.on ? " line" : "") + '" type="button" id="r-toggle">' + (R.on ? "Disable" : "Enable") + "</button></div>"
+      + '<div class="plink"><label>Direct link (share this on your channels)<input readonly value="' + esc(rasLink()) + '"></label>'
+      + '<button class="btn sm line" type="button" data-copy="' + esc(rasLink()) + '">Copy Link</button>'
+      + '<a class="btn sm line" href="' + esc(rasLink()) + '" target="_blank" rel="noopener">Open Page ↗</a></div>'
+      + (R.keyBad ? '<small class="help">To share a test link with other people while the page is disabled, run update16.sql in Supabase once.</small>'
+        : R.key
+          ? '<div class="plink"><label>Test link for other people (works even while the page is disabled; anyone who has this link can see the page)<input readonly value="' + esc(rasLink() + "?test=" + R.key) + '"></label>'
+            + '<button class="btn sm line" type="button" data-copy="' + esc(rasLink() + "?test=" + R.key) + '">Copy Test Link</button>'
+            + '<button class="btn sm line" type="button" id="r-key-new">New Link</button><button class="btn sm line" type="button" id="r-key-off">Turn Off</button></div>'
+          : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else see the page while it is disabled."></label>'
+            + '<button class="btn sm line" type="button" id="r-key-new">Create Test Link</button></div>')
+      + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub !== "texts" ? "on" : "") + '">Packages</button>'
+      + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
+  }
+  function loadRasTexts() {
+    Promise.all([sb.from("settings").select("*"), loadRasMeta()]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      var s = {}, g = rasTextGroup()[1];
+      (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
+      var isHome = function (f) { return /^Home page section|^Menu/.test(f[1]); }, isPop = function (f) { return /^Popup/.test(f[1]); }, isOff = function (f) { return /disabled/.test(f[1]); };
+      var box = function (title, list) { return '<div class="panel"><h2>' + title + '</h2><div class="fields">' + list.map(function (f) { return textField(f, s, "rt-"); }).join("") + "</div></div>"; };
+      view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
+        + '<p class="hint">Change any words shown in the RAS Mains section of the home page and on the RAS Mains Test Series page. Leave a box empty and save to bring back its original text.</p>'
+        + '<form id="rt-form">' + box("Home page (menu and section)", g.filter(isHome))
+        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f); }))
+        + box("Message after Buy Now", g.filter(isPop)) + box("While the page is disabled", g.filter(isOff))
+        + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
+    });
+  }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : drawEntity(); }
 
   /* ---------- CET normalization survey (normalization.html): chalu / band, link, entries ki list ---------- */
   var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], sub: "list", page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
@@ -1238,6 +1305,26 @@
       return symCount();
     }
     if (t.id === "p-toggle") return togglePapers(t);
+    if (t.id === "r-toggle") {
+      var rnow = !R.on; t.disabled = true;
+      return sb.from("settings").upsert([{ k: "ras_on", v: rnow ? "1" : "0" }]).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        R.on = rnow; publishPaperCache();
+        flash(rnow ? "RAS Mains Test Series enabled. The page is open and the section is showing on the home page." : "RAS Mains Test Series disabled. The page is closed and the section is removed from the home page.");
+        redrawRas();
+      });
+    }
+    if (t.id === "r-key-new" || t.id === "r-key-off") {
+      if (R.key && !window.confirm(t.id === "r-key-off" ? "Turn off the test link? People who have it will no longer be able to see the page while it is disabled." : "Create a new test link? The old test link will stop working.")) return;
+      var rk = "";
+      if (t.id === "r-key-new") { var rb = new Uint8Array(12); window.crypto.getRandomValues(rb); rk = Array.prototype.map.call(rb, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+      t.disabled = true;
+      return sb.from("cet_norm_secret").upsert([{ k: "ras_key", v: rk }]).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        R.key = rk; flash(rk ? "Test link ready. Copy it and send it to the people who should see the page." : "Test link turned off."); redrawRas();
+      });
+    }
+    if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; return render(); }
     if (t.id === "p-cache") { t.disabled = true; return publishPaperCache(true).then(function () { if (S.tab === "papers" && S.psub !== "texts" && S.psub !== "leads") drawEntity(); else t.disabled = false; }); }
     if (t.id === "bulk-btn") return $("bulk-file").click();
     if (t.dataset.psub) { S.psub = t.dataset.psub; S.edit = null; return render(); }
@@ -1345,6 +1432,13 @@
         nrow.forEach(function (x) { (N.set = N.set || {})[x.k] = x.v; });
         flash("Page text saved. The survey page shows the changes within a minute or two."); publishPaperCache();
       });
+    }
+    if (e.target.id === "rt-form") {
+      var rrow = rasTextGroup()[1].map(function (f) {
+        var v = $("rt-" + f[0]).value.trim();
+        return { k: "t_" + f[0], v: v === f[2] ? "" : v }; // store empty when equal to the default
+      });
+      return sb.from("settings").upsert(rrow).then(function (r) { if (r.error) return fail(r.error); flash("Page text saved. Refresh the website to see the changes."); publishPaperCache(); });
     }
     if (e.target.id === "pt-form") {
       var prow = paperTextGroup()[1].map(function (f) {

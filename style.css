@@ -725,3 +725,25 @@ body.akp{background:var(--bg)}
 /* Normalization survey ki patti (paper wali patti ke neeche, alag rang) */
 .pbar.nbar{background:linear-gradient(90deg,#0B5B3F,#12A36B 50%,#0B5B3F);background-size:200% 100%;border-bottom-color:#FFD24A}
 .pbar.nbar i{background:#FFB020;color:#3A2300}
+
+/* ---------- RAS Mains Test Series (home page section + ras-mains.html) ---------- */
+a.course.ras-card{color:inherit;cursor:pointer}
+.ras-img{font-size:1.7rem!important}
+.ras-feat{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:7px;font-size:.93rem}
+.ras-feat li{position:relative;padding-left:24px;line-height:1.45}
+.ras-feat li::before{content:"✓";position:absolute;left:0;top:0;width:17px;height:17px;border-radius:50%;background:#E3F7EE;color:var(--emerald);font-size:.7rem;font-weight:800;display:grid;place-items:center;margin-top:2px}
+.ras-page .title .ras-sub{display:block;max-width:640px;margin:10px auto 0;color:var(--muted)}
+.ras-page .title .ras-sub:empty{display:none}
+.ras-page .grid-all{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.ras-page .c-body p{flex:0 1 auto}
+.ras-page .c-foot{margin-top:auto}
+.ras-closed{max-width:520px;margin:30px auto;text-align:center;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:36px 22px}
+.ras-closed h2{font-size:1.4rem;margin-bottom:10px}
+.ras-closed p{color:var(--muted);margin-bottom:20px}
+dialog.ras-pop{border:0;border-radius:18px;padding:28px 22px 22px;width:min(92vw,420px);text-align:center;box-shadow:var(--shadow)}
+dialog.ras-pop::backdrop{background:rgba(6,13,43,.7)}
+dialog.ras-pop h3{font-size:1.25rem;margin-bottom:8px}
+dialog.ras-pop p{color:var(--muted);margin-bottom:16px}
+dialog.ras-pop p.pk{color:var(--ink);font-weight:700;margin-bottom:8px}
+dialog.ras-pop p.pk:empty{display:none}
+dialog.ras-pop .x{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:50%;border:0;background:var(--bg);font-weight:700;cursor:pointer}
