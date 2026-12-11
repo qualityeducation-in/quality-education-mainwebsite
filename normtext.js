@@ -41,7 +41,7 @@ window.NORM_TEXTS = [
     ["norm_src", "Question: how were the marks worked out", "ये अंक कैसे निकाले? *"],
     ["norm_src_exact", "Choice: matched with answer key", "आंसर की से मिलान किया (सटीक)"],
     ["norm_src_approx", "Choice: estimate", "अंदाज़े से"],
-    ["norm_diff", "Question: how was the paper", "आपको पेपर कैसा लगा?"],
+    ["norm_diff", "Question: how was the paper (compulsory)", "आपको पेपर कैसा लगा? *"],
     ["norm_d1", "Choice 1", "बहुत आसान"], ["norm_d2", "Choice 2", "आसान"], ["norm_d3", "Choice 3", "मध्यम"], ["norm_d4", "Choice 4", "कठिन"], ["norm_d5", "Choice 5", "बहुत कठिन"]]],
   ["Form: consent and button", [
     ["norm_consent", "Consent line", "मैं सहमत हूँ कि मेरी दी गई जानकारी का उपयोग केवल शिफ्ट-वार नॉर्मलाइजेशन एनालिसिस के लिए होगा। मेरा नाम/मोबाइल सार्वजनिक नहीं किया जाएगा।", true],

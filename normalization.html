@@ -199,7 +199,7 @@
         <label class="pill"><input type="radio" name="src" value="approx"><span data-nt="norm_src_approx">अंदाज़े से</span></label>
       </div>
 
-      <label style="margin-top:16px" data-nt="norm_diff">आपको पेपर कैसा लगा?</label>
+      <label style="margin-top:16px" data-nt="norm_diff">आपको पेपर कैसा लगा? *</label>
       <div class="pills" id="diff">
         <label class="pill"><input type="radio" name="diff" value="1"><span data-nt="norm_d1">बहुत आसान</span></label>
         <label class="pill"><input type="radio" name="diff" value="2"><span data-nt="norm_d2">आसान</span></label>
@@ -567,6 +567,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
     if (c === null || w === null) return showErr('सही और गलत प्रश्नों की संख्या भरें।');
     if (b === null || b < 0 || [c, w, e].some((x) => x < 0)) return showErr(ERR.INVALID_COUNTS);
     if (!src) return showErr(ERR.INVALID_SOURCE);
+    if (!diff) return showErr('बताएं कि आपकी शिफ्ट का पेपर कैसा था (बहुत आसान से बहुत कठिन में से एक चुनें)।');
     if (!$('consent').checked) return showErr('कृपया सहमति वाले बॉक्स पर टिक करें।');
     if (!configured) return showErr('Admin: config.js में Supabase का URL और key नहीं मिला।');
 
