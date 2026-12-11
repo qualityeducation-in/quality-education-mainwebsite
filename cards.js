@@ -95,13 +95,13 @@
   };
 
   // RAS Mains Test Series package card. On the home page the whole card is a link to ras-mains.html;
-  // on that page (full) it also shows the features list and the Buy Now button.
+  // on that page (full) it also shows the features list and the Buy Now button (handled in ras.js: login first).
   Q.rasCardHtml = function (x, full) {
     var price = x.price > 0 ? '<span class="price">' + Q.inr(x.price) + (x.mrp > x.price ? "<s>" + Q.inr(x.mrp) + "</s>" : "") + "</span>"
       : '<span class="price"><small>' + esc(T("fee_note")) + "</small></span>";
     var meta = String(x.meta || "").split("·").map(function (m) { return m.trim(); }).filter(Boolean)
       .map(function (m) { return "<b>" + esc(m) + "</b>"; }).join("");
-    var photo = Q.safeLink(x.image_url), buy = Q.safeLink(x.buy_url);
+    var photo = Q.safeLink(x.image_url);
     var feats = full ? String(x.features || "").split("\n").map(function (f) { return f.trim(); }).filter(Boolean) : [];
     var top = photo ? '<div class="c-img has-img"><img src="' + esc(photo) + '" alt="" loading="lazy"></div>' : '<div class="c-img g2 ras-img">RAS Mains</div>';
     var body = top + '<div class="c-body">' + (x.tag ? '<span class="c-tag">' + esc(x.tag) + "</span>" : "")
@@ -110,8 +110,7 @@
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns">'
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"
-        : buy ? '<a class="btn sm" href="' + esc(buy) + '" target="_blank" rel="noopener">' + esc(T("ras_buy")) + "</a>"
-          : '<button class="btn sm" type="button" data-ras-buy="' + esc(x.title) + '">' + esc(T("ras_buy")) + "</button>")
+        : '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_buy")) + "</button>")
       + "</span></div></div>";
     return full ? '<article class="course ras-card">' + body + "</article>" : '<a class="course ras-card" href="ras-mains.html">' + body + "</a>";
   };

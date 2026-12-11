@@ -225,7 +225,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "students", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -257,6 +257,7 @@
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
     else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
     else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
+    else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
     else loadEntity();
   }
 
@@ -850,9 +851,14 @@
   }
 
   /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
-  var R = { on: false, key: "", keyBad: false };
+  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false };
+  var STU_PER = 100;
   function rasLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "ras-mains.html"; }
-  function rasTextGroup() { return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title"; }); })[0]; }
+  // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
+  function rasTextFields() {
+    return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title" || f[0] === "login_title"; }); })
+      .reduce(function (all, g) { return all.concat(g[1]); }, []);
+  }
   function loadRasMeta() {
     return Promise.all([sb.from("settings").select("*").eq("k", "ras_on"), sb.from("cet_norm_secret").select("*").eq("k", "ras_key")]).then(function (r) {
       R.on = !!(r[0].data && r[0].data[0] && r[0].data[0].v === "1");
@@ -875,25 +881,77 @@
             + '<button class="btn sm line" type="button" id="r-key-new">New Link</button><button class="btn sm line" type="button" id="r-key-off">Turn Off</button></div>'
           : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else see the page while it is disabled."></label>'
             + '<button class="btn sm line" type="button" id="r-key-new">Create Test Link</button></div>')
-      + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub !== "texts" ? "on" : "") + '">Packages</button>'
+      + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub !== "texts" && S.rsub !== "students" ? "on" : "") + '">Packages</button>'
+      + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
   }
   function loadRasTexts() {
     Promise.all([sb.from("settings").select("*"), loadRasMeta()]).then(function (r) {
       if (r[0].error) return fail(r[0].error);
-      var s = {}, g = rasTextGroup()[1];
+      var s = {}, g = rasTextFields();
       (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
+      var isLogin = function (f) { return /^login_/.test(f[0]); };
       var isHome = function (f) { return /^Home page section|^Menu/.test(f[1]); }, isPop = function (f) { return /^Popup/.test(f[1]); }, isOff = function (f) { return /disabled/.test(f[1]); };
       var box = function (title, list) { return '<div class="panel"><h2>' + title + '</h2><div class="fields">' + list.map(function (f) { return textField(f, s, "rt-"); }).join("") + "</div></div>"; };
       view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
         + '<p class="hint">Change any words shown in the RAS Mains section of the home page and on the RAS Mains Test Series page. Leave a box empty and save to bring back its original text.</p>'
         + '<form id="rt-form">' + box("Home page (menu and section)", g.filter(isHome))
-        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f); }))
-        + box("Message after Buy Now", g.filter(isPop)) + box("While the page is disabled", g.filter(isOff))
+        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f) && !isLogin(f); }))
+        + box("Message after Buy Now", g.filter(isPop)) + box("Login page (login and create new profile)", g.filter(isLogin)) + box("While the page is disabled", g.filter(isOff))
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
-  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : drawEntity(); }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : drawEntity(); }
+
+  // Students who created a profile on the website (table: students, SQL: update17.sql). 100 per page, newest first.
+  function stuQuery(sel, opts) {
+    var q = sb.from("students").select(sel, opts), t = R.stuQ.trim().replace(/[%,()]/g, " ").trim();
+    if (t) q = q.or("name.ilike.%" + t + "%,phone.ilike.%" + t + "%,city.ilike.%" + t + "%,email.ilike.%" + t + "%,father.ilike.%" + t + "%");
+    return q.order("created_at", { ascending: false });
+  }
+  function loadStudents() {
+    var from = R.stuPage * STU_PER;
+    Promise.all([stuQuery("*", { count: "exact" }).range(from, from + STU_PER - 1), loadRasMeta()]).then(function (r) {
+      R.stuBad = !!r[0].error;
+      R.stu = r[0].data || []; R.stuCount = r[0].count || 0;
+      if (!R.stuBad && !R.stu.length && R.stuPage > 0) { R.stuPage = 0; return loadStudents(); }
+      drawStudents();
+    });
+  }
+  function drawStudents() {
+    var pages = Math.max(1, Math.ceil(R.stuCount / STU_PER)), from = R.stuPage * STU_PER;
+    var body = R.stuBad
+      ? '<p class="hint bad"><b>One step is pending.</b> Run update17.sql once in Supabase (SQL Editor), then refresh this page.</p>'
+      : '<p class="hint">Students who created a profile on the website. If a student forgets the password, use "Set Password" and tell the student the new password.</p>'
+        + '<form class="tools" id="stu-search"><input id="stu-q" type="search" style="min-width:300px" placeholder="Search by name, father name, mobile, mail id or city" value="' + esc(R.stuQ) + '" aria-label="Search students">'
+        + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
+        + '<button class="btn sm line" type="button" id="stu-csv"' + (R.stuCount ? "" : " disabled") + ">Download CSV</button></form>"
+        + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ ? " matching" : "") + " students" : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
+        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>City</th><th></th></tr></thead><tbody>'
+          + R.stu.map(function (x) {
+            return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
+              + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + "</a>" : "—") + "</td><td>" + esc(x.category || "—") + "</td><td>" + esc(x.gender || "—") + "</td><td>" + esc(x.state || "—") + "</td><td>" + esc(x.city || "—")
+              + '</td><td class="acts"><button class="link" type="button" data-stu-pass="' + esc(x.phone) + '" data-stu-name="' + esc(x.name) + '">Set Password</button></td></tr>';
+          }).join("") + "</tbody></table></div>" : "")
+        + (pages > 1 ? '<div class="pager"><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage - 1) + '"' + (R.stuPage ? "" : " disabled") + ">‹ Previous</button><span>Page " + (R.stuPage + 1) + " of " + pages
+          + '</span><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage + 1) + '"' + (R.stuPage < pages - 1 ? "" : " disabled") + ">Next ›</button></div>" : "");
+    view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + body;
+  }
+  function studentsCsv(btn) {
+    btn.disabled = true;
+    var all = [], step = 1000;
+    (function more(from) {
+      stuQuery("*").range(from, from + step - 1).then(function (r) {
+        if (r.error) { btn.disabled = false; return fail(r.error); }
+        all = all.concat(r.data || []);
+        if ((r.data || []).length === step) return more(from + step);
+        btn.disabled = false;
+        csvFile("students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "City"]].concat(all.map(function (x) {
+          return [fmtDate(x.created_at), x.name, x.father, x.phone, x.email, x.category, x.gender, x.state, x.city];
+        })));
+      });
+    })(0);
+  }
 
   /* ---------- CET normalization survey (normalization.html): chalu / band, link, entries ki list ---------- */
   var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], sub: "list", page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
@@ -1325,6 +1383,18 @@
       });
     }
     if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; return render(); }
+    if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
+    if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
+    if (t.id === "stu-csv") return studentsCsv(t);
+    if (t.dataset.stuPass) {
+      var np = window.prompt("New password for " + t.dataset.stuName + " (" + t.dataset.stuPass + ").\nAt least 6 characters. Tell the student this password after saving.", "");
+      if (np === null) return;
+      if (np.length < 6 || np.length > 72) return flash("The password must have 6 to 72 characters. Nothing was changed.", true);
+      return sb.rpc("admin_set_student_password", { p_phone: t.dataset.stuPass, p_password: np }).then(function (r) {
+        if (r.error) return fail(r.error);
+        flash(r.data ? "New password saved for " + t.dataset.stuName + ". The student can now login with it." : "No login was found for this mobile number. Nothing was changed.", !r.data);
+      });
+    }
     if (t.id === "p-cache") { t.disabled = true; return publishPaperCache(true).then(function () { if (S.tab === "papers" && S.psub !== "texts" && S.psub !== "leads") drawEntity(); else t.disabled = false; }); }
     if (t.id === "bulk-btn") return $("bulk-file").click();
     if (t.dataset.psub) { S.psub = t.dataset.psub; S.edit = null; return render(); }
@@ -1433,8 +1503,9 @@
         flash("Page text saved. The survey page shows the changes within a minute or two."); publishPaperCache();
       });
     }
+    if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "rt-form") {
-      var rrow = rasTextGroup()[1].map(function (f) {
+      var rrow = rasTextFields().map(function (f) {
         var v = $("rt-" + f[0]).value.trim();
         return { k: "t_" + f[0], v: v === f[2] ? "" : v }; // store empty when equal to the default
       });
