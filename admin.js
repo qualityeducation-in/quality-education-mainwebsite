@@ -1203,12 +1203,12 @@
             return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
               + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + "</a>" : "—") + "</td><td>" + esc(x.category || "—") + "</td><td>" + esc(x.gender || "—") + "</td><td>" + esc(x.state || "—") + "</td><td>" + esc(x.city || "—")
               + "</td><td>" + ownHtml(x)
-              + '</td><td class="acts"><button class="link" type="button" data-stu-pass="' + esc(x.phone) + '" data-stu-name="' + esc(x.name) + '">Set Password</button></td></tr>';
+              + '</td><td class="acts"><button class="link" type="button" data-stu-edit="' + esc(x.id) + '">Edit</button> <button class="link" type="button" data-stu-pass="' + esc(x.phone) + '" data-stu-name="' + esc(x.name) + '">Set Password</button></td></tr>';
           }).join("") + "</tbody></table></div>" : "")
         + (pages > 1 ? '<div class="pager"><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage - 1) + '"' + (R.stuPage ? "" : " disabled") + ">‹ Previous</button><span>Page " + (R.stuPage + 1) + " of " + pages
           + '</span><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage + 1) + '"' + (R.stuPage < pages - 1 ? "" : " disabled") + ">Next ›</button></div>" : "");
     view.innerHTML = '<div class="head"><h1>RAS Mains</h1>' + (R.stuBad || R.stuNew ? "" : '<button class="btn" type="button" id="stu-new">+ Add Student</button>') + "</div>"
-      + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + (R.assign && !R.stuBad ? assignForm() : "") + body;
+      + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + (R.stuEdit && !R.stuBad ? studentEditForm() : "") + (R.assign && !R.stuBad ? assignForm() : "") + body;
   }
   // Packages of one student as small labels (each with a remove button), plus the Assign link.
   function packTitle(id) { var p = R.packs.filter(function (x) { return x.id === id; })[0]; return p ? p.title : "Package " + id; }
@@ -1261,6 +1261,44 @@
       + f("City", '<input id="sn-city" maxlength="60" required>')
       + f("Password for the student (at least 6 characters). Tell the student this password", '<input id="sn-pass" type="text" autocomplete="off" minlength="6" maxlength="72" required>')
       + '</div><div class="savebar"><button class="btn" type="submit" id="sn-save">Create Profile</button> <button class="btn line" type="button" id="stu-new-cancel">Cancel</button></div></form>';
+  }
+  // Admin edits the profile of an existing student. Changing the mobile number also changes the login id.
+  function studentEditForm() {
+    var x = R.stu.filter(function (v) { return v.id === R.stuEdit; })[0];
+    if (!x) return "";
+    var st = Q.stu, f = function (label, inner) { return "<label>" + label + inner + "</label>"; };
+    var inp = function (id, val, more) { return '<input id="' + id + '" value="' + esc(val || "") + '" ' + (more || "") + ">"; };
+    return '<form class="panel" id="stu-edit-form" autocomplete="off"><h2>Edit profile of ' + esc(x.name) + '</h2><div class="fields">'
+      + f("Full name", inp("se-name", x.name, 'maxlength="80" required')) + f("Father's name", inp("se-father", x.father, 'maxlength="80"'))
+      + f("Mobile number (10 digits). This is the login id: if you change it, the student logs in with the new number and the same password", inp("se-phone", x.phone, 'type="tel" inputmode="numeric" maxlength="16" required'))
+      + f("Mail ID", inp("se-email", x.email, 'type="email" maxlength="120"'))
+      + f("Category", '<select id="se-category">' + st.options(st.CATEGORIES, "Select", x.category) + "</select>")
+      + f("Gender", '<select id="se-gender">' + st.options(st.GENDERS, "Select", x.gender) + "</select>")
+      + f("State", '<select id="se-state">' + st.options(st.STATES, "Select", x.state) + "</select>")
+      + f("City", inp("se-city", x.city, 'maxlength="60"'))
+      + '</div><div class="savebar plain"><button class="btn" type="submit" id="se-save">Save Profile</button> <button class="btn line" type="button" id="stu-edit-cancel">Cancel</button></div></form>';
+  }
+  function saveStudentEdit() {
+    var st = Q.stu, val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); }, btn = $("se-save");
+    var x = R.stu.filter(function (v) { return v.id === R.stuEdit; })[0], phone = st.cleanPhone($("se-phone").value), email = val("se-email").toLowerCase(), name = val("se-name");
+    if (!x) return;
+    if (name.length < 2) { $("se-name").focus(); return flash("Enter the full name.", true); }
+    if (!phone) { $("se-phone").focus(); return flash("Enter a valid 10-digit mobile number.", true); }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("se-email").focus(); return flash("Enter a valid Mail ID, or leave it empty.", true); }
+    if (phone !== x.phone && !window.confirm("Change the mobile number of " + x.name + " from " + x.phone + " to " + phone + "?\n\nThe student will then login with " + phone + " and the same password. Tell the student about this change.")) return;
+    btn.disabled = true;
+    sb.rpc("admin_update_student", { p_id: x.id, p_name: name, p_phone: phone, p_email: email, p_father: val("se-father"),
+      p_category: $("se-category").value, p_gender: $("se-gender").value, p_state: $("se-state").value, p_city: val("se-city") }).then(function (r) {
+      if (r.error) {
+        btn.disabled = false;
+        if (/PHONE_IN_USE/.test(r.error.message || "")) return flash("Another student already uses the mobile number " + phone + ". Nothing was changed.", true);
+        if (/function|schema cache/i.test(r.error.message || "")) return flash("One step is pending: run update24.sql once in Supabase (SQL Editor), then try again.", true);
+        return fail(r.error);
+      }
+      R.stuEdit = null;
+      flash("Profile saved for " + name + "." + (r.data && r.data.phone_changed ? " The login mobile number is now " + phone + "." : ""));
+      loadStudents();
+    });
   }
   function createStudent() {
     var st = Q.stu, val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); }, btn = $("sn-save");
@@ -1768,7 +1806,7 @@
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
     if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
     if (t.dataset.assign || t.id === "assign-cancel") {
-      R.assign = t.dataset.assign || null; R.stuNew = false; drawStudents();
+      R.assign = t.dataset.assign || null; R.stuNew = false; R.stuEdit = null; drawStudents();
       if (R.assign && $("assign-form")) $("assign-form").scrollIntoView({ block: "center" });
       return;
     }
@@ -1779,7 +1817,12 @@
         flash(t.dataset.ownPack + " removed from " + t.dataset.ownName + "."); loadStudents();
       });
     }
-    if (t.id === "stu-new" || t.id === "stu-new-cancel") { R.stuNew = t.id === "stu-new"; R.assign = null; drawStudents(); if (R.stuNew) $("sn-name").focus(); return; }
+    if (t.id === "stu-new" || t.id === "stu-new-cancel") { R.stuNew = t.id === "stu-new"; R.assign = null; R.stuEdit = null; drawStudents(); if (R.stuNew) $("sn-name").focus(); return; }
+    if (t.dataset.stuEdit || t.id === "stu-edit-cancel") {
+      R.stuEdit = t.dataset.stuEdit || null; R.stuNew = false; R.assign = null; drawStudents();
+      if (R.stuEdit && $("stu-edit-form")) { $("stu-edit-form").scrollIntoView({ block: "start" }); $("se-name").focus(); }
+      return;
+    }
     if (t.id === "stu-csv") return studentsCsv(t);
     if (t.dataset.stuPass) {
       var np = window.prompt("New password for " + t.dataset.stuName + " (" + t.dataset.stuPass + ").\nAt least 6 characters. Tell the student this password after saving.", "");
@@ -1909,6 +1952,7 @@
       }).catch(function (err) { bb.disabled = false; fail(err); });
     }
     if (e.target.id === "stu-new-form") return createStudent();
+    if (e.target.id === "stu-edit-form") return saveStudentEdit();
     if (e.target.id === "assign-form") return assignPackage();
     if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "rt-form") {
