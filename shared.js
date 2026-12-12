@@ -190,7 +190,7 @@
       ["rc_schedule", "Test button: schedule", "Schedule"],
       ["rc_paper", "Test button: question paper", "Test Paper"],
       ["rc_upload", "Test button: upload the answer copy", "Upload Paper"],
-      ["rc_upload_again", "Test button: upload again (already uploaded)", "Upload Again"],
+      ["rc_view_copy", "Test button: open the copy the student uploaded", "Check Your Uploaded Copy"],
       ["rc_key", "Test button: answer key", "Answer Key"],
       ["rc_result", "Test button: result", "Result"],
       ["rc_last", "Test: text before the last date", "Last date to upload your paper:"],

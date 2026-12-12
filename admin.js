@@ -1059,7 +1059,7 @@
         + '<td><input class="c-remark" maxlength="300" value="' + esc(x.remark || "") + '" aria-label="Remark"></td>'
         + "<td>" + (x.checked_path ? '<span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(x.checked_path) + '">View</button><br>' : "")
         + '<input class="c-file" type="file" accept="application/pdf,.pdf" aria-label="Checked copy"></td>'
-        + '<td class="acts"><button class="btn sm" type="button" data-csave="' + x.id + '">Save</button></td></tr>';
+        + '<td class="acts"><button class="btn sm" type="button" data-csave="' + x.id + '">Save</button> <button class="link danger" type="button" data-cdel="' + x.id + '">Remove</button></td></tr>';
     }).join("");
     view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
       + '<p><button class="link" type="button" id="c-back">← All tests of this package</button></p>'
@@ -1067,7 +1067,7 @@
       + " · " + TS.copies.length + " copies uploaded, " + done + " checked</p>"
       + '<div class="tools">Paper upload ' + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + " &nbsp; Result " + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden")
       + '<button class="btn sm line" type="button" id="c-csv"' + (TS.copies.length ? "" : " disabled") + ">Download CSV</button></div></div>"
-      + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Students see marks, ranks and checked copies only after the Result is switched to Shown.</p>'
+      + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Students see marks, ranks and checked copies only after the Result is switched to Shown. A student can upload only once; if a wrong file was uploaded, use Remove on that line so the student can upload again.</p>'
       + (rows ? '<div class="scroll"><table class="copies"><thead><tr><th>Student</th><th>Uploaded</th><th>Marks</th><th>Remark (optional)</th><th>Checked copy</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
         : '<p class="hint">No student has uploaded a copy for this test yet.</p>');
   }
@@ -1693,6 +1693,11 @@
     if (t.dataset.tcopies) { TS.copiesOf = Number(t.dataset.tcopies); TS.edit = null; return loadRasCopies(); }
     if (t.id === "c-back") { TS.copiesOf = null; return loadRasTests(); }
     if (t.dataset.csave) return saveCopy(t);
+    if (t.dataset.cdel) {
+      var dc = TS.copies.filter(function (c) { return c.id === Number(t.dataset.cdel); })[0], dn = dc ? ((TS.stu[dc.student_id] || {}).name || "this student") : "";
+      if (!dc || !window.confirm("Remove the copy of " + dn + "? The marks and checked copy of this student for this test are also removed, and the student can upload a new copy while the upload is open.")) return;
+      return sb.from("ras_copies").delete().eq("id", dc.id).then(function (r) { if (r.error) return fail(r.error); flash("Copy of " + dn + " removed. The student can upload again while the upload is open."); loadRasTests(); });
+    }
     if (t.dataset.tflip) {
       var ft = tsTest(Number(t.dataset.id)), fk = t.dataset.tflip, fv = {};
       if (!ft) return;

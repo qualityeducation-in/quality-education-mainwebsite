@@ -38,7 +38,8 @@
     var btn = function (act, label, cls) { return '<button type="button" class="rc-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '" data-id="' + t.id + '">' + e(label) + "</button>"; };
     var btns = (t.schedule ? btn("schedule", T("rc_schedule")) : "")
       + (t.paper ? btn("paper", T("rc_paper")) : "")
-      + (t.upload_on ? btn("upload", T(t.copy_at ? "rc_upload_again" : "rc_upload"), "main") : "")
+      // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
+      + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
       + (!t.upload_on && t.key ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
