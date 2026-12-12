@@ -892,3 +892,5 @@ dialog.pay-pop{text-align:center}
 }
 .rc-page .back{white-space:nowrap;font-size:.95rem}
 .rc-page main{min-height:62vh}
+dialog.ras-pop#ras-msg p:empty{display:none}
+dialog.ras-pop#ras-msg p{overflow-wrap:anywhere}

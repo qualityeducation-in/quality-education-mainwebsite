@@ -113,6 +113,74 @@
     openPop(payPop);
   }
 
+  // ---------- Razorpay ----------
+  // The order is created by the database (which holds the secret key), the Razorpay window takes the payment,
+  // and the database checks Razorpay's signature before the package is assigned.
+  var msgPop = $("ras-msg"), RZ_FLAG = "qe_rz_pending";
+  function rzOn() { return (Q.SET.ras_pay_mode || "") === "razorpay"; }
+  function showMsg(title, pack, text, btnText, btnHref) {
+    $("ras-msg-title").textContent = title; $("ras-msg-pack").textContent = pack || ""; $("ras-msg-text").textContent = text || "";
+    var b = $("ras-msg-btn"); b.hidden = !btnText; b.textContent = btnText || ""; if (btnHref) b.href = btnHref;
+    openPop(msgPop);
+  }
+  function rzScript() {
+    if (window.Razorpay) return Promise.resolve();
+    return new Promise(function (ok, bad) {
+      var s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = ok;
+      s.onerror = function () { bad({ message: "The payment window could not be loaded. Please check your internet connection." }); };
+      document.head.appendChild(s);
+    });
+  }
+  function rzFlag(on) { try { if (on) localStorage.setItem(RZ_FLAG, "1"); else localStorage.removeItem(RZ_FLAG); } catch (err) {} }
+  function rzPay(x) {
+    var btn = document.querySelector('[data-ras-buy="' + x.id + '"]'), old = btn ? btn.textContent : "";
+    var busy = function (on) { if (btn) { btn.disabled = on; btn.textContent = on ? T("ras_rz_wait") : old; } };
+    var fail = function (err) {
+      busy(false);
+      // If online payment is not available right now, fall back to UPI / QR when it is set up.
+      if (/GATEWAY_|NO_PRICE/.test((err && err.message) || "") && payReady(x)) return openPay(x);
+      if (/ALREADY_OWNED/.test((err && err.message) || "")) return loadOwned();
+      showMsg(T("ras_buy"), x.title, Q.stu.errText(err, "The payment could not be started. Please try again."));
+    };
+    busy(true);
+    Promise.all([Q.stu.sb.rpc("ras_pay_start", { p_package: x.id }), rzScript()]).then(function (r) {
+      if (r[0].error) throw r[0].error;
+      var o = r[0].data;
+      busy(false);
+      rzFlag(true);
+      new window.Razorpay({
+        key: o.key, order_id: o.order_id, amount: o.amount, currency: "INR",
+        name: T("brand_name"), description: o.title,
+        prefill: { name: o.name, email: o.email, contact: "+91" + o.phone },
+        notes: { package: o.title },
+        theme: { color: "#0A1640" },
+        handler: function (res) {
+          showMsg(T("ras_rz_checking"), x.title, "");
+          Q.stu.sb.rpc("ras_pay_verify", { p_order: res.razorpay_order_id, p_payment: res.razorpay_payment_id, p_signature: res.razorpay_signature }).then(function (v) {
+            if (v.error) throw v.error;
+            rzFlag(false);
+            return loadOwned().then(function () { showMsg(T("ras_rz_ok_title"), x.title, T("ras_rz_ok_text"), T("ras_content"), "ras-content.html?p=" + encodeURIComponent(x.id)); });
+          }).catch(function () {
+            // Paid, but not confirmed yet: the next visit checks again (ras_pay_recheck).
+            showMsg(T("ras_rz_ok_title"), x.title, T("ras_rz_late") + " (" + res.razorpay_payment_id + ")");
+          });
+        }
+      }).open();
+    }).catch(fail);
+  }
+  // A payment that was made but not confirmed (page closed, network lost) is confirmed on the next visit.
+  function rzRecheck() {
+    var pending = false;
+    try { pending = localStorage.getItem(RZ_FLAG) === "1"; } catch (err) {}
+    if (!me || !pending) return Promise.resolve();
+    return Q.stu.sb.rpc("ras_pay_recheck").then(function (r) {
+      if (r.error) return;
+      rzFlag(false);
+      if (r.data && r.data.assigned > 0) return loadOwned();
+    }, function () {});
+  }
+
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
@@ -123,6 +191,8 @@
     if (isOwned(x.id)) return;
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
+    // Online payment (Razorpay) when it is switched on in Admin > RAS Mains > Payment; otherwise UPI / QR.
+    if (rzOn() && Number(x.price) > 0) return rzPay(x);
     if (payReady(x)) return openPay(x);
     $("ras-pop-pack").textContent = x.title;
     $("ras-pop-enq").href = "index.html?exam=RAS&int=" + encodeURIComponent("Test Series") + "&msg=" + encodeURIComponent("I want to buy the RAS Mains Test Series package: " + x.title + ".") + "#contact";
@@ -137,6 +207,7 @@
     if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search); drawAcct(); loadOwned(); });
     if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
     if (e.target.closest("[data-pay-close]") || e.target === payPop) return closePop(payPop);
+    if (e.target.closest("[data-msg-close]") || e.target === msgPop) return closePop(msgPop);
     if (e.target.closest("#pay-copy")) {
       var cb = $("pay-copy"), id = $("pay-upi").textContent;
       var ok = function () { cb.textContent = "Copied"; };
@@ -171,7 +242,7 @@
       history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
     }
     // A link ending in #my opens My Packages (after login when needed).
-    loadOwned().then(function () {
+    loadOwned().then(rzRecheck).then(function () {
       if (wantMine) { if (me) setMine(true); else openLogin(null); }
       else if (want) buy(want);
     });

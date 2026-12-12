@@ -1089,12 +1089,35 @@
   // Payment details shown to a student after Buy Now: UPI ID, QR code and the WhatsApp number for the screenshot.
   // Saved in the settings table (keys ras_upi, ras_upi_name, ras_qr, ras_wa).
   function loadRasPayment() {
-    Promise.all([sb.from("settings").select("*"), loadRasMeta()]).then(function (r) {
+    Promise.all([sb.from("settings").select("*"), loadRasMeta(), sb.rpc("admin_razorpay_status"),
+      sb.from("ras_orders").select("*").order("created_at", { ascending: false }).limit(50),
+      sb.from("ras_packages").select("*")]).then(function (r) {
+      r[4] = r[4].data || [];
       if (r[0].error) return fail(r[0].error);
       var s = {};
       (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
       var on = !!((s.ras_upi || "").trim() || (s.ras_qr || "").trim());
-      view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
+      var rzBad = !!r[2].error, rz = r[2].data || { key_id: "", has_secret: false }, rzMode = s.ras_pay_mode === "razorpay", orders = r[3].data || [];
+      var sids = orders.map(function (o) { return o.student_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      return (sids.length ? sb.from("students").select("*").in("id", sids) : Promise.resolve({ data: [] })).then(function (st) {
+      var names = {};
+      (st.data || []).forEach(function (x) { names[x.id] = x; });
+      var rzBox = rzBad
+        ? '<div class="panel"><h2>Online payment (Razorpay)</h2><p class="hint bad" style="margin:0"><b>One step is pending.</b> Run update23.sql once in Supabase (SQL Editor), then refresh this page.</p></div>'
+        : '<form class="panel" id="rz-form"><h2>How students pay</h2>'
+          + '<label class="check full"><input type="radio" name="rz-mode" value="upi"' + (rzMode ? "" : " checked") + "> <b>UPI / QR code</b> &nbsp;The student pays to your UPI ID or QR code and sends the screenshot on WhatsApp; you assign the package.</label>"
+          + '<label class="check full"><input type="radio" name="rz-mode" value="razorpay"' + (rzMode ? " checked" : "") + "> <b>Razorpay (automatic)</b> &nbsp;The student pays in the Razorpay window and the package is assigned at once.</label>"
+          + '<div class="fields" style="margin-top:14px"><label>Razorpay Key ID (starts with rzp_test_ or rzp_live_)<input id="rz-key" maxlength="60" autocomplete="off" value="' + esc(rz.key_id) + '"></label>'
+          + "<label>Razorpay Key Secret" + (rz.has_secret ? ' <span class="live">saved</span> (leave empty to keep it)' : "") + '<input id="rz-secret" type="password" maxlength="100" autocomplete="new-password" placeholder="' + (rz.has_secret ? "••••••••" : "") + '"></label></div>'
+          + '<p style="color:var(--muted);font-size:.9rem;margin:10px 0 0">The Key Secret is kept only in the database and is never shown again or sent to the website. Use the Test Mode keys first and make one test payment before you switch to the Live keys.</p>'
+          + '<div class="savebar plain"><button class="btn" type="submit" id="rz-save">Save Payment Method</button></div></form>';
+      var ordBox = rzBad || !orders.length ? "" : '<h2 class="subh">Recent online payments (latest 50)</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Package</th><th>Amount</th><th>Status</th><th>Razorpay payment ID</th></tr></thead><tbody>'
+        + orders.map(function (o) {
+          var n = names[o.student_id] || {}, pk = (r[4] || []).filter(function (p) { return p.id === o.package_id; })[0];
+          return "<tr><td>" + esc(fmtDate(o.created_at)) + "</td><td><b>" + esc(n.name || "—") + "</b><br>" + esc(n.phone || "") + "</td><td>" + esc(pk ? pk.title : "Package " + o.package_id) + "</td><td>₹" + o.amount
+            + "</td><td>" + (o.status === "paid" ? '<span class="live">Paid</span>' : '<span class="hid">Not completed</span>') + "</td><td>" + esc(o.rz_payment_id || "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+      view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + rzBox
         + '<p class="hint">' + (on ? "<b>Payment details are set.</b> " : "<b>Payment details are not set yet.</b> Until a UPI ID or a QR code is added, Buy Now shows the \"Online purchase opens soon\" message. ")
         + "After Buy Now (and login), the student sees a popup with the package name, the amount, this QR code and UPI ID, and a WhatsApp button to send the payment screenshot. Check the payment in your bank or UPI app, then assign the package in the Students tab.</p>"
         + '<form class="panel" id="pay-form"><h2>Common payment details (used for every package)</h2><div class="fields">'
@@ -1104,8 +1127,23 @@
         + '<label class="full">WhatsApp number for payment screenshots (10 digits)<input id="pay-wa" type="tel" inputmode="numeric" maxlength="16" value="' + esc(s.ras_wa || "") + '"></label>'
         + '</div><div class="savebar"><button class="btn" type="submit" id="pay-save">Save Payment Details</button></div></form>'
         + '<p class="hint"><b>Different UPI ID or QR code for one package:</b> open the Packages tab, press Edit on that package and fill "UPI ID for this package only" or "QR code for this package only". That package then shows its own details; all other packages keep showing the common ones above.</p>'
-        + '<p class="hint">The line shown under the QR code ("After the payment, share the payment screenshot…") and the other words of the popup can be changed in the Page Text tab, in the box "Message after Buy Now".</p>';
+        + '<p class="hint">The line shown under the QR code ("After the payment, share the payment screenshot…") and the other words of the popup can be changed in the Page Text tab, in the box "Message after Buy Now".</p>'
+        + ordBox;
+      });
     });
+  }
+  function saveRazorpay() {
+    var mode = (document.querySelector('input[name="rz-mode"]:checked') || {}).value === "razorpay" ? "razorpay" : "upi";
+    var key = $("rz-key").value.trim(), secret = $("rz-secret").value.trim(), btn = $("rz-save");
+    if (key && !/^rzp_(test|live)_[A-Za-z0-9]{6,40}$/.test(key)) { $("rz-key").focus(); return flash("The Key ID should start with rzp_test_ or rzp_live_. Copy it again from the Razorpay dashboard.", true); }
+    btn.disabled = true;
+    sb.rpc("admin_set_razorpay", { p_key_id: key, p_key_secret: secret }).then(function (r) {
+      if (r.error) throw r.error;
+      var ready = r.data && r.data.key_id && r.data.has_secret;
+      if (mode === "razorpay" && !ready) { mode = "upi"; flash("Enter both the Key ID and the Key Secret to turn on Razorpay. UPI / QR is still active.", true); }
+      else flash(mode === "razorpay" ? "Razorpay is now active (" + (/^rzp_test_/.test(r.data.key_id) ? "TEST mode keys: no real money is taken" : "LIVE keys") + "). Buy Now opens the Razorpay payment window." : "UPI / QR is now active. Buy Now shows the QR code and UPI ID.");
+      return sb.from("settings").upsert([{ k: "ras_pay_mode", v: mode }]).then(function (r2) { if (r2.error) throw r2.error; publishPaperCache(); loadRasPayment(); });
+    }).catch(function (err) { btn.disabled = false; fail(err); });
   }
   function saveRasPayment() {
     var upi = $("pay-upi").value.trim(), name = $("pay-name").value.trim(), waRaw = $("pay-wa").value.replace(/\D/g, ""), btn = $("pay-save");
@@ -1855,6 +1893,7 @@
       });
     }
     if (e.target.id === "pay-form") return saveRasPayment();
+    if (e.target.id === "rz-form") return saveRazorpay();
     if (e.target.id === "ts-form") return saveTest();
     if (e.target.id === "ts-banner-form") {
       var bf = $("e-content_banner-file").files[0], bb = $("ts-banner-save");
