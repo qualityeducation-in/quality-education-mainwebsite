@@ -2,6 +2,12 @@
 // Students sign in through Supabase Auth with the id s<mobile>@qualityeducation.in and their own password.
 // No email is ever sent; the address is only a login id built from the mobile number.
 (function () {
+  // Student pages always run on the main domain: logins are kept per address, and online payments are
+  // accepted only from the registered website. (The admin page is left where it is.)
+  if (/\.onrender\.com$/i.test(location.hostname) && !/admin\.html$/i.test(location.pathname)) {
+    location.replace("https://qualityeducation.in" + location.pathname + location.search + location.hash);
+    return;
+  }
   var Q = window.QE;
   // A separate client with its own storage key: the student login and the admin login (admin.html) are kept
   // apart, so both can stay logged in in the same browser.
