@@ -1,6 +1,7 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap");
 :root{--navy:#0A1640;--ink:#0F1B3D;--muted:#5B6685;--bg:#F5F7FC;--card:#fff;--line:#E1E6F2;--saffron:#FF6A13;--saffron-2:#FFB020;--emerald:#0FA968;--sky:#2F6BFF;--rose:#E0355E}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 a{color:var(--sky);text-decoration:none}
 h1{font-size:1.5rem;margin:0 0 16px}
 h2{font-size:1.05rem;margin:22px 0 12px}
@@ -217,3 +218,43 @@ table.copies input.c-file{max-width:210px;font-size:.8rem}
   .top .right a:hover,.top .right .link:hover{background:rgba(255,255,255,.1)}
   main{max-width:none;margin:0;padding:24px 28px 60px}
 }
+
+/* ---------- Wide screens: compact text and tables, so that lists fit without sideways scrolling ---------- */
+@media (min-width:900px){
+  html{font-size:14px}
+  #app:not([hidden]){grid-template-columns:196px minmax(0,1fr)}
+  .top{padding:14px 8px 12px}
+  .top nav a,.top nav button{padding:8px 10px}
+  main{padding:18px 18px 50px}
+  table{font-size:.86rem}
+  th,td{padding:8px 6px}
+  th:first-child,td:first-child{padding-left:12px}
+  td a[href^="mailto:"]{overflow-wrap:anywhere}
+  .ownchip{white-space:normal;border-radius:10px;line-height:1.25}
+  th{white-space:normal;font-size:.7rem;letter-spacing:.03em;line-height:1.25}
+  td{overflow-wrap:break-word}
+  td.acts{white-space:normal}
+  td.acts .link,td.acts .btn{white-space:nowrap}
+  .ownp{min-width:0}
+  table.copies input.c-remark{min-width:110px}
+  table.copies input.c-file{max-width:170px}
+}
+@media (min-width:900px) and (max-width:1250px){
+  html{font-size:13px}
+  #app:not([hidden]){grid-template-columns:176px minmax(0,1fr)}
+  main{padding:14px 12px 50px}
+  th,td{padding:7px 5px}
+  td.num{white-space:normal}
+}
+
+/* ---------- Typography: Inter, lighter weights, aligned numbers ---------- */
+h1{font-weight:700;letter-spacing:-.02em}
+h2{font-weight:600;letter-spacing:-.01em}
+table{font-variant-numeric:tabular-nums}
+td b,td strong{font-weight:600}
+th{font-weight:600;color:var(--muted)}
+.top strong{font-weight:700;letter-spacing:-.01em}
+.top nav a,.top nav button{font-weight:500}
+.top nav a.on,.top nav button.on{font-weight:600}
+.btn{font-weight:600}
+label{font-weight:500}
