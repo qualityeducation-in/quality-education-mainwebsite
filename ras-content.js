@@ -1,0 +1,154 @@
+// Content page of one purchased RAS Mains package (ras-content.html?p=<package id>).
+// Views (kept in the address after #): the home view with the banner and tiles, #tests with the list of tests,
+// and #result/<test id> with the rank list. Only a logged-in student who owns the package gets any data;
+// every file lives in the private storage folder "ras" and is opened through a short-lived link.
+(function () {
+  var Q = window.QE, T = Q.T, e = Q.esc, stu = Q.stu, sb = stu.sb;
+  var $ = function (id) { return document.getElementById(id); };
+  var pid = Number(new URLSearchParams(location.search).get("p")) || 0;
+  var me = null, pack = null, tests = [], busyId = null;
+  var MAX_MB = 25;
+  $("year").textContent = new Date().getFullYear();
+
+  function fmtDate(d) {
+    if (!d) return "";
+    var x = new Date(String(d).length === 10 ? d + "T00:00:00" : d);
+    return isNaN(x) ? "" : x.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function marks(n) { n = Number(n); return n === Math.round(n) ? String(n) : n.toFixed(2).replace(/0$/, ""); }
+  function show(html) { $("rc-load").hidden = true; $("rc-view").innerHTML = html; $("rc-view").hidden = false; window.scrollTo({ top: 0 }); }
+  function note(text, ok) { var n = $("rc-note"); n.textContent = text || ""; n.className = "rc-note" + (ok ? " ok" : ""); n.hidden = !text; }
+  function problem(text) {
+    show('<div class="ras-closed"><h2>' + e(text) + '</h2><a class="btn" href="ras-mains.html#my">' + e(T("ras_my")) + "</a></div>");
+  }
+  var ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg>';
+
+  // ---------- views ----------
+  function homeView() {
+    var img = Q.safeLink(pack.banner) || Q.safeLink(pack.image_url);
+    show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
+      + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
+      + '<div class="rc-tiles"><a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a></div>");
+  }
+  function testCard(t) {
+    var up = t.copy_at ? '<p class="rc-done">✓ ' + e(T("rc_uploaded")) + " " + e(fmtDate(t.copy_at)) + "</p>" : "";
+    var line = t.upload_on
+      ? (t.upload_last ? '<p class="rc-last">' + e(T("rc_last")) + " <b>" + e(fmtDate(t.upload_last)) + "</b></p>" : "")
+      : '<p class="rc-last">' + e(T("rc_closed")) + "</p>";
+    var btn = function (act, label, cls) { return '<button type="button" class="rc-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '" data-id="' + t.id + '">' + e(label) + "</button>"; };
+    var btns = (t.schedule ? btn("schedule", T("rc_schedule")) : "")
+      + (t.paper ? btn("paper", T("rc_paper")) : "")
+      + (t.upload_on ? btn("upload", T(t.copy_at ? "rc_upload_again" : "rc_upload"), "main") : "")
+      + (!t.upload_on && t.key ? btn("key", T("rc_key")) : "")
+      + (t.result_on ? btn("result", T("rc_result"), "main") : "");
+    return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
+      + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
+  }
+  function testsView() {
+    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T("rc_tests")) + "</h1>"
+      + '<p class="rc-note" id="rc-note" hidden></p>'
+      + (tests.length ? '<div class="rc-list">' + tests.map(testCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_no_tests")) + "</p>"));
+  }
+  function resultView(id) {
+    var t = tests.filter(function (x) { return x.id === id; })[0];
+    if (!t || !t.result_on) return go("tests");
+    show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(t.title) + '</h1><p class="load-note">Loading…</p>');
+    sb.rpc("ras_test_result", { p_test: id }).then(function (r) {
+      var d = r.data;
+      if (r.error || !d || !d.ok) return show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><p class="load-note">' + e(stu.errText(r.error, "The result could not be loaded.")) + "</p>");
+      var mine = d.me, max = Number(d.max_marks) || 0;
+      var box = mine
+        ? '<div class="rc-mine"><div><small>' + e(T("rc_my_marks")) + "</small><b>" + marks(mine.marks) + (max ? "<i> / " + max + "</i>" : "") + "</b></div>"
+          + "<div><small>" + e(T("rc_my_rank")) + "</small><b>" + mine.rank + "<i> / " + d.rows.length + "</i></b></div></div>"
+          + (mine.remark ? '<p class="rc-remark">' + e(mine.remark) + "</p>" : "")
+          + (mine.checked ? '<button type="button" class="btn rc-copy" data-file="' + e(mine.checked) + '">' + e(T("rc_checked")) + "</button>" : "")
+        : '<p class="rc-pending">' + e(T(d.uploaded ? "rc_pending" : "rc_not_uploaded")) + "</p>";
+      show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(d.title) + "</h1>" + box
+        + '<p class="rc-note" id="rc-note" hidden></p>'
+        + "<h2 class=\"rc-sub\">" + e(T("rc_rank_title")) + "</h2>"
+        + (d.rows.length
+          ? '<div class="rc-rank"><table><thead><tr><th>' + e(T("rc_col_rank")) + "</th><th>" + e(T("rc_col_name")) + "</th><th>" + e(T("rc_col_marks")) + "</th></tr></thead><tbody>"
+            + d.rows.map(function (x) { return "<tr" + (x.me ? ' class="me"' : "") + "><td>" + x.rank + "</td><td>" + e(x.name) + "</td><td>" + marks(x.marks) + "</td></tr>"; }).join("")
+            + "</tbody></table></div>"
+          : '<p class="load-note">' + e(T("rc_no_rank")) + "</p>"));
+    });
+  }
+
+  // ---------- files ----------
+  // Opens a private file through a link that works for a few minutes.
+  function openFile(path, btn) {
+    if (!path) return;
+    if (btn) btn.disabled = true;
+    sb.storage.from("ras").createSignedUrl(path, 900).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r.error || !r.data || !r.data.signedUrl) return note(stu.errText(r.error, "This file could not be opened. Please try again."));
+      location.href = r.data.signedUrl;
+    }, function (err) { if (btn) btn.disabled = false; note(stu.errText(err, "This file could not be opened. Please try again.")); });
+  }
+  function pickCopy(id) { busyId = id; var f = $("rc-file"); f.value = ""; f.click(); }
+  function uploadCopy(file) {
+    var id = busyId, btn = document.querySelector('[data-act="upload"][data-id="' + id + '"]');
+    if (!file || !id) return;
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return note(T("rc_only_pdf"));
+    if (file.size > MAX_MB * 1024 * 1024) return note("The PDF must be smaller than " + MAX_MB + " MB. Please scan at a lower quality and try again.");
+    var old = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = T("rc_uploading"); }
+    note("");
+    var path = "copies/" + id + "/" + me.id + "/" + Date.now() + ".pdf";
+    var fail = function (err) { if (btn) { btn.disabled = false; btn.textContent = old; } note(stu.errText(err, "Your copy could not be uploaded. Please try again.")); };
+    sb.storage.from("ras").upload(path, file, { contentType: "application/pdf", upsert: false }).then(function (r) {
+      if (r.error) return fail(r.error);
+      return sb.rpc("ras_copy_submit", { p_test: id, p_path: path }).then(function (r2) {
+        if (r2.error) return fail(r2.error);
+        return load().then(function () { testsView(); note(T("rc_upload_ok"), true); });
+      });
+    }).catch(fail);
+  }
+
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-act]");
+    if (b) {
+      var id = Number(b.dataset.id), t = tests.filter(function (x) { return x.id === id; })[0];
+      if (!t) return;
+      if (b.dataset.act === "upload") return pickCopy(id);
+      if (b.dataset.act === "result") return go("result/" + id);
+      return openFile(t[b.dataset.act], b);
+    }
+    var f = ev.target.closest("[data-file]");
+    if (f) openFile(f.dataset.file, f);
+  });
+  $("rc-file").addEventListener("change", function () { uploadCopy(this.files[0]); });
+
+  // ---------- routing ----------
+  function go(hash) { location.hash = hash; }
+  function route() {
+    if (!pack) return;
+    var h = location.hash.replace(/^#/, "");
+    document.title = pack.title + " | " + T("brand_name");
+    if (h === "tests") return testsView();
+    if (/^result\/\d+$/.test(h)) return resultView(Number(h.split("/")[1]));
+    homeView();
+  }
+  window.addEventListener("hashchange", route);
+
+  function load() {
+    return sb.rpc("ras_my_content", { p_package: pid }).then(function (r) {
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.ok) { pack = null; return false; }
+      pack = r.data.package; tests = r.data.tests || [];
+      return true;
+    });
+  }
+  function start() {
+    Q.applyTexts();
+    if (!sb || !pid) return problem(T("rc_not_yours"));
+    stu.current().then(function (student) {
+      me = student;
+      // Not logged in: the RAS Mains page opens the login popup and then My Packages.
+      if (!me) { location.replace("ras-mains.html#my"); return; }
+      return load().then(function (ok) { if (!ok) return problem(T("rc_not_yours")); route(); });
+    }).catch(function (err) { problem(stu.errText(err, "This page could not be loaded. Please try again.")); });
+  }
+  if (!Q.sb) return start();
+  Q.sb.from("settings").select("*").then(function (r) { if (!r.error) Q.loadSettings(r.data); start(); }, start);
+})();

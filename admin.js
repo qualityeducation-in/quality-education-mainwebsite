@@ -228,7 +228,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "students", "payment", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "students", "payment", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -262,6 +262,7 @@
     else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
     else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
     else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
+    else if (S.tab === "rasmains" && S.rsub === "tests") loadRasTests();
     else loadEntity();
   }
 
@@ -860,7 +861,7 @@
   function rasLink() { return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "") + "ras-mains.html"; }
   // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
   function rasTextFields() {
-    return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title" || f[0] === "login_title"; }); })
+    return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title" || f[0] === "login_title" || f[0] === "rc_tests"; }); })
       .reduce(function (all, g) { return all.concat(g[1]); }, []);
   }
   function loadRasMeta() {
@@ -886,6 +887,7 @@
           : '<div class="plink"><label>Test link for other people<input readonly value="No test link yet. Create one to let someone else see the page while it is disabled."></label>'
             + '<button class="btn sm line" type="button" id="r-key-new">Create Test Link</button></div>')
       + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub === "list" || !S.rsub ? "on" : "") + '">Packages</button>'
+      + '<button type="button" data-rsub="tests" class="' + (S.rsub === "tests" ? "on" : "") + '">Tests</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
@@ -895,18 +897,194 @@
       if (r[0].error) return fail(r[0].error);
       var s = {}, g = rasTextFields();
       (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
-      var isLogin = function (f) { return /^login_/.test(f[0]); };
+      var isLogin = function (f) { return /^login_/.test(f[0]); }, isRc = function (f) { return /^rc_/.test(f[0]); };
       var isHome = function (f) { return /^Home page section|^Menu/.test(f[1]); }, isPop = function (f) { return /^Popup|^Payment popup/.test(f[1]); }, isOff = function (f) { return /disabled/.test(f[1]); };
       var box = function (title, list) { return '<div class="panel"><h2>' + title + '</h2><div class="fields">' + list.map(function (f) { return textField(f, s, "rt-"); }).join("") + "</div></div>"; };
       view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
         + '<p class="hint">Change any words shown in the RAS Mains section of the home page and on the RAS Mains Test Series page. Leave a box empty and save to bring back its original text.</p>'
         + '<form id="rt-form">' + box("Home page (menu and section)", g.filter(isHome))
-        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f) && !isLogin(f); }))
+        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f) && !isLogin(f) && !isRc(f); }))
+        + box("Content page of a purchased package (tests, paper upload, result)", g.filter(isRc))
         + box("Message after Buy Now", g.filter(isPop)) + box("Login page (login and create new profile)", g.filter(isLogin)) + box("While the page is disabled", g.filter(isOff))
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
-  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : drawEntity(); }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : S.rsub === "tests" ? loadRasTests() : drawEntity(); }
+
+  /* ---------- RAS Mains > Tests: tests of each package, answer copies, marks and checked copies ---------- */
+  // Tables ras_tests and ras_copies, private storage folder "ras" (SQL: update21.sql).
+  var TS = { pack: Number(sessionStorage.getItem("qe_ras_tp")) || 0, packs: [], tests: [], counts: {}, edit: null, bad: false, copiesOf: null, copies: [], stu: {} };
+  var TFILES = [["schedule", "Schedule (PDF or image)"], ["paper", "Test paper (PDF)"], ["key", "Answer key (PDF)"]];
+  function tsPack() { return TS.packs.filter(function (p) { return p.id === TS.pack; })[0]; }
+  function tsTest(id) { return TS.tests.filter(function (t) { return t.id === id; })[0]; }
+  // Private files are opened through a short-lived link, in a new tab that is opened right at the click.
+  function openRasFile(path) {
+    var w = window.open("about:blank", "_blank");
+    sb.storage.from("ras").createSignedUrl(path, 600).then(function (r) {
+      if (r.error || !r.data || !r.data.signedUrl) { if (w) w.close(); return fail(r.error || { message: "The file could not be opened." }); }
+      if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl;
+    });
+  }
+  // Returns a message when the file cannot be accepted, else "".
+  function rasFileProblem(file, pdfOnly) {
+    var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (pdfOnly ? !isPdf : !(isPdf || /^image\/(png|jpeg|webp)$/.test(file.type))) return pdfOnly ? "Only PDF files are allowed." : "Only PDF, JPG, PNG or WebP files are allowed.";
+    return file.size > 25 * 1024 * 1024 ? "The file must be smaller than 25 MB." : "";
+  }
+  function rasUpload(file, path, pdfOnly) {
+    var isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name), bad = rasFileProblem(file, pdfOnly);
+    if (bad) return Promise.reject({ message: bad });
+    return sb.storage.from("ras").upload(path, file, { contentType: isPdf ? "application/pdf" : file.type, upsert: false }).then(function (r) {
+      if (r.error) throw { message: "The file could not be uploaded (" + r.error.message + ")" };
+      return path;
+    });
+  }
+  function fileExt(file) { return (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"; }
+
+  function loadRasTests() {
+    Promise.all([sb.from("ras_packages").select("*").order("sort"), loadRasMeta()]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      TS.packs = r[0].data || [];
+      if (!tsPack()) TS.pack = TS.packs.length ? TS.packs[0].id : 0;
+      if (!TS.pack) { TS.tests = []; TS.bad = false; return drawRasTests(); }
+      return sb.from("ras_tests").select("*").eq("package_id", TS.pack).order("sort").then(function (t) {
+        TS.bad = !!t.error; TS.tests = t.data || []; TS.counts = {};
+        if (TS.bad || !TS.tests.length) return TS.copiesOf ? loadRasCopies() : drawRasTests();
+        return sb.from("ras_copies").select("*").in("test_id", TS.tests.map(function (x) { return x.id; })).then(function (c) {
+          (c.data || []).forEach(function (x) {
+            var k = TS.counts[x.test_id] = TS.counts[x.test_id] || { all: 0, done: 0 };
+            k.all++; if (x.marks !== null && x.marks !== undefined) k.done++;
+          });
+          return TS.copiesOf && tsTest(TS.copiesOf) ? loadRasCopies() : (TS.copiesOf = null, drawRasTests());
+        });
+      });
+    });
+  }
+  function onOff(on, id, what, yes, no) {
+    return '<button type="button" class="tgl' + (on ? " on" : "") + '" data-tflip="' + what + '" data-id="' + id + '">' + (on ? yes : no) + "</button>";
+  }
+  function drawRasTests() {
+    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (p && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add Test</button>' : "") + "</div>";
+    if (TS.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update21.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
+    if (!p) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. Tests are created inside a package.</p>'; return; }
+    var rows = TS.tests.map(function (t) {
+      var c = TS.counts[t.id] || { all: 0, done: 0 };
+      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
+        + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + f[0] + "</span>"; }).join("") + "</td>"
+        + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
+        + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
+        + "<td>" + (t.is_active ? '<span class="live">Live</span>' : '<span class="hid">Hidden</span>') + "</td>"
+        + '<td class="acts"><button class="link" type="button" data-tcopies="' + t.id + '">Copies</button> <button class="link" type="button" data-tedit="' + t.id + '">Edit</button> <button class="link danger" type="button" data-tdel="' + t.id + '">Delete</button></td></tr>';
+    }).join("");
+    view.innerHTML = head + rasPanel()
+      + '<p class="hint">Tests are created inside a package. A student who has the package sees a <b>Content</b> button on it; the content page shows these tests with Schedule, Test Paper and Upload Paper. '
+      + "When you <b>close</b> uploads for a test, its Answer Key appears for students. When you turn the <b>result</b> on, students see the rank list and their own checked copy.</p>"
+      + '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Package<select id="ts-pack">' + TS.packs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>"
+      + (TS.edit !== null ? testForm() : "")
+      + (rows ? '<div class="scroll"><table><thead><tr><th>Order</th><th>Test</th><th>Last date</th><th>Files</th><th>Answer copies</th><th>Paper upload</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        : TS.edit === null ? '<p class="hint">No test in this package yet. Use "+ Add Test" at the top.</p>' : "")
+      + '<form class="panel" id="ts-banner-form"><h2>Banner of the content page</h2><div class="fields">'
+      + fieldHtml(["content_banner", "Banner image (shown at the top of this package's content page)", "image", "A wide image, about 1280 × 560, works best. JPG, PNG or WebP. Without a banner, the package photo is shown."], { content_banner: p.content_banner || "" })
+      + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-banner-save">Save Banner</button></div></form>';
+  }
+  function fmtDay(d) { var x = new Date(String(d).slice(0, 10) + "T00:00:00"); return isNaN(x) ? String(d) : x.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); }
+  function testForm() {
+    var t = TS.edit === "new" ? { title: "", upload_last: "", max_marks: 200, sort: (TS.tests.length + 1), upload_on: true, result_on: false, is_active: true } : tsTest(TS.edit);
+    if (!t) return "";
+    return '<form class="panel" id="ts-form"><h2>' + (TS.edit === "new" ? "Add Test" : "Edit Test") + '</h2><div class="fields">'
+      + '<label class="full">Test title (e.g. RAS Mains Test 01)<input id="ts-title" maxlength="150" required value="' + esc(t.title) + '"></label>'
+      + '<label>Last date for students to upload their paper (shown on the test)<input id="ts-last" type="date" value="' + esc(t.upload_last || "") + '"></label>'
+      + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
+      + '<label>Display order (lower number first)<input id="ts-sort" type="number" min="0" max="9999" value="' + (t.sort || 0) + '"></label>'
+      + TFILES.map(function (f) {
+        var has = t[f[0] + "_path"];
+        return '<label class="full">' + f[1] + (has ? ' <span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(has) + '">View</button> <span class="tfile-rm"><input type="checkbox" id="ts-' + f[0] + '-rm"> remove</span>' : "")
+          + '<input type="file" id="ts-' + f[0] + '-file" accept="application/pdf,.pdf' + (f[0] === "schedule" ? ",image/png,image/jpeg,image/webp" : "") + '"></label>';
+      }).join("")
+      + '<label class="check full"><input type="checkbox" id="ts-upload"' + (t.upload_on ? " checked" : "") + "> Students can upload their paper (turn this off after the last date: the Answer Key then appears for students)</label>"
+      + '<label class="check full"><input type="checkbox" id="ts-result"' + (t.result_on ? " checked" : "") + "> Show the result (rank list and each student's checked copy)</label>"
+      + '<label class="check full"><input type="checkbox" id="ts-active"' + (t.is_active ? " checked" : "") + "> Show this test to students</label>"
+      + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-save">Save Test</button> <button class="btn line" type="button" id="ts-cancel">Cancel</button></div></form>';
+  }
+  function saveTest() {
+    var btn = $("ts-save"), title = $("ts-title").value.trim();
+    if (!title) { $("ts-title").focus(); return flash("Enter the test title.", true); }
+    var row = { package_id: TS.pack, title: title, upload_last: $("ts-last").value || null, max_marks: Math.min(Number($("ts-max").value) || 0, 1000),
+      sort: Math.min(Number($("ts-sort").value) || 0, 9999), upload_on: $("ts-upload").checked, result_on: $("ts-result").checked, is_active: $("ts-active").checked };
+    var picked = TFILES.map(function (f) { return [f[0], $("ts-" + f[0] + "-file").files[0]]; }).filter(function (x) { return x[1]; });
+    TFILES.forEach(function (f) { var rm = $("ts-" + f[0] + "-rm"); if (rm && rm.checked) row[f[0] + "_path"] = ""; });
+    // Check the chosen files before anything is saved.
+    for (var pi = 0; pi < picked.length; pi++) {
+      var pb = rasFileProblem(picked[pi][1], picked[pi][0] !== "schedule");
+      if (pb) return flash(TFILES.filter(function (f) { return f[0] === picked[pi][0]; })[0][1] + ": " + pb, true);
+    }
+    btn.disabled = true;
+    var stop = function (err) { btn.disabled = false; fail(err); };
+    var saved = TS.edit === "new"
+      ? sb.from("ras_tests").insert([row]).select().then(function (r) { if (r.error) throw r.error; TS.edit = r.data[0].id; return r.data[0].id; }) // a retry after a failed upload updates this test
+      : sb.from("ras_tests").update(row).eq("id", TS.edit).then(function (r) { if (r.error) throw r.error; return TS.edit; });
+    saved.then(function (id) {
+      if (!picked.length) return id;
+      var paths = {};
+      return Promise.all(picked.map(function (x) {
+        return rasUpload(x[1], "tests/" + id + "/" + x[0] + "-" + Date.now() + "." + fileExt(x[1]), x[0] !== "schedule").then(function (p) { paths[x[0] + "_path"] = p; });
+      })).then(function () {
+        return sb.from("ras_tests").update(paths).eq("id", id).then(function (r) { if (r.error) throw r.error; return id; });
+      });
+    }).then(function () { TS.edit = null; flash("Test saved."); loadRasTests(); }).catch(stop);
+  }
+
+  // Answer copies of one test: download each copy, enter marks, upload the checked copy.
+  function loadRasCopies() {
+    sb.from("ras_copies").select("*").eq("test_id", TS.copiesOf).order("uploaded_at").then(function (c) {
+      if (c.error) return fail(c.error);
+      TS.copies = c.data || [];
+      var ids = TS.copies.map(function (x) { return x.student_id; });
+      return (ids.length ? sb.from("students").select("*").in("id", ids) : Promise.resolve({ data: [] })).then(function (st) {
+        TS.stu = {};
+        (st.data || []).forEach(function (x) { TS.stu[x.id] = x; });
+        drawRasCopies();
+      });
+    });
+  }
+  function drawRasCopies() {
+    var t = tsTest(TS.copiesOf);
+    if (!t) { TS.copiesOf = null; return drawRasTests(); }
+    var done = TS.copies.filter(function (x) { return x.marks !== null && x.marks !== undefined; }).length;
+    var rows = TS.copies.map(function (x) {
+      var st = TS.stu[x.student_id] || {}, hasMarks = x.marks !== null && x.marks !== undefined;
+      return '<tr data-copy="' + x.id + '"><td><b>' + esc(st.name || "—") + '</b><br><a href="tel:+91' + esc(st.phone || "") + '">' + esc(st.phone || "") + "</a></td>"
+        + "<td>" + esc(fmtDate(x.uploaded_at)) + '<br><button class="link" type="button" data-tfile="' + esc(x.file_path) + '">Download copy</button></td>'
+        + '<td><input class="c-marks" type="number" min="0" step="0.25"' + (t.max_marks ? ' max="' + t.max_marks + '"' : "") + ' value="' + (hasMarks ? x.marks : "") + '" aria-label="Marks"></td>'
+        + '<td><input class="c-remark" maxlength="300" value="' + esc(x.remark || "") + '" aria-label="Remark"></td>'
+        + "<td>" + (x.checked_path ? '<span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(x.checked_path) + '">View</button><br>' : "")
+        + '<input class="c-file" type="file" accept="application/pdf,.pdf" aria-label="Checked copy"></td>'
+        + '<td class="acts"><button class="btn sm" type="button" data-csave="' + x.id + '">Save</button></td></tr>';
+    }).join("");
+    view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
+      + '<p><button class="link" type="button" id="c-back">← All tests of this package</button></p>'
+      + '<div class="panel"><h2>' + esc(t.title) + "</h2><p style=\"color:var(--muted);margin:0 0 12px\">" + esc((tsPack() || {}).title || "") + " · Maximum marks " + (t.max_marks || "not set")
+      + " · " + TS.copies.length + " copies uploaded, " + done + " checked</p>"
+      + '<div class="tools">Paper upload ' + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + " &nbsp; Result " + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden")
+      + '<button class="btn sm line" type="button" id="c-csv"' + (TS.copies.length ? "" : " disabled") + ">Download CSV</button></div></div>"
+      + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Students see marks, ranks and checked copies only after the Result is switched to Shown.</p>'
+      + (rows ? '<div class="scroll"><table class="copies"><thead><tr><th>Student</th><th>Uploaded</th><th>Marks</th><th>Remark (optional)</th><th>Checked copy</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        : '<p class="hint">No student has uploaded a copy for this test yet.</p>');
+  }
+  function saveCopy(btn) {
+    var id = Number(btn.dataset.csave), tr = btn.closest("tr"), t = tsTest(TS.copiesOf), x = TS.copies.filter(function (c) { return c.id === id; })[0];
+    var raw = tr.querySelector(".c-marks").value.trim(), file = tr.querySelector(".c-file").files[0];
+    var m = raw === "" ? null : Number(raw);
+    if (m !== null && (isNaN(m) || m < 0 || (t.max_marks && m > t.max_marks))) return flash("Marks must be between 0 and " + (t.max_marks || "the maximum") + ".", true);
+    var upd = { marks: m, remark: tr.querySelector(".c-remark").value.trim() };
+    btn.disabled = true;
+    (file ? rasUpload(file, "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", true).then(function (p) { upd.checked_path = p; upd.checked_at = new Date().toISOString(); }) : Promise.resolve())
+      .then(function () { return sb.from("ras_copies").update(upd).eq("id", id); })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        flash("Saved for " + ((TS.stu[x.student_id] || {}).name || "the student") + "."); loadRasTests();
+      }).catch(function (err) { btn.disabled = false; fail(err); });
+  }
 
   // Payment details shown to a student after Buy Now: UPI ID, QR code and the WhatsApp number for the screenshot.
   // Saved in the settings table (keys ras_upi, ras_upi_name, ras_qr, ras_wa).
@@ -1413,6 +1591,7 @@
     }
   });
   view.addEventListener("change", function (e) {
+    if (e.target.id === "ts-pack") { TS.pack = Number(e.target.value); sessionStorage.setItem("qe_ras_tp", String(TS.pack)); TS.edit = null; TS.copiesOf = null; return loadRasTests(); }
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
     if (t.dataset.symcheck !== undefined) return symCount();
@@ -1507,7 +1686,36 @@
         R.key = rk; flash(rk ? "Test link ready. Copy it and send it to the people who should see the page." : "Test link turned off."); redrawRas();
       });
     }
-    if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; return render(); }
+    if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; TS.edit = null; TS.copiesOf = null; return render(); }
+    if (t.id === "ts-new" || t.id === "ts-cancel") { TS.edit = t.id === "ts-new" ? "new" : null; drawRasTests(); if (TS.edit) $("ts-title").focus(); return; }
+    if (t.dataset.tedit) { TS.edit = Number(t.dataset.tedit); drawRasTests(); $("ts-form").scrollIntoView({ block: "start" }); return; }
+    if (t.dataset.tfile) return openRasFile(t.dataset.tfile);
+    if (t.dataset.tcopies) { TS.copiesOf = Number(t.dataset.tcopies); TS.edit = null; return loadRasCopies(); }
+    if (t.id === "c-back") { TS.copiesOf = null; return loadRasTests(); }
+    if (t.dataset.csave) return saveCopy(t);
+    if (t.dataset.tflip) {
+      var ft = tsTest(Number(t.dataset.id)), fk = t.dataset.tflip, fv = {};
+      if (!ft) return;
+      fv[fk] = !ft[fk]; t.disabled = true;
+      return sb.from("ras_tests").update(fv).eq("id", ft.id).then(function (r) {
+        if (r.error) { t.disabled = false; return fail(r.error); }
+        flash(fk === "upload_on" ? (fv[fk] ? "Paper upload opened for " + ft.title + ". The Answer Key is hidden again." : "Paper upload closed for " + ft.title + ". Students now see the Answer Key.")
+          : (fv[fk] ? "Result is now shown for " + ft.title + "." : "Result hidden for " + ft.title + "."));
+        loadRasTests();
+      });
+    }
+    if (t.dataset.tdel) {
+      var dt = tsTest(Number(t.dataset.tdel));
+      if (!dt || !window.confirm("Delete the test \"" + dt.title + "\"? The answer copies and marks of this test will also be deleted. This cannot be undone.")) return;
+      return sb.from("ras_tests").delete().eq("id", dt.id).then(function (r) { if (r.error) return fail(r.error); flash("Test deleted."); loadRasTests(); });
+    }
+    if (t.id === "c-csv") {
+      var ct = tsTest(TS.copiesOf);
+      return csvFile("copies-" + (ct ? ct.title : "test"), [["Name", "Mobile", "Uploaded", "Marks", "Remark", "Checked copy"]].concat(TS.copies.map(function (x) {
+        var st = TS.stu[x.student_id] || {};
+        return [st.name || "", st.phone || "", fmtDate(x.uploaded_at), x.marks === null || x.marks === undefined ? "" : x.marks, x.remark || "", x.checked_path ? "uploaded" : ""];
+      })));
+    }
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
     if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
     if (t.dataset.assign || t.id === "assign-cancel") {
@@ -1642,6 +1850,14 @@
       });
     }
     if (e.target.id === "pay-form") return saveRasPayment();
+    if (e.target.id === "ts-form") return saveTest();
+    if (e.target.id === "ts-banner-form") {
+      var bf = $("e-content_banner-file").files[0], bb = $("ts-banner-save");
+      bb.disabled = true;
+      return (bf ? uploadImage(bf, "ras-banner", { max: 1600 }) : Promise.resolve($("e-content_banner").value.trim())).then(function (url) {
+        return sb.from("ras_packages").update({ content_banner: url }).eq("id", TS.pack).then(function (r) { if (r.error) throw r.error; flash("Banner saved."); loadRasTests(); });
+      }).catch(function (err) { bb.disabled = false; fail(err); });
+    }
     if (e.target.id === "stu-new-form") return createStudent();
     if (e.target.id === "assign-form") return assignPackage();
     if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }

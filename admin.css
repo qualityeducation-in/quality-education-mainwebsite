@@ -194,3 +194,13 @@ td.ndown b{color:#C0183C}
 .ownchip{display:inline-flex;align-items:center;gap:2px;background:#E3F7EE;color:#0B7A4B;border-radius:999px;padding:3px 4px 3px 10px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .ownchip button{border:0;background:transparent;color:#0B7A4B;font-size:1rem;line-height:1;padding:2px 6px;cursor:pointer;border-radius:50%}
 .ownchip button:hover{background:#C9EEDD}
+.tgl{border:1px solid #D5DBEA;background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:.8rem;font-weight:700;color:var(--muted);cursor:pointer}
+.tgl.on{background:#E3F7EE;border-color:#BFE8D4;color:#0B7A4B}
+.tfiles span{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;border-radius:6px;padding:2px 6px;margin-right:4px;background:#EEF1F7;color:#9AA3B8}
+.tfiles span.has{background:#E3F7EE;color:#0B7A4B}
+.tfile-rm{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:8px}
+.tfile-rm input{width:auto;margin:0 2px 0 0}
+table.copies input.c-marks{width:90px}
+table.copies input.c-remark{min-width:160px}
+table.copies input.c-file{max-width:210px;font-size:.8rem}
+.savebar.plain{position:static;box-shadow:none}

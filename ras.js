@@ -53,8 +53,10 @@
       || '<div class="ras-none"><p>' + Q.esc(T(mine ? "ras_my_empty" : "ras_empty")) + "</p>" + (mine ? '<button type="button" class="btn" id="ras-all">' + Q.esc(T("ras_my_all")) + "</button>" : "") + "</div>";
     document.querySelectorAll("#ras-grid [data-ras-buy]").forEach(function (b) {
       if (!isOwned(b.dataset.rasBuy)) return;
-      var tag = document.createElement("span");
-      tag.className = "ras-owned"; tag.textContent = "✓ " + T("ras_owned");
+      // Purchased package: the Buy Now button becomes a link to its content page (tests, uploads, results).
+      var tag = document.createElement("a");
+      tag.className = "btn sm ras-open"; tag.href = "ras-content.html?p=" + encodeURIComponent(b.dataset.rasBuy);
+      tag.textContent = T("ras_content");
       b.replaceWith(tag);
     });
   }
