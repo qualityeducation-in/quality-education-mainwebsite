@@ -257,24 +257,29 @@
     return "Tokens read " + tin.toLocaleString("en-IN") + ", written " + tout.toLocaleString("en-IN") + (p ? " · API cost of this copy at most about $" + usd.toFixed(2) : "") + " · " + esc(d.model || "") + (d.batch ? " · batch" : "");
   }
   function closePanel() { openId = null; var p = $("ai-panel"); if (p) p.innerHTML = ""; }
+  var RATE = [["context", "Context"], ["introduction", "Introduction"], ["presentation", "Presentation"], ["language", "Language & flow"], ["conclusion", "Conclusion"]];
   function review(id) {
     var x = copyOf(id), t = test(), p = $("ai-panel");
     if (!x || !t || !p || !x.ai_data) return;
     openId = x.id;
     var d = x.ai_data, st = (TS.stu || {})[x.student_id] || {}, approved = x.ai_status === "approved";
-    var list = function (a) { return (a || []).join("\n"); };
+    var list = function (a) { return (a || []).join("\n"); }, rt = d.ratings || {};
     var rows = (d.questions || []).map(function (q, i) {
       return '<tr data-q="' + i + '"><td><b>' + esc(q.no) + '</b></td><td class="ai-m"><input class="ai-marks" type="number" min="0" step="0.25" max="' + q.max_marks + '" value="' + q.marks + '" aria-label="Marks of question ' + esc(q.no) + '"> / ' + q.max_marks
-        + '</td><td><textarea class="ai-fb" rows="3" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea></td></tr>";
+        + '</td><td><input class="ai-note" maxlength="200" value="' + esc(q.note || "") + '" aria-label="Note on the copy for question ' + esc(q.no) + '">'
+        + '<textarea class="ai-fb" rows="2" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea></td></tr>";
     }).join("");
     p.innerHTML = '<div class="panel ai-review"><h2>AI evaluation: ' + esc(st.name || "Student") + (approved ? ' <span class="live">Approved</span>' : ' <span class="hid">Draft, not visible to the student</span>') + "</h2>"
-      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or feedback, then press Approve. Approving saves the marks, builds the evaluation report and uploads it with the student\'s copy as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
+      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, adds the question-wise details at the end, and uploads it as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
       + (d.unreadable ? '<p class="hint bad"><b>Could not be read:</b> ' + esc(d.unreadable) + "</p>" : "")
-      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Feedback for the student (Hindi)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy, and the details printed at the end (Hindi)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
       + '<p class="ai-total">Total: <b id="ai-sum"></b> / ' + (t.max_marks || "—") + "</p>"
-      + '<div class="fields"><label class="full">Overall feedback<textarea id="ai-overall" rows="4">' + esc(d.overall_feedback || "") + "</textarea></label>"
-      + '<label>Strengths (one per line)<textarea id="ai-str" rows="4">' + esc(list(d.strengths)) + "</textarea></label>"
-      + '<label>Areas to improve (one per line)<textarea id="ai-imp" rows="4">' + esc(list(d.improvements)) + "</textarea></label></div>"
+      + '<div class="fields"><label>Negative points (one per line)<textarea id="ai-neg" rows="5">' + esc(list(d.negative || d.improvements)) + "</textarea></label>"
+      + '<label>Positive points (one per line)<textarea id="ai-pos" rows="5">' + esc(list(d.positive || d.strengths)) + "</textarea></label>"
+      + '<label class="full">Most important improvement (one line)<input id="ai-key" maxlength="250" value="' + esc(d.key_improvement || "") + '"></label>'
+      + '<label class="full">Remark box on the cover (one short line)<input id="ai-remark" maxlength="200" value="' + esc(d.remark || "") + '"></label>'
+      + '<div class="full ai-rate"><span>Rating out of 5:</span>' + RATE.map(function (r) { return "<label>" + r[1] + '<input type="number" min="0" max="5" step="0.5" id="ai-r-' + r[0] + '" value="' + (rt[r[0]] === undefined ? "" : rt[r[0]]) + '"></label>'; }).join("") + "</div>"
+      + '<label class="full">Overall feedback<textarea id="ai-overall" rows="3">' + esc(d.overall_feedback || "") + "</textarea></label></div>"
       + '<p class="hint" style="margin:10px 0">' + costText(x) + "</p>"
       + '<div class="savebar plain"><button class="btn" type="button" id="ai-approve">' + (approved ? "Save changes and rebuild the checked copy" : "Approve and save") + '</button> <button class="btn line" type="button" id="ai-redo">Check again with AI</button> <button class="btn line" type="button" id="ai-close">Close</button></div></div>';
     sum();
@@ -286,15 +291,27 @@
     if ($("ai-sum")) $("ai-sum").textContent = num(s);
     return num(s);
   }
+  // Reads the edited draft. Positions given by the AI are kept as they are; only marks and texts can be edited here.
   function collect(x) {
     var d = x.ai_data, bad = "";
     var qs = (d.questions || []).map(function (q, i) {
-      var tr = document.querySelector('.ai-q tr[data-q="' + i + '"]'), m = Number(tr.querySelector(".ai-marks").value);
+      var tr = document.querySelector('.ai-q tr[data-q="' + i + '"]'), m = Number(tr.querySelector(".ai-marks").value), o = {};
       if (tr.querySelector(".ai-marks").value.trim() === "" || isNaN(m) || m < 0 || m > q.max_marks) bad = bad || "Marks of question " + q.no + " must be between 0 and " + q.max_marks + ".";
-      return { no: q.no, max_marks: q.max_marks, marks: num(m), feedback: tr.querySelector(".ai-fb").value.trim() };
+      Object.keys(q).forEach(function (k) { o[k] = q[k]; });
+      o.marks = num(m); o.note = tr.querySelector(".ai-note").value.trim(); o.feedback = tr.querySelector(".ai-fb").value.trim();
+      return o;
     });
-    var lines = function (id) { return $(id).value.split("\n").map(function (v) { return v.trim(); }).filter(Boolean); };
-    return { bad: bad, data: { model: d.model, questions: qs, overall_feedback: $("ai-overall").value.trim(), strengths: lines("ai-str"), improvements: lines("ai-imp"), unreadable: d.unreadable || "" } };
+    var lines = function (id) { return $(id).value.split("\n").map(function (v) { return v.trim(); }).filter(Boolean); }, out = {}, rt = {};
+    Object.keys(d).forEach(function (k) { out[k] = d[k]; });
+    RATE.forEach(function (r) {
+      var v = $("ai-r-" + r[0]).value.trim(), n = Number(v);
+      if (v !== "" && (isNaN(n) || n < 0 || n > 5)) bad = bad || "Each rating must be between 0 and 5.";
+      if (v !== "") rt[r[0]] = n;
+    });
+    delete out.strengths; delete out.improvements;
+    out.questions = qs; out.negative = lines("ai-neg"); out.positive = lines("ai-pos"); out.key_improvement = $("ai-key").value.trim();
+    out.remark = $("ai-remark").value.trim(); out.ratings = rt; out.overall_feedback = $("ai-overall").value.trim();
+    return { bad: bad, data: out };
   }
 
   // ---- evaluation report (PDF) ----
@@ -348,7 +365,7 @@
     ctx.fillStyle = "#9a3412"; ctx.font = "600 24px " + FONT; ctx.fillText("Marks obtained", MX + 30, y + 46);
     ctx.fillStyle = "#0b1f4b"; ctx.font = "800 52px " + FONT; ctx.fillText(info.total + (info.max ? " / " + info.max : ""), MX + 30, y + 96);
     y += 150;
-    heading("Question-wise evaluation");
+    heading("Question-wise details");
     var cQ = MX, cM = MX + 110, cF = MX + 300, wF = PW - MX - cF;
     data.questions.forEach(function (q) {
       ctx.font = "400 24px " + FONT;
@@ -361,7 +378,7 @@
       y += 30;
     });
     if (data.overall_feedback) { heading("Overall feedback"); para(data.overall_feedback, MX, PW - 2 * MX, 25); }
-    [["Strengths", data.strengths], ["Areas to improve", data.improvements]].forEach(function (s) {
+    [["Positive points", data.positive || data.strengths], ["Negative points", data.negative || data.improvements], ["Most important improvement", data.key_improvement ? [data.key_improvement] : []]].forEach(function (s) {
       if (!s[1] || !s[1].length) return;
       heading(s[0]);
       s[1].forEach(function (li) { need(42); ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(MX + 10, y - 9, 6, 0, 6.3); ctx.fill(); para(li, MX + 34, PW - 2 * MX - 34, 25); y += 6; });
@@ -386,26 +403,121 @@
   function canvasJpeg(c) {
     return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(ok); }, "image/jpeg", 0.9); });
   }
-  // Returns { blob, merged }: merged is false when the student's PDF could not be read, then the file has the report only.
+  // A piece of Hindi text as a transparent PNG, so that the browser shapes the letters. Sizes are in PDF points.
+  function textPng(text, widthPt, sizePt, weight, color) {
+    var K = 3, c = document.createElement("canvas"), ctx = c.getContext("2d"), font = (weight || 500) + " " + (sizePt * K) + "px " + FONT;
+    ctx.font = font;
+    var lines = wrap(ctx, text, widthPt * K), lh = Math.round(sizePt * K * 1.45), w = 0;
+    lines.forEach(function (l) { w = Math.max(w, ctx.measureText(l).width); });
+    c.width = Math.max(4, Math.ceil(w) + 4); c.height = Math.max(4, lines.length * lh + 6);
+    ctx = c.getContext("2d"); ctx.font = font; ctx.fillStyle = color || "#d01414"; ctx.textBaseline = "top";
+    lines.forEach(function (l, i) { ctx.fillText(l, 2, i * lh + 3); });
+    return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(function (buf) { ok({ buf: buf, w: c.width / K, h: c.height / K }); }); }, "image/png"); });
+  }
+  // Writes the evaluation on the pages of the student's copy: marks in a circle, ticks, a short note under each
+  // answer, the cover table and the Examiner's Comments page. Positions come from the AI as x, y from 0 to 1000
+  // (left to right, top to bottom). Anything without a usable position is simply not drawn; the detail pages
+  // added at the end always carry the full evaluation. Returns how many items were drawn.
+  function annotate(L, doc, data, total) {
+    var pages = doc.getPages(), RED = L.rgb(0.82, 0.08, 0.08), drawn = 0, jobs = Promise.resolve();
+    return doc.embedFont(L.StandardFonts.HelveticaBold).then(function (bold) {
+      // A spot on a page in PDF points, or null when the page or the position is missing or the page is rotated.
+      function spot(pageNo, x, y) {
+        var pg = pages[Number(pageNo) - 1];
+        if (!pg || (!x && !y) || (pg.getRotation().angle % 360) !== 0) return null;
+        var sz = pg.getSize();
+        return { pg: pg, x: Math.min(sz.width - 6, Math.max(6, x / 1000 * sz.width)), y: Math.min(sz.height - 6, Math.max(6, sz.height - y / 1000 * sz.height)), w: sz.width, h: sz.height };
+      }
+      function label(p, text, size, center) {
+        var w = bold.widthOfTextAtSize(text, size);
+        p.pg.drawText(text, { x: center ? p.x - w / 2 : p.x, y: p.y - size * 0.35, size: size, font: bold, color: RED });
+        drawn++;
+        return w;
+      }
+      function hindi(p, text, widthPt, size, weight) {
+        if (!text) return;
+        jobs = jobs.then(function () { return textPng(text, Math.max(60, Math.min(widthPt, p.w - p.x - 12)), size, weight); }).then(function (img) {
+          return doc.embedPng(img.buf).then(function (png) { p.pg.drawImage(png, { x: p.x, y: Math.max(4, p.y - img.h), width: img.w, height: img.h }); drawn++; });
+        });
+      }
+      (data.questions || []).forEach(function (q) {
+        var m = spot(q.page, q.mark_x, q.mark_y), text = q.marks + "/" + q.max_marks;
+        if (m) {
+          var s = Math.max(9, m.w / 52), w = bold.widthOfTextAtSize(text, s);
+          m.x = Math.min(m.w - w / 2 - 12, m.x);
+          label(m, text, s, true);
+          m.pg.drawEllipse({ x: m.x, y: m.y, xScale: w / 2 + 7, yScale: s * 0.95, borderColor: RED, borderWidth: 1.4 });
+        }
+        (q.ticks || []).forEach(function (k) {
+          var p = spot(k.page, k.x, k.y);
+          if (!p) return;
+          var u = p.w / 60;
+          p.pg.drawLine({ start: { x: p.x - u * 0.55, y: p.y }, end: { x: p.x - u * 0.1, y: p.y - u * 0.55 }, thickness: 1.8, color: RED });
+          p.pg.drawLine({ start: { x: p.x - u * 0.1, y: p.y - u * 0.55 }, end: { x: p.x + u * 0.8, y: p.y + u * 0.75 }, thickness: 1.8, color: RED });
+          drawn++;
+        });
+        var n = spot(q.page, q.note_x, q.note_y);
+        if (n) hindi(n, q.note, n.w * 0.62, Math.max(6.5, n.w / 82), 500);
+      });
+      // Cover page: marks in the "Obt." column, the total, the ratings and the Remark box.
+      var cv = data.cover || {};
+      if (cv.page) {
+        (cv.cells || []).forEach(function (c) {
+          var q = (data.questions || []).filter(function (v) { return String(v.no).trim() === String(c.no).trim(); })[0], p = q && spot(cv.page, c.x, c.y);
+          if (p) label(p, String(q.marks), Math.max(7, p.w / 70), true);
+        });
+        var tp = spot(cv.page, cv.total_x, cv.total_y);
+        if (tp) label(tp, String(total), Math.max(9, tp.w / 50), true);
+        (cv.rating_cells || []).forEach(function (c) {
+          var v = (data.ratings || {})[String(c.key).toLowerCase()], p = v === undefined ? null : spot(cv.page, c.x, c.y);
+          if (p) label(p, v + "/5", Math.max(7, p.w / 70), true);
+        });
+        var rp = spot(cv.page, cv.remark_x, cv.remark_y);
+        if (rp) {
+          var units = {}, order = [];
+          (data.questions || []).forEach(function (q) { if (!q.unit) return; if (!units[q.unit]) { units[q.unit] = [0, 0]; order.push(q.unit); } units[q.unit][0] += q.marks; units[q.unit][1] += q.max_marks; });
+          var lines = order.map(function (u) { return u + ": " + num(units[u][0]) + "/" + num(units[u][1]); });
+          if (data.remark) lines.push(data.remark);
+          hindi(rp, lines.join("\n"), rp.w * 0.19, Math.max(6, rp.w / 92), 600);
+        }
+      }
+      // Examiner's Comments page: numbered negative and positive points.
+      var cm = data.comments || {};
+      if (cm.page) {
+        var numbered = function (a) { return (a || []).map(function (t, i) { return (i + 1) + ". " + t; }).join("\n\n"); };
+        var np = spot(cm.page, cm.neg_x, cm.neg_y), pp = spot(cm.page, cm.pos_x, cm.pos_y);
+        if (np) hindi(np, numbered(data.negative) + (data.key_improvement ? "\n\nसबसे ज़रूरी सुधार: " + data.key_improvement : ""), np.w * 0.36, Math.max(7, np.w / 78), 500);
+        if (pp) hindi(pp, numbered(data.positive), pp.w * 0.34, Math.max(7, pp.w / 78), 500);
+      }
+      return jobs.then(function () { return drawn; });
+    });
+  }
+  // Returns { blob, merged, drawn }. merged is false when the student's PDF could not be opened: then the file
+  // has the evaluation pages only. Otherwise the copy comes first, written on, and the detail pages follow it.
   function buildPdf(info, data, copyPath) {
     var fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('400 24px "Noto Sans Devanagari"', "क"), document.fonts.load('700 24px "Inter"')]).catch(function () {}) : Promise.resolve();
     return Promise.all([pdfLib(), fontsReady]).then(function (r) {
-      var L = r[0], pages = buildPages(info, data);
-      return L.PDFDocument.create().then(function (doc) {
-        doc.setTitle("Evaluation Report - " + info.student + " - " + info.test);
+      var L = r[0], reportPages = buildPages(info, data), drawn = 0;
+      function addReport(doc) {
         var chain = Promise.resolve();
-        pages.forEach(function (c) {
+        reportPages.forEach(function (c) {
           chain = chain.then(function () { return canvasJpeg(c); }).then(function (buf) { return doc.embedJpg(buf); }).then(function (img) {
             doc.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
           });
         });
-        return chain.then(function () { return sb.storage.from("ras").createSignedUrl(copyPath, 600); }).then(function (u) {
-          if (u.error || !u.data) throw new Error("no url");
-          return fetch(u.data.signedUrl).then(function (f) { if (!f.ok) throw new Error("no file"); return f.arrayBuffer(); });
-        }).then(function (buf) { return L.PDFDocument.load(buf, { ignoreEncryption: true }); }).then(function (src) {
-          return doc.copyPages(src, src.getPageIndices()).then(function (cp) { cp.forEach(function (pg) { doc.addPage(pg); }); return true; });
-        }).catch(function () { return false; }).then(function (merged) {
-          return doc.save().then(function (bytes) { return { blob: new Blob([bytes], { type: "application/pdf" }), merged: merged }; });
+        return chain;
+      }
+      return sb.storage.from("ras").createSignedUrl(copyPath, 600).then(function (u) {
+        if (u.error || !u.data) throw new Error("no url");
+        return fetch(u.data.signedUrl).then(function (f) { if (!f.ok) throw new Error("no file"); return f.arrayBuffer(); });
+      }).then(function (buf) { return L.PDFDocument.load(buf, { ignoreEncryption: true }); }).then(function (doc) {
+        return annotate(L, doc, data, info.total).then(function (n) { drawn = n; return doc; }, function () { return doc; });
+      }).then(function (doc) { return { doc: doc, merged: true }; }, function () {
+        return L.PDFDocument.create().then(function (doc) { return { doc: doc, merged: false }; });
+      }).then(function (o) {
+        o.doc.setTitle("Checked copy - " + info.student + " - " + info.test);
+        return addReport(o.doc).then(function () { return o.doc.save(); }).then(function (bytes) {
+          return { blob: new Blob([bytes], { type: "application/pdf" }), merged: o.merged, drawn: drawn };
         });
       });
     });
@@ -419,9 +531,9 @@
     busy = true; btn.disabled = true; btn.textContent = "Building the checked copy…";
     var info = { student: st.name || "Student", test: t.title, pack: (A.tsPack() || {}).title || "", total: total, max: t.max_marks || 0,
       date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) };
-    var path = "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", merged = true;
+    var path = "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", merged = true, drawn = 0;
     buildPdf(info, c.data, x.file_path).then(function (r) {
-      merged = r.merged;
+      merged = r.merged; drawn = r.drawn;
       return sb.storage.from("ras").upload(path, r.blob, { contentType: "application/pdf", upsert: false });
     }).then(function (u) {
       if (u.error) throw { message: "The checked copy could not be uploaded (" + u.error.message + ")" };
@@ -431,7 +543,9 @@
       if (r.error) throw r.error;
       busy = false; openId = null;
       A.flash("Approved for " + info.student + ": " + total + " marks saved and the checked copy uploaded."
-        + (merged ? "" : " The student's PDF could not be opened, so the checked copy has the evaluation report only."));
+        + (!merged ? " The student's PDF could not be opened, so the checked copy has the evaluation pages only."
+          : drawn ? " " + drawn + " marks, ticks and notes were written on the copy. Open the checked copy once to see that they sit in the right places."
+          : " Nothing could be written on the pages of this copy (no positions in this draft), so the evaluation is on the pages added at the end."));
       A.reload();
     }).catch(function (e) { busy = false; btn.disabled = false; btn.textContent = "Approve and save"; A.flash((e && e.message) || "Could not approve. Try again.", true); });
   }

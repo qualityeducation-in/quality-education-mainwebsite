@@ -511,3 +511,7 @@ td.c-ai{min-width:120px;font-size:.82rem}
 @keyframes ai-stripe{to{background-position:28px 0}}
 .ai-msg{font-weight:600}
 @media (prefers-reduced-motion:reduce){.ai-bar.wait i,.ai-pg i.run{animation:none}}
+.ai-review input.ai-note{width:100%;min-width:320px;margin-bottom:6px;font-size:.88rem}
+.ai-rate{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.ai-rate span{font-weight:600;font-size:.88rem;padding-bottom:10px}
+.ai-rate label{flex:0 0 130px;font-size:.78rem}
