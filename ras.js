@@ -16,7 +16,7 @@
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
   var me = null, packs = [], owned = [], myPacks = [], mine = false, wantMine = location.hash === "#my";
-  var pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null;
+  var pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null, wantOffer = false;
   function openPop(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   function closePop(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
 
@@ -25,11 +25,11 @@
   var loginForm = Q.stu.mountForm($("lg-holder"), {
     onDone: function (student) {
       me = student; drawAcct(); closePop(loginPop);
-      var id = wanted; wanted = null;
-      loadOwned().then(function () { if (wantMine) setMine(true); else if (id != null) buy(id); });
+      var id = wanted, offer = wantOffer; wanted = null; wantOffer = false;
+      loadOwned().then(function () { if (wantMine) setMine(true); else if (id != null) { if (offer) openOffer(id); else buy(id); } });
     }
   });
-  function openLogin(id, mode) { wanted = id == null ? null : id; openPop(loginPop); loginForm.show(mode || "in"); }
+  function openLogin(id, mode, offer) { wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
   function drawAcct() {
@@ -69,6 +69,11 @@
   function openOffer(id) {
     var x = packs.concat(myPacks).filter(function (p) { return String(p.id) === String(id); })[0];
     if (!x) return;
+    // The offer is shown only to a logged-in student, so that the team knows who asked for it.
+    if (!me) return openLogin(x.id, "in", true);
+    if (isOwned(x.id)) return;
+    // Record the interest for Admin > RAS Mains > Payment. A failure here never blocks the popup.
+    try { Q.stu.sb.rpc("ras_offer_click", { p_package: x.id }).then(function () {}, function () {}); } catch (err) {}
     var s = Q.SET || {}, wa = tenDigits(T("ras_offer_wa_no")) || tenDigits(s.ras_wa) || tenDigits(s.phone), call = tenDigits(T("ras_offer_call_no")) || tenDigits(s.phone) || wa;
     $("ras-offer-pack").textContent = x.title;
     $("ras-offer-call").hidden = !call; if (call) $("ras-offer-call").href = "tel:+91" + call;
@@ -241,7 +246,7 @@
       }
       return;
     }
-    if (e.target.closest("[data-login-close]")) { wanted = null; wantMine = false; closePop(loginPop); }
+    if (e.target.closest("[data-login-close]")) { wanted = null; wantOffer = false; wantMine = false; closePop(loginPop); }
   });
 
   if (!sb) return closed();

@@ -1097,20 +1097,27 @@
   function loadRasPayment() {
     Promise.all([sb.from("settings").select("*"), loadRasMeta(), sb.rpc("admin_razorpay_status"),
       sb.from("ras_orders").select("*").order("created_at", { ascending: false }).limit(1000),
-      sb.from("ras_packages").select("*")]).then(function (r) {
+      sb.from("ras_packages").select("*"),
+      sb.from("ras_offer_clicks").select("*").order("created_at", { ascending: false }).limit(1000)]).then(function (r) {
       r[4] = r[4].data || [];
+      OC.bad = !!r[5].error; OC.rows = r[5].data || [];
       if (r[0].error) return fail(r[0].error);
       var s = {};
       (r[0].data || []).forEach(function (row) { s[row.k] = row.v; });
       var on = !!((s.ras_upi || "").trim() || (s.ras_qr || "").trim());
       var rzBad = !!r[2].error, rz = r[2].data || { key_id: "", has_secret: false }, rzMode = s.ras_pay_mode === "razorpay", orders = r[3].data || [];
-      var sids = orders.map(function (o) { return o.student_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      var sids = orders.concat(OC.rows).map(function (o) { return o.student_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       // Student names are read in groups of 100 ids so that the request address never gets too long.
       var groups = [];
       for (var gi = 0; gi < sids.length; gi += 100) groups.push(sb.from("students").select("*").in("id", sids.slice(gi, gi + 100)));
-      return Promise.all(groups).then(function (sts) {
-      var names = {};
+      // Packages already owned by the students of the More Offers list, to show who bought after asking.
+      var ocIds = OC.rows.map(function (o) { return o.student_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; }), ownGroups = [];
+      for (var oi = 0; oi < ocIds.length; oi += 100) ownGroups.push(sb.from("student_packages").select("*").in("student_id", ocIds.slice(oi, oi + 100)));
+      return Promise.all([Promise.all(groups), Promise.all(ownGroups)]).then(function (both) {
+      var names = {}, sts = both[0];
       sts.forEach(function (st) { (st.data || []).forEach(function (x) { names[x.id] = x; }); });
+      OC.own = {};
+      both[1].forEach(function (g) { (g.data || []).forEach(function (x) { OC.own[x.student_id + "|" + x.package_id] = true; }); });
       PO.orders = orders; PO.names = names; PO.packs = r[4] || [];
       var rzBox = rzBad
         ? '<div class="panel"><h2>Online payment (Razorpay)</h2><p class="hint bad" style="margin:0"><b>One step is pending.</b> Run update23.sql once in Supabase (SQL Editor), then refresh this page.</p></div>'
@@ -1133,7 +1140,7 @@
         + '</div><div class="savebar"><button class="btn" type="submit" id="pay-save">Save Payment Details</button></div></form>'
         + '<p class="hint"><b>Different UPI ID or QR code for one package:</b> open the Packages tab, press Edit on that package and fill "UPI ID for this package only" or "QR code for this package only". That package then shows its own details; all other packages keep showing the common ones above.</p>'
         + '<p class="hint">The line shown under the QR code ("After the payment, share the payment screenshot…") and the other words of the popup can be changed in the Page Text tab, in the box "Message after Buy Now".</p>'
-        + ordBox;
+        + ordBox + offerBox();
       });
     });
   }
@@ -1190,6 +1197,46 @@
     csvFile("ras-online-payments", [["Date", "Student", "Mobile", "Package", "Amount", "Status", "Razorpay payment ID", "Razorpay order ID", "Paid at"]].concat(list.map(function (o) {
       var n = PO.names[o.student_id] || {};
       return [poFull(o.created_at), n.name || "", n.phone || "", poPack(o), o.amount, o.status === "paid" ? "Paid" : "Not completed", o.rz_payment_id || "", o.rz_order_id || "", poFull(o.paid_at)];
+    })));
+  }
+  // "More Offers" interest list: students who opened the More Offers popup of a package (newest first).
+  var OC = { rows: [], own: {}, bad: false, q: "", st: "" };
+  function ocList() {
+    var q = OC.q.trim().toLowerCase();
+    return OC.rows.filter(function (o) {
+      var n = PO.names[o.student_id] || {}, bought = !!OC.own[o.student_id + "|" + o.package_id];
+      if (q && ((n.name || "") + " " + (n.phone || "") + " " + poPack(o)).toLowerCase().indexOf(q) < 0) return false;
+      if (OC.st && (bought ? "yes" : "no") !== OC.st) return false;
+      return true;
+    });
+  }
+  function ocRows() {
+    var list = ocList();
+    return { info: "Showing " + list.length + " of " + OC.rows.length + (OC.rows.length >= 1000 ? " (latest 1000)" : ""),
+      rows: list.slice(0, 500).map(function (o) {
+        var n = PO.names[o.student_id] || {}, bought = !!OC.own[o.student_id + "|" + o.package_id];
+        return "<tr><td>" + esc(fmtDate(o.created_at)) + "</td><td><b>" + esc(n.name || "—") + "</b></td><td>" + esc(n.phone || "") + "</td><td>" + esc(n.city || "") + "</td><td>" + esc(poPack(o))
+          + "</td><td>" + (bought ? '<span class="live">Purchased</span>' : '<span class="hid">Not yet</span>') + "</td></tr>";
+      }).join("") || '<tr><td colspan="6" class="none">No student matches.</td></tr>' };
+  }
+  function offerBox() {
+    if (OC.bad) return '<h2 class="subh">More Offers clicks</h2><p class="hint bad"><b>One step is pending.</b> Run update25.sql once in Supabase (SQL Editor), then refresh this page.</p>';
+    if (!OC.rows.length) return '<h2 class="subh">More Offers clicks</h2><p class="hint">No student has opened More Offers yet. Students who press the More Offers button (after login) are listed here with their name and mobile number.</p>';
+    var d = ocRows();
+    return '<h2 class="subh">More Offers clicks</h2><div class="tools po-tools">'
+      + '<input type="search" id="oc-q" placeholder="Student, mobile or package" aria-label="Search" value="' + esc(OC.q) + '">'
+      + '<select id="oc-st" aria-label="Purchased"><option value="">All students</option><option value="no"' + (OC.st === "no" ? " selected" : "") + '>Not purchased yet</option><option value="yes"' + (OC.st === "yes" ? " selected" : "") + ">Purchased</option></select>"
+      + '<button class="btn sm line" type="button" id="oc-csv">Download Excel (CSV)</button></div>'
+      + '<p class="hint" id="oc-info" style="margin:8px 0">' + esc(d.info) + "</p>"
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Mobile</th><th>City</th><th>Package</th><th>Purchased</th></tr></thead><tbody id="oc-body">' + d.rows + "</tbody></table></div>";
+  }
+  function ocRedraw() { OC.q = $("oc-q").value; OC.st = $("oc-st").value; var d = ocRows(); $("oc-body").innerHTML = d.rows; $("oc-info").textContent = d.info; }
+  function ocCsv() {
+    var list = ocList();
+    if (!list.length) return flash("No student matches.", true);
+    csvFile("ras-more-offers", [["Date", "Student", "Mobile", "Mail ID", "City", "Package", "Purchased"]].concat(list.map(function (o) {
+      var n = PO.names[o.student_id] || {};
+      return [poFull(o.created_at), n.name || "", n.phone || "", n.email || "", n.city || "", poPack(o), OC.own[o.student_id + "|" + o.package_id] ? "Yes" : "No"];
     })));
   }
   function saveRazorpay() {
@@ -1707,6 +1754,7 @@
   });
   view.addEventListener("input", function (e) {
     if (/^po-(from|to|q|pack|amt|status)$/.test(e.target.id || "")) return poRedraw();
+    if (e.target.id === "oc-q" || e.target.id === "oc-st") return ocRedraw();
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
     if (e.target.id === "pq") {
       S.pq = e.target.value; drawEntity();
@@ -1762,6 +1810,7 @@
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
     if (t.id === "po-csv") return poCsv();
+    if (t.id === "oc-csv") return ocCsv();
     if (t.id === "po-clear") { ["from", "to", "q", "pack", "amt", "status"].forEach(function (k) { $("po-" + k).value = ""; }); return poRedraw(); }
     if (t.id === "lead-csv") return leadsCsv(t);
     if (t.id === "n-csv") return normCsv(t);
