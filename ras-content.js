@@ -40,7 +40,7 @@
       + (t.paper ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
-      + (!t.upload_on && t.key ? btn("key", T("rc_key")) : "")
+      + (!t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
@@ -86,6 +86,13 @@
       location.href = r.data.signedUrl;
     }, function (err) { if (btn) btn.disabled = false; note(stu.errText(err, "This file could not be opened. Please try again.")); });
   }
+  // Answer key: when both the Hindi and the English file exist, the student first chooses the language.
+  var keyPop = $("rc-key"), keyTest = null;
+  function openKey(t, btn) {
+    if (!(t.key && t.key_en)) return openFile(t.key || t.key_en, btn);
+    keyTest = t; $("rc-key-test").textContent = t.title;
+    if (keyPop.showModal) keyPop.showModal(); else keyPop.setAttribute("open", "");
+  }
   function pickCopy(id) { busyId = id; var f = $("rc-file"); f.value = ""; f.click(); }
   function uploadCopy(file) {
     var id = busyId, btn = document.querySelector('[data-act="upload"][data-id="' + id + '"]');
@@ -113,8 +120,12 @@
       if (!t) return;
       if (b.dataset.act === "upload") return pickCopy(id);
       if (b.dataset.act === "result") return go("result/" + id);
+      if (b.dataset.act === "key") return openKey(t, b);
       return openFile(t[b.dataset.act], b);
     }
+    var kb = ev.target.closest("[data-key-lang]");
+    if (kb) { var kp = kb.dataset.keyLang === "en" ? keyTest.key_en : keyTest.key; keyPop.close(); return openFile(kp, null); }
+    if (ev.target.closest("[data-key-close]") || ev.target === keyPop) return keyPop.close();
     var f = ev.target.closest("[data-file]");
     if (f) openFile(f.dataset.file, f);
   });

@@ -920,7 +920,8 @@
   /* ---------- RAS Mains > Tests: tests of each package, answer copies, marks and checked copies ---------- */
   // Tables ras_tests and ras_copies, private storage folder "ras" (SQL: update21.sql).
   var TS = { pack: Number(sessionStorage.getItem("qe_ras_tp")) || 0, packs: [], tests: [], counts: {}, edit: null, bad: false, copiesOf: null, copies: [], stu: {} };
-  var TFILES = [["schedule", "Schedule (PDF or image)"], ["paper", "Test paper (PDF)"], ["key", "Answer key (PDF)"]];
+  // [column prefix, label, short name in the list]. The answer key has a Hindi file and an English file.
+  var TFILES = [["schedule", "Schedule (PDF or image)", "schedule"], ["paper", "Test paper (PDF)", "paper"], ["key", "Answer key - Hindi (PDF)", "key Hindi"], ["key_en", "Answer key - English (PDF)", "key English"]];
   function tsPack() { return TS.packs.filter(function (p) { return p.id === TS.pack; })[0]; }
   function tsTest(id) { return TS.tests.filter(function (t) { return t.id === id; })[0]; }
   // Private files are opened through a short-lived link, in a new tab that is opened right at the click.
@@ -976,7 +977,7 @@
     var rows = TS.tests.map(function (t) {
       var c = TS.counts[t.id] || { all: 0, done: 0 };
       return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
-        + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + f[0] + "</span>"; }).join("") + "</td>"
+        + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
         + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
         + "<td>" + (t.is_active ? '<span class="live">Live</span>' : '<span class="hid">Hidden</span>') + "</td>"
@@ -1033,11 +1034,14 @@
       if (!picked.length) return id;
       var paths = {};
       return Promise.all(picked.map(function (x) {
-        return rasUpload(x[1], "tests/" + id + "/" + x[0] + "-" + Date.now() + "." + fileExt(x[1]), x[0] !== "schedule").then(function (p) { paths[x[0] + "_path"] = p; });
+        return rasUpload(x[1], "tests/" + id + "/" + x[0].replace("_", "-") + "-" + Date.now() + "." + fileExt(x[1]), x[0] !== "schedule").then(function (p) { paths[x[0] + "_path"] = p; });
       })).then(function () {
         return sb.from("ras_tests").update(paths).eq("id", id).then(function (r) { if (r.error) throw r.error; return id; });
       });
-    }).then(function () { TS.edit = null; flash("Test saved."); loadRasTests(); }).catch(stop);
+    }).then(function () { TS.edit = null; flash("Test saved."); loadRasTests(); }).catch(function (err) {
+      if (/key_en_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the English answer key: run update26.sql once in Supabase (SQL Editor), then save again.", true); }
+      stop(err);
+    });
   }
 
   // Answer copies of one test: download each copy, enter marks, upload the checked copy.
