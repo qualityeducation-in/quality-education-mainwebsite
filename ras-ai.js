@@ -1,0 +1,410 @@
+/* AI copy checking for the RAS Mains admin (Copies view of a test).
+   The Claude API is called by the Supabase Edge Function "ras-check"; the API key never reaches this page.
+   The function writes a DRAFT on the copy row (ai_status, ai_marks, ai_data). The admin reviews the draft here,
+   can change every mark and feedback, and approves it. Approving builds the evaluation report (PDF), puts the
+   student's own copy behind it, uploads it as the checked copy and saves the marks. */
+(function () {
+  "use strict";
+  var A = window.QEAdmin;
+  if (!A) return;
+  var sb = A.sb, esc = A.esc, TS = A.TS;
+  var openId = null, queue = [], poll = null, busy = false;
+  // Price of Claude Opus 5.5 in US dollars per million tokens, used only for the cost shown to the admin.
+  var PRICE = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10] };
+  var STALE_MS = 8 * 60 * 1000;
+
+  function $(id) { return document.getElementById(id); }
+  function copyOf(id) { return (TS.copies || []).filter(function (c) { return c.id === Number(id); })[0]; }
+  function test() { return A.tsTest(TS.copiesOf); }
+  function ready() { var c = (TS.copies || [])[0]; return !c || c.ai_status !== undefined; }
+  function stateOf(x) {
+    var s = x.ai_status || "";
+    if (s === "working" && x.ai_at && Date.now() - new Date(x.ai_at).getTime() > STALE_MS) return "stale";
+    return s;
+  }
+  function sentAt(t) { return t ? new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function inBatch() { return (TS.copies || []).filter(function (x) { return x.ai_status === "batch"; }); }
+  function num(v) { return Math.round(Number(v) * 100) / 100; }
+
+  function cellHtml(x) {
+    var s = stateOf(x), id = x.id;
+    if (s === "working") return '<span class="ai-st work">Checking…</span>';
+    if (s === "batch") return '<span class="ai-st work">In batch</span><br><span class="ai-sub">sent ' + esc(sentAt(x.ai_at)) + "</span>";
+    if (s === "done") return '<span class="ai-st done">Draft: ' + num(x.ai_marks) + '</span><br><button class="btn sm" type="button" data-ai-review="' + id + '">Review</button>';
+    if (s === "approved") return '<span class="ai-st ok">Approved</span><br><button class="link" type="button" data-ai-review="' + id + '">View</button>';
+    if (s === "error" || s === "stale") {
+      return '<span class="ai-st bad" title="' + esc(x.ai_error || "") + '">' + esc(s === "stale" ? "It took too long." : (x.ai_error || "Failed")) + '</span><br><button class="link" type="button" data-ai-run="' + id + '">Try again</button>';
+    }
+    if (queue.indexOf(id) >= 0) return '<span class="ai-st">In queue</span>';
+    return '<button class="btn sm line" type="button" data-ai-run="' + id + '">AI Check</button>';
+  }
+  function drawCells() {
+    Array.prototype.forEach.call(document.querySelectorAll("td.c-ai"), function (td) {
+      var x = copyOf(td.dataset.ai);
+      if (x) td.innerHTML = cellHtml(x);
+    });
+    var tools = $("ai-tools"), t = test();
+    if (!tools || !t) return;
+    var left = pending().length, working = (TS.copies || []).filter(function (x) { return stateOf(x) === "working"; }).length;
+    tools.innerHTML = !ready() ? ""
+      : '<button class="btn sm line" type="button" id="ai-batch"' + (left && !busy ? "" : " disabled") + ">Send all unchecked to AI batch (" + left + ")</button>"
+        + (inBatch().length ? ' <button class="btn sm line" type="button" id="ai-sync">Get batch results (' + inBatch().length + " waiting)</button>" : "")
+        + (working ? ' <span class="ai-st work">' + working + " being checked…</span>" : "");
+    var note = $("ai-note");
+    if (note) {
+      note.innerHTML = !ready() ? "<b>AI checking: one step is pending.</b> Run update27.sql once in Supabase (SQL Editor), then refresh this page."
+        : !t.model_path ? "<b>AI checking needs the model answer.</b> Open Edit on this test and upload the \"Model answer / marking scheme\" PDF. Students never see that file."
+        : !t.paper_path ? "<b>AI checking needs the test paper.</b> Open Edit on this test and upload the test paper PDF."
+        : "<b>AI checking</b> reads each copy with the test paper and the model answer and prepares a draft (marks and Hindi feedback for every question). Nothing reaches the student until you open <b>Review</b> and press Approve. "
+          + "<b>Send all unchecked to AI batch</b> costs about half and needs no open page: the drafts usually arrive within a few hours, at most 24 hours. Come back later and press <b>Get batch results</b>. "
+          + "<b>AI Check</b> on one line checks that copy now (1 to 3 minutes) at the normal price.";
+      note.className = "hint" + (!ready() || !t.model_path || !t.paper_path ? " bad" : "");
+    }
+  }
+  function pending() {
+    return (TS.copies || []).filter(function (x) {
+      var s = stateOf(x);
+      return (x.marks === null || x.marks === undefined) && s !== "done" && s !== "approved" && s !== "working" && s !== "batch" && queue.indexOf(x.id) < 0;
+    });
+  }
+
+  // ---- starting a check ----
+  function errText(code, detail) {
+    return ({
+      NO_API_KEY: "The Claude API key is not set. Add ANTHROPIC_API_KEY in Supabase > Edge Functions > Secrets.",
+      NO_MODEL_ANSWER: "Upload the model answer / marking scheme PDF for this test first (Edit on the test).",
+      NO_PAPER: "Upload the test paper PDF for this test first (Edit on the test).",
+      NOT_ADMIN: "Only an admin can start a check. Log in to the admin again.",
+      DB_NOT_READY: "Run update27.sql once in Supabase (SQL Editor), then try again.",
+      SERVER_NOT_READY: "The checking function cannot reach the database. Deploy the ras-check function again.",
+      NO_COPY: "This copy was not found. Refresh the page.",
+      NO_TEST: "The test of this copy was not found. Refresh the page.",
+      TOO_MANY: "At most 300 copies can be sent in one batch. Send them in two parts.",
+      API: detail || "The Claude API refused the request."
+    })[code] || ("The check could not be started" + (detail || code ? " (" + (detail || code) + ")" : "") + ".");
+  }
+  function run(id) {
+    var x = copyOf(id), t = test();
+    if (!x || !t) return Promise.resolve(false);
+    if (!ready()) { A.flash(errText("DB_NOT_READY"), true); return Promise.resolve(false); }
+    if (!t.model_path) { A.flash(errText("NO_MODEL_ANSWER"), true); return Promise.resolve(false); }
+    if (!t.paper_path) { A.flash(errText("NO_PAPER"), true); return Promise.resolve(false); }
+    x.ai_status = "working"; x.ai_at = new Date().toISOString(); x.ai_error = "";
+    if (openId === id) closePanel();
+    drawCells();
+    return sb.functions.invoke("ras-check", { body: { copy_id: id } }).then(function (r) {
+      if (!r.error && r.data && r.data.ok) { watch(); return true; }
+      var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
+      return parse.then(function (b) {
+        var missing = !b.error && (!ctx || ctx.status === 404 || /Failed to send|not found/i.test((r.error && r.error.message) || ""));
+        var msg = missing ? "The checking function is not set up yet. Create the Edge Function \"ras-check\" in Supabase (see the setup guide)." : errText(b.error, b.detail);
+        x.ai_status = "error"; x.ai_error = msg; drawCells(); A.flash(msg, true);
+        return false;
+      });
+    }, function (e) {
+      x.ai_status = "error"; x.ai_error = "Network problem. Try again."; drawCells(); A.flash(x.ai_error + " (" + ((e && e.message) || "") + ")", true);
+      return false;
+    });
+  }
+  function next() {
+    if (!queue.length) return drawCells();
+    if ((TS.copies || []).some(function (x) { return stateOf(x) === "working"; })) return;
+    var id = queue.shift();
+    run(id).then(function (ok) { if (!ok) { queue = []; drawCells(); } });
+  }
+  // Reads the answer of the Edge Function: { ok, data } on success, { ok: false, msg } with a readable message otherwise.
+  function callFn(body) {
+    return sb.functions.invoke("ras-check", { body: body }).then(function (r) {
+      if (!r.error && r.data && r.data.ok) return { ok: true, data: r.data };
+      var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
+      return parse.then(function (b) {
+        var missing = !b.error && (!ctx || ctx.status === 404 || /Failed to send|not found/i.test((r.error && r.error.message) || ""));
+        return { ok: false, msg: missing ? "The checking function is not set up yet. Create the Edge Function \"ras-check\" in Supabase (see the setup guide)." : errText(b.error, b.detail) };
+      });
+    }, function (e) { return { ok: false, msg: "Network problem. Try again. (" + ((e && e.message) || "") + ")" }; });
+  }
+  // Reads the AI columns of this test again and redraws only the AI cells, so nothing typed in the table is lost.
+  function refreshAi() {
+    return sb.from("ras_copies").select("*").eq("test_id", TS.copiesOf).then(function (r) {
+      if (r.error) return;
+      (r.data || []).forEach(function (n) {
+        var x = copyOf(n.id);
+        if (!x) return;
+        ["ai_status", "ai_error", "ai_marks", "ai_data", "ai_at", "ai_batch", "ai_tokens_in", "ai_tokens_out"].forEach(function (k) { x[k] = n[k]; });
+      });
+      drawCells();
+    });
+  }
+  // Batch: all unchecked copies of the test go to Claude as one Message Batch.
+  function sendBatch() {
+    var t = test(), list = pending();
+    if (!t || !list.length || busy) return;
+    if (!t.model_path) return A.flash(errText("NO_MODEL_ANSWER"), true);
+    if (!t.paper_path) return A.flash(errText("NO_PAPER"), true);
+    if (!window.confirm("Send " + list.length + " copies to the AI batch?\n\nThe drafts usually arrive within a few hours, at most 24 hours. Each copy uses Claude API credit (about half of the normal price). You can close this page after sending.")) return;
+    busy = true; drawCells();
+    callFn({ action: "batch_start", copy_ids: list.slice(0, 300).map(function (x) { return x.id; }) }).then(function (r) {
+      busy = false;
+      if (!r.ok) { drawCells(); return A.flash(r.msg, true); }
+      A.flash(r.data.count + " copies sent to the AI batch. Come back in a few hours and press Get batch results." + (list.length > 300 ? " Press the button again for the remaining copies." : ""));
+      refreshAi();
+    });
+  }
+  var lastSync = 0;
+  function syncBatch(quiet) {
+    if (!inBatch().length || busy) return;
+    lastSync = Date.now(); busy = true; if (!quiet) drawCells();
+    callFn({ action: "batch_sync", test_id: TS.copiesOf }).then(function (r) {
+      busy = false;
+      if (!r.ok) { drawCells(); if (!quiet) A.flash(r.msg, true); return; }
+      var d = r.data;
+      if (!quiet || d.finished || d.failed) {
+        A.flash(d.finished || d.failed ? d.finished + " drafts are ready for review" + (d.failed ? ", " + d.failed + " failed (see the AI check column)" : "") + (d.waiting ? ", " + d.waiting + " still in the batch." : ".")
+          : "The batch is still being processed (" + d.waiting + " copies). Try again later.");
+      }
+      refreshAi();
+    });
+  }
+  // While a copy is being checked, read the AI columns of this test every 8 seconds.
+  function watch() {
+    if (poll) return;
+    poll = setInterval(function () {
+      if (!TS.copiesOf || !document.querySelector("td.c-ai")) { clearInterval(poll); poll = null; queue = []; return; }
+      sb.from("ras_copies").select("*").eq("test_id", TS.copiesOf).then(function (r) {
+        if (r.error) return;
+        (r.data || []).forEach(function (n) {
+          var x = copyOf(n.id);
+          if (!x) return;
+          ["ai_status", "ai_error", "ai_marks", "ai_data", "ai_at", "ai_tokens_in", "ai_tokens_out"].forEach(function (k) { x[k] = n[k]; });
+        });
+        drawCells();
+        var working = (TS.copies || []).some(function (x) { return stateOf(x) === "working"; });
+        if (!working && queue.length) next();
+        else if (!working) { clearInterval(poll); poll = null; }
+      });
+    }, 8000);
+  }
+
+  // ---- review panel ----
+  function costText(x) {
+    var d = x.ai_data || {}, p = PRICE[d.model], tin = x.ai_tokens_in || 0, tout = x.ai_tokens_out || 0;
+    if (!tin && !tout) return "";
+    var usd = p ? (tin * p[0] + tout * p[1]) / 1e6 * (d.batch ? 0.5 : 1) : 0;
+    return "Tokens read " + tin.toLocaleString("en-IN") + ", written " + tout.toLocaleString("en-IN") + (p ? " · API cost of this copy at most about $" + usd.toFixed(2) : "") + " · " + esc(d.model || "") + (d.batch ? " · batch" : "");
+  }
+  function closePanel() { openId = null; var p = $("ai-panel"); if (p) p.innerHTML = ""; }
+  function review(id) {
+    var x = copyOf(id), t = test(), p = $("ai-panel");
+    if (!x || !t || !p || !x.ai_data) return;
+    openId = x.id;
+    var d = x.ai_data, st = (TS.stu || {})[x.student_id] || {}, approved = x.ai_status === "approved";
+    var list = function (a) { return (a || []).join("\n"); };
+    var rows = (d.questions || []).map(function (q, i) {
+      return '<tr data-q="' + i + '"><td><b>' + esc(q.no) + '</b></td><td class="ai-m"><input class="ai-marks" type="number" min="0" step="0.25" max="' + q.max_marks + '" value="' + q.marks + '" aria-label="Marks of question ' + esc(q.no) + '"> / ' + q.max_marks
+        + '</td><td><textarea class="ai-fb" rows="3" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea></td></tr>";
+    }).join("");
+    p.innerHTML = '<div class="panel ai-review"><h2>AI evaluation: ' + esc(st.name || "Student") + (approved ? ' <span class="live">Approved</span>' : ' <span class="hid">Draft, not visible to the student</span>') + "</h2>"
+      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or feedback, then press Approve. Approving saves the marks, builds the evaluation report and uploads it with the student\'s copy as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
+      + (d.unreadable ? '<p class="hint bad"><b>Could not be read:</b> ' + esc(d.unreadable) + "</p>" : "")
+      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Feedback for the student (Hindi)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      + '<p class="ai-total">Total: <b id="ai-sum"></b> / ' + (t.max_marks || "—") + "</p>"
+      + '<div class="fields"><label class="full">Overall feedback<textarea id="ai-overall" rows="4">' + esc(d.overall_feedback || "") + "</textarea></label>"
+      + '<label>Strengths (one per line)<textarea id="ai-str" rows="4">' + esc(list(d.strengths)) + "</textarea></label>"
+      + '<label>Areas to improve (one per line)<textarea id="ai-imp" rows="4">' + esc(list(d.improvements)) + "</textarea></label></div>"
+      + '<p class="hint" style="margin:10px 0">' + costText(x) + "</p>"
+      + '<div class="savebar plain"><button class="btn" type="button" id="ai-approve">' + (approved ? "Save changes and rebuild the checked copy" : "Approve and save") + '</button> <button class="btn line" type="button" id="ai-redo">Check again with AI</button> <button class="btn line" type="button" id="ai-close">Close</button></div></div>';
+    sum();
+    p.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  function sum() {
+    var s = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(".ai-marks"), function (i) { s += Number(i.value) || 0; });
+    if ($("ai-sum")) $("ai-sum").textContent = num(s);
+    return num(s);
+  }
+  function collect(x) {
+    var d = x.ai_data, bad = "";
+    var qs = (d.questions || []).map(function (q, i) {
+      var tr = document.querySelector('.ai-q tr[data-q="' + i + '"]'), m = Number(tr.querySelector(".ai-marks").value);
+      if (tr.querySelector(".ai-marks").value.trim() === "" || isNaN(m) || m < 0 || m > q.max_marks) bad = bad || "Marks of question " + q.no + " must be between 0 and " + q.max_marks + ".";
+      return { no: q.no, max_marks: q.max_marks, marks: num(m), feedback: tr.querySelector(".ai-fb").value.trim() };
+    });
+    var lines = function (id) { return $(id).value.split("\n").map(function (v) { return v.trim(); }).filter(Boolean); };
+    return { bad: bad, data: { model: d.model, questions: qs, overall_feedback: $("ai-overall").value.trim(), strengths: lines("ai-str"), improvements: lines("ai-imp"), unreadable: d.unreadable || "" } };
+  }
+
+  // ---- evaluation report (PDF) ----
+  // The report is drawn on a canvas so that the browser shapes the Hindi text correctly, then each page
+  // is placed in a PDF as an image. The student's own copy follows the report pages.
+  var PW = 1240, PH = 1754, MX = 84, FONT = '"Inter","Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif';
+  function wrap(ctx, text, width) {
+    var out = [];
+    String(text || "").split("\n").forEach(function (para) {
+      var line = "";
+      para.split(/\s+/).filter(Boolean).forEach(function (w) {
+        var tryLine = line ? line + " " + w : w;
+        if (ctx.measureText(tryLine).width <= width) { line = tryLine; return; }
+        if (line) out.push(line);
+        while (ctx.measureText(w).width > width && w.length > 1) {
+          var k = w.length - 1;
+          while (k > 1 && ctx.measureText(w.slice(0, k)).width > width) k--;
+          out.push(w.slice(0, k)); w = w.slice(k);
+        }
+        line = w;
+      });
+      out.push(line);
+    });
+    return out;
+  }
+  function buildPages(info, data) {
+    var pages = [], ctx, y;
+    function page() {
+      var c = document.createElement("canvas"); c.width = PW; c.height = PH; ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PW, PH);
+      ctx.fillStyle = "#0b1f4b"; ctx.fillRect(0, 0, PW, 120);
+      ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic"; ctx.font = "700 40px " + FONT; ctx.fillText("Quality Education", MX, 62);
+      ctx.font = "500 24px " + FONT; ctx.fillText("Evaluation Report · RAS Mains Test Series", MX, 98);
+      ctx.fillStyle = "#f97316"; ctx.fillRect(0, 120, PW, 6);
+      pages.push(c); y = 176;
+    }
+    function need(h) { if (y + h > PH - 90) page(); }
+    function heading(t) { need(90); y += 18; ctx.fillStyle = "#0b1f4b"; ctx.font = "700 30px " + FONT; ctx.fillText(t, MX, y); ctx.fillStyle = "#f97316"; ctx.fillRect(MX, y + 12, 70, 4); y += 50; }
+    function para(t, x, w, size, color, weight) {
+      ctx.font = (weight || 400) + " " + size + "px " + FONT;
+      var lh = Math.round(size * 1.6);
+      wrap(ctx, t, w).forEach(function (l) { need(lh); ctx.font = (weight || 400) + " " + size + "px " + FONT; ctx.fillStyle = color || "#1f2937"; ctx.fillText(l, x, y); y += lh; });
+    }
+    page();
+    ctx.fillStyle = "#1f2937"; ctx.font = "700 34px " + FONT; ctx.fillText(info.student, MX, y); y += 42;
+    ctx.font = "400 24px " + FONT; ctx.fillStyle = "#4b5563";
+    ctx.fillText(info.test, MX, y); y += 34;
+    ctx.fillText((info.pack ? info.pack + " · " : "") + info.date, MX, y); y += 30;
+    // Marks box
+    ctx.fillStyle = "#fff7ed"; ctx.fillRect(MX, y, PW - 2 * MX, 110); ctx.strokeStyle = "#fdba74"; ctx.lineWidth = 2; ctx.strokeRect(MX, y, PW - 2 * MX, 110);
+    ctx.fillStyle = "#9a3412"; ctx.font = "600 24px " + FONT; ctx.fillText("Marks obtained", MX + 30, y + 46);
+    ctx.fillStyle = "#0b1f4b"; ctx.font = "800 52px " + FONT; ctx.fillText(info.total + (info.max ? " / " + info.max : ""), MX + 30, y + 96);
+    y += 150;
+    heading("Question-wise evaluation");
+    var cQ = MX, cM = MX + 110, cF = MX + 300, wF = PW - MX - cF;
+    data.questions.forEach(function (q) {
+      ctx.font = "400 24px " + FONT;
+      var lines = wrap(ctx, q.feedback || "—", wF), h = Math.max(lines.length * 38, 44) + 26;
+      if (y + Math.min(h, 200) > PH - 90) page();
+      ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(MX, y - 30); ctx.lineTo(PW - MX, y - 30); ctx.stroke();
+      ctx.fillStyle = "#0b1f4b"; ctx.font = "700 26px " + FONT; ctx.fillText("Q. " + q.no, cQ, y);
+      ctx.fillStyle = "#c2410c"; ctx.fillText(q.marks + " / " + q.max_marks, cM, y);
+      lines.forEach(function (l) { need(38); ctx.font = "400 24px " + FONT; ctx.fillStyle = "#1f2937"; ctx.fillText(l, cF, y); y += 38; });
+      y += 30;
+    });
+    if (data.overall_feedback) { heading("Overall feedback"); para(data.overall_feedback, MX, PW - 2 * MX, 25); }
+    [["Strengths", data.strengths], ["Areas to improve", data.improvements]].forEach(function (s) {
+      if (!s[1] || !s[1].length) return;
+      heading(s[0]);
+      s[1].forEach(function (li) { need(42); ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(MX + 10, y - 9, 6, 0, 6.3); ctx.fill(); para(li, MX + 34, PW - 2 * MX - 34, 25); y += 6; });
+    });
+    pages.forEach(function (c, i) {
+      var k = c.getContext("2d"); k.fillStyle = "#6b7280"; k.font = "400 20px " + FONT;
+      k.fillText("Quality Education · qualityeducation.in", MX, PH - 44);
+      var t = "Page " + (i + 1) + " of " + pages.length; k.fillText(t, PW - MX - k.measureText(t).width, PH - 44);
+    });
+    return pages;
+  }
+  var libLoading = null;
+  function pdfLib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    libLoading = libLoading || new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "pdf-lib.min.js"; s.onload = function () { ok(window.PDFLib); };
+      s.onerror = function () { libLoading = null; no({ message: "pdf-lib.min.js could not be loaded. Upload that file to the website and refresh." }); };
+      document.head.appendChild(s);
+    });
+    return libLoading;
+  }
+  function canvasJpeg(c) {
+    return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(ok); }, "image/jpeg", 0.9); });
+  }
+  // Returns { blob, merged }: merged is false when the student's PDF could not be read, then the file has the report only.
+  function buildPdf(info, data, copyPath) {
+    var fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('400 24px "Noto Sans Devanagari"', "क"), document.fonts.load('700 24px "Inter"')]).catch(function () {}) : Promise.resolve();
+    return Promise.all([pdfLib(), fontsReady]).then(function (r) {
+      var L = r[0], pages = buildPages(info, data);
+      return L.PDFDocument.create().then(function (doc) {
+        doc.setTitle("Evaluation Report - " + info.student + " - " + info.test);
+        var chain = Promise.resolve();
+        pages.forEach(function (c) {
+          chain = chain.then(function () { return canvasJpeg(c); }).then(function (buf) { return doc.embedJpg(buf); }).then(function (img) {
+            doc.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
+          });
+        });
+        return chain.then(function () { return sb.storage.from("ras").createSignedUrl(copyPath, 600); }).then(function (u) {
+          if (u.error || !u.data) throw new Error("no url");
+          return fetch(u.data.signedUrl).then(function (f) { if (!f.ok) throw new Error("no file"); return f.arrayBuffer(); });
+        }).then(function (buf) { return L.PDFDocument.load(buf, { ignoreEncryption: true }); }).then(function (src) {
+          return doc.copyPages(src, src.getPageIndices()).then(function (cp) { cp.forEach(function (pg) { doc.addPage(pg); }); return true; });
+        }).catch(function () { return false; }).then(function (merged) {
+          return doc.save().then(function (bytes) { return { blob: new Blob([bytes], { type: "application/pdf" }), merged: merged }; });
+        });
+      });
+    });
+  }
+  function approve() {
+    var x = copyOf(openId), t = test();
+    if (!x || !t || busy) return;
+    var c = collect(x), total = sum(), st = (TS.stu || {})[x.student_id] || {}, btn = $("ai-approve");
+    if (c.bad) return A.flash(c.bad, true);
+    if (t.max_marks && total > t.max_marks) return A.flash("The total (" + total + ") is more than the maximum marks of the test (" + t.max_marks + ").", true);
+    busy = true; btn.disabled = true; btn.textContent = "Building the checked copy…";
+    var info = { student: st.name || "Student", test: t.title, pack: (A.tsPack() || {}).title || "", total: total, max: t.max_marks || 0,
+      date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) };
+    var path = "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", merged = true;
+    buildPdf(info, c.data, x.file_path).then(function (r) {
+      merged = r.merged;
+      return sb.storage.from("ras").upload(path, r.blob, { contentType: "application/pdf", upsert: false });
+    }).then(function (u) {
+      if (u.error) throw { message: "The checked copy could not be uploaded (" + u.error.message + ")" };
+      return sb.from("ras_copies").update({ marks: total, remark: c.data.overall_feedback.slice(0, 300), checked_path: path, checked_at: new Date().toISOString(),
+        ai_status: "approved", ai_marks: total, ai_data: c.data }).eq("id", x.id);
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      busy = false; openId = null;
+      A.flash("Approved for " + info.student + ": " + total + " marks saved and the checked copy uploaded."
+        + (merged ? "" : " The student's PDF could not be opened, so the checked copy has the evaluation report only."));
+      A.reload();
+    }).catch(function (e) { busy = false; btn.disabled = false; btn.textContent = "Approve and save"; A.flash((e && e.message) || "Could not approve. Try again.", true); });
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button");
+    if (!t || !document.querySelector("td.c-ai")) return;
+    if (t.dataset.aiRun) return void run(Number(t.dataset.aiRun));
+    if (t.dataset.aiReview) return review(t.dataset.aiReview);
+    if (t.id === "ai-all") {
+      var list = pending();
+      if (!list.length) return;
+      if (!window.confirm("Start AI checking for " + list.length + " copies?\n\nThey are checked one after another (1 to 3 minutes each) and each one uses Claude API credit. Keep this page open until the queue is finished.")) return;
+      queue = list.map(function (x) { return x.id; });
+      return next();
+    }
+    if (t.id === "ai-stop") { queue = []; return drawCells(); }
+    if (t.id === "ai-batch") return sendBatch();
+    if (t.id === "ai-sync") return syncBatch(false);
+    if (t.id === "ai-close") return closePanel();
+    if (t.id === "ai-approve") return approve();
+    if (t.id === "ai-redo") {
+      var x = copyOf(openId);
+      if (x && window.confirm("Check this copy again with AI? The present draft and your changes to it are replaced. This uses API credit again.")) run(x.id);
+    }
+  });
+  document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("ai-marks")) sum(); });
+
+  window.QEAi = {
+    draw: function () {
+      drawCells();
+      if (openId && copyOf(openId) && $("ai-panel") && !$("ai-panel").innerHTML) review(openId);
+      if ((TS.copies || []).some(function (x) { return stateOf(x) === "working"; })) watch();
+      // Copies waiting in a batch: ask for the results when the view opens, at most once in two minutes.
+      if (inBatch().length && Date.now() - lastSync > 120000) syncBatch(true);
+    },
+    _buildPdf: buildPdf
+  };
+  if (document.querySelector("td.c-ai")) window.QEAi.draw();
+})();
