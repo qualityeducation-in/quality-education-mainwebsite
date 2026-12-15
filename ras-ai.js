@@ -12,6 +12,8 @@
   // Price of Claude Opus 5.5 in US dollars per million tokens, used only for the cost shown to the admin.
   var PRICE = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10] };
   var STALE_MS = 8 * 60 * 1000;
+  // Name of the Supabase Edge Function that holds the checking code (the last part of its URL).
+  var FN = "hyper-handler";
 
   function $(id) { return document.getElementById(id); }
   function copyOf(id) { return (TS.copies || []).filter(function (c) { return c.id === Number(id); })[0]; }
@@ -122,12 +124,22 @@
       NO_PAPER: "Upload the test paper PDF for this test first (Edit on the test).",
       NOT_ADMIN: "Only an admin can start a check. Log in to the admin again.",
       DB_NOT_READY: "Run update27.sql once in Supabase (SQL Editor), then try again.",
-      SERVER_NOT_READY: "The checking function cannot reach the database. Deploy the ras-check function again.",
+      SERVER_NOT_READY: "The checking function cannot reach the database. Deploy the function again.",
       NO_COPY: "This copy was not found. Refresh the page.",
       NO_TEST: "The test of this copy was not found. Refresh the page.",
       TOO_MANY: "At most 300 copies can be sent in one batch. Send them in two parts.",
       API: detail || "The Claude API refused the request."
     })[code] || ("The check could not be started" + (detail || code ? " (" + (detail || code) + ")" : "") + ".");
+  }
+  // The function did not answer in its own format: say what Supabase reported, with the raw details.
+  function fnProblem(err, ctx, body) {
+    var raw = ((body && (body.message || body.msg || body.code)) || (err && err.message) || "") + "";
+    var tail = " [details: " + (ctx && ctx.status ? "HTTP " + ctx.status + " " : "") + raw + "]";
+    if (ctx && ctx.status === 404) return "Supabase has no Edge Function named \"" + FN + "\". Open Supabase > Edge Functions and check the name of the function." + tail;
+    if (ctx && ctx.status === 401) return "Supabase refused the request before the function ran. Open the " + FN + " function in Supabase and switch \"Verify JWT\" OFF, then try again." + tail;
+    if (ctx && ctx.status >= 500) return "The " + FN + " function started but crashed. Open Supabase > Edge Functions > " + FN + " > Logs to see the reason." + tail;
+    if (!ctx) return "The " + FN + " function could not be reached. Either its name is different, or it failed to start (code not pasted completely), or the internet connection dropped." + tail;
+    return "The check could not be started." + tail;
   }
   function run(id) {
     var x = copyOf(id), t = test();
@@ -138,12 +150,11 @@
     x.ai_status = "working"; x.ai_at = new Date().toISOString(); x.ai_error = "";
     if (openId === id) closePanel();
     drawCells();
-    return sb.functions.invoke("ras-check", { body: { copy_id: id } }).then(function (r) {
+    return sb.functions.invoke(FN, { body: { copy_id: id } }).then(function (r) {
       if (!r.error && r.data && r.data.ok) { say("Checking started for " + (((TS.stu || {})[x.student_id] || {}).name || "the copy") + ". The draft appears here in 1 to 3 minutes."); watch(); return true; }
       var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
       return parse.then(function (b) {
-        var missing = !b.error && (!ctx || ctx.status === 404 || /Failed to send|not found/i.test((r.error && r.error.message) || ""));
-        var msg = missing ? "The checking function is not set up yet. Create the Edge Function \"ras-check\" in Supabase (see the setup guide)." : errText(b.error, b.detail);
+        var msg = b.error ? errText(b.error, b.detail) : fnProblem(r.error, ctx, b);
         x.ai_status = "error"; x.ai_error = msg; drawCells(); say(msg, true);
         return false;
       });
@@ -160,12 +171,11 @@
   }
   // Reads the answer of the Edge Function: { ok, data } on success, { ok: false, msg } with a readable message otherwise.
   function callFn(body) {
-    return sb.functions.invoke("ras-check", { body: body }).then(function (r) {
+    return sb.functions.invoke(FN, { body: body }).then(function (r) {
       if (!r.error && r.data && r.data.ok) return { ok: true, data: r.data };
       var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
       return parse.then(function (b) {
-        var missing = !b.error && (!ctx || ctx.status === 404 || /Failed to send|not found/i.test((r.error && r.error.message) || ""));
-        return { ok: false, msg: missing ? "The checking function is not set up yet. Create the Edge Function \"ras-check\" in Supabase (see the setup guide)." : errText(b.error, b.detail) };
+        return { ok: false, msg: b.error ? errText(b.error, b.detail) : fnProblem(r.error, ctx, b) };
       });
     }, function (e) { return { ok: false, msg: "Network problem. Try again. (" + ((e && e.message) || "") + ")" }; });
   }
