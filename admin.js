@@ -1182,11 +1182,11 @@
     var packIds = PO.orders.map(function (o) { return o.package_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     var amts = PO.orders.map(function (o) { return o.amount; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (x, y) { return x - y; });
     return '<h2 class="subh">Online payments</h2><div class="tools po-tools">'
-      + '<label class="po-d">From <input type="date" id="po-from" value="' + esc(f.from) + '"></label><label class="po-d">To <input type="date" id="po-to" value="' + esc(f.to) + '"></label>'
-      + '<input type="search" id="po-q" placeholder="Student name or mobile" aria-label="Student" value="' + esc(f.q) + '">'
-      + '<select id="po-pack" aria-label="Package">' + opt("", "All packages", f.pack) + packIds.map(function (id) { return opt(id, poPack({ package_id: id }), f.pack); }).join("") + "</select>"
-      + '<select id="po-amt" aria-label="Amount">' + opt("", "All amounts", f.amt) + amts.map(function (v) { return opt(v, "₹" + v, f.amt); }).join("") + "</select>"
-      + '<select id="po-status" aria-label="Status">' + opt("", "All status", f.status) + opt("paid", "Paid", f.status) + opt("open", "Not completed", f.status) + "</select>"
+      + '<label class="po-f">From date<input type="date" id="po-from" value="' + esc(f.from) + '"></label><label class="po-f">To date<input type="date" id="po-to" value="' + esc(f.to) + '"></label>'
+      + '<label class="po-f">Student<input type="search" id="po-q" placeholder="Name or mobile" value="' + esc(f.q) + '"></label>'
+      + '<label class="po-f">Package<select id="po-pack">' + opt("", "All packages", f.pack) + packIds.map(function (id) { return opt(id, poPack({ package_id: id }), f.pack); }).join("") + "</select></label>"
+      + '<label class="po-f">Amount<select id="po-amt">' + opt("", "All amounts", f.amt) + amts.map(function (v) { return opt(v, "₹" + v, f.amt); }).join("") + "</select></label>"
+      + '<label class="po-f">Status<select id="po-status">' + opt("", "All status", f.status) + opt("paid", "Paid", f.status) + opt("open", "Not completed", f.status) + "</select></label>"
       + '<button class="btn sm line" type="button" id="po-clear">Clear</button><button class="btn sm line" type="button" id="po-csv">Download Excel (CSV)</button></div>'
       + '<p class="hint" id="po-info" style="margin:8px 0">' + esc(d.info) + "</p>"
       + '<div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Package</th><th>Amount</th><th>Status</th><th>Razorpay payment ID</th></tr></thead><tbody id="po-body">' + d.rows + "</tbody></table></div>";
@@ -1228,8 +1228,8 @@
     if (!OC.rows.length) return '<h2 class="subh">More Offers clicks</h2><p class="hint">No student has opened More Offers yet. Students who press the More Offers button (after login) are listed here with their name and mobile number.</p>';
     var d = ocRows();
     return '<h2 class="subh">More Offers clicks</h2><div class="tools po-tools">'
-      + '<input type="search" id="oc-q" placeholder="Student, mobile or package" aria-label="Search" value="' + esc(OC.q) + '">'
-      + '<select id="oc-st" aria-label="Purchased"><option value="">All students</option><option value="no"' + (OC.st === "no" ? " selected" : "") + '>Not purchased yet</option><option value="yes"' + (OC.st === "yes" ? " selected" : "") + ">Purchased</option></select>"
+      + '<label class="po-f">Search<input type="search" id="oc-q" placeholder="Student, mobile or package" value="' + esc(OC.q) + '"></label>'
+      + '<label class="po-f">Purchased<select id="oc-st"><option value="">All students</option><option value="no"' + (OC.st === "no" ? " selected" : "") + '>Not purchased yet</option><option value="yes"' + (OC.st === "yes" ? " selected" : "") + ">Purchased</option></select></label>"
       + '<button class="btn sm line" type="button" id="oc-csv">Download Excel (CSV)</button></div>'
       + '<p class="hint" id="oc-info" style="margin:8px 0">' + esc(d.info) + "</p>"
       + '<div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Mobile</th><th>City</th><th>Package</th><th>Purchased</th></tr></thead><tbody id="oc-body">' + d.rows + "</tbody></table></div>";
