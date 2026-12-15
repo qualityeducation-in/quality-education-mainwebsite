@@ -110,7 +110,8 @@
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns">'
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"
-        : '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_buy")) + "</button>")
+        : (T("ras_offer_btn") ? '<button class="btn sm line" type="button" data-ras-offer="' + esc(x.id) + '">' + esc(T("ras_offer_btn")) + "</button>" : "")
+          + '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_buy")) + "</button>")
       + "</span></div></div>";
     return full ? '<article class="course ras-card">' + body + "</article>" : '<a class="course ras-card" href="ras-mains.html">' + body + "</a>";
   };

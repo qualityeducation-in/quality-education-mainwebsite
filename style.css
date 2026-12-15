@@ -894,3 +894,11 @@ dialog.pay-pop{text-align:center}
 .rc-page main{min-height:62vh}
 dialog.ras-pop#ras-msg p:empty{display:none}
 dialog.ras-pop#ras-msg p{overflow-wrap:anywhere}
+
+/* More Offers popup on the RAS Mains page */
+dialog.ras-pop .offer-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+dialog.ras-pop .offer-btns .btn{flex:1 1 130px;justify-content:center}
+dialog.ras-pop .offer-btns .btn.wa{background:#25d366;border-color:#25d366;color:#fff;box-shadow:none}
+dialog.ras-pop #ras-offer-text{white-space:pre-line}
+.ras-page .c-foot .btns{flex-wrap:nowrap}
+@media (max-width:380px){.ras-page .c-foot .btns .btn{padding-left:12px;padding-right:12px}}

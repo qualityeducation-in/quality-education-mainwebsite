@@ -58,7 +58,23 @@
       tag.className = "btn sm ras-open"; tag.href = "ras-content.html?p=" + encodeURIComponent(b.dataset.rasBuy);
       tag.textContent = T("ras_content");
       b.replaceWith(tag);
+      // A purchased package needs no offer button.
+      var off = document.querySelector('#ras-grid [data-ras-offer="' + b.dataset.rasBuy + '"]');
+      if (off) off.remove();
     });
+  }
+  // "More Offers" popup: a message from the team with a call button and a WhatsApp button. Text and numbers come from the admin.
+  var offerPop = $("ras-offer");
+  function tenDigits(v) { var d = String(v || "").replace(/\D/g, "").slice(-10); return /^[6-9]\d{9}$/.test(d) ? d : ""; }
+  function openOffer(id) {
+    var x = packs.concat(myPacks).filter(function (p) { return String(p.id) === String(id); })[0];
+    if (!x) return;
+    var s = Q.SET || {}, wa = tenDigits(T("ras_offer_wa_no")) || tenDigits(s.ras_wa) || tenDigits(s.phone), call = tenDigits(T("ras_offer_call_no")) || tenDigits(s.phone) || wa;
+    $("ras-offer-pack").textContent = x.title;
+    $("ras-offer-call").hidden = !call; if (call) $("ras-offer-call").href = "tel:+91" + call;
+    $("ras-offer-wa").hidden = !wa;
+    if (wa) $("ras-offer-wa").href = "https://wa.me/91" + wa + "?text=" + encodeURIComponent("Hello, I want to know the offers on " + x.title + ".");
+    openPop(offerPop);
   }
   function setOwned(list, ids) { myPacks = list; owned = ids.map(Number); drawGrid(); }
   function loadOwned() {
@@ -201,6 +217,9 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ras-buy]");
     if (b) return buy(b.dataset.rasBuy);
+    var ob = e.target.closest("[data-ras-offer]");
+    if (ob) return openOffer(ob.dataset.rasOffer);
+    if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
     if (e.target.closest("#ras-in")) return openLogin(null);
     if (e.target.closest("#ras-my")) return setMine(!mine);
     if (e.target.closest("#ras-all")) return setMine(false);
