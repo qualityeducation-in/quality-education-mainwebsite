@@ -1083,7 +1083,7 @@
       + '<div class="tools">Paper upload ' + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + " &nbsp; Result " + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden")
       + '<button class="btn sm line" type="button" id="c-csv"' + (TS.copies.length ? "" : " disabled") + '>Download CSV</button> <span id="ai-tools"></span></div></div>'
       + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Students see marks, ranks and checked copies only after the Result is switched to Shown. A student can upload only once; if a wrong file was uploaded, use Remove on that line so the student can upload again.</p>'
-      + (rows ? '<p class="hint" id="ai-note"></p>' : "")
+      + (rows ? '<p class="hint" id="ai-note"></p><div class="panel ai-prog" id="ai-prog" hidden></div><p class="hint ai-msg" id="ai-msg" hidden></p>' : "")
       + (rows ? '<div class="scroll"><table class="copies"><thead><tr><th>Student</th><th>Uploaded</th><th>Marks</th><th>Remark (optional)</th><th>Checked copy</th><th>AI check</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div id="ai-panel"></div>'
         : '<p class="hint">No student has uploaded a copy for this test yet.</p>');
     if (window.QEAi) window.QEAi.draw();

@@ -24,12 +24,57 @@
   }
   function sentAt(t) { return t ? new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
   function inBatch() { return (TS.copies || []).filter(function (x) { return x.ai_status === "batch"; }); }
+  function ago(t) {
+    var sec = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
+    if (sec < 3600) return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
+    return Math.floor(sec / 3600) + "h " + ("0" + Math.floor((sec % 3600) / 60)).slice(-2) + "m";
+  }
+  // Updates the clocks and time bars once a second without redrawing the table.
+  function tick() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ai-since]"), function (el) { if (el.dataset.aiSince) el.textContent = ago(el.dataset.aiSince); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ai-fill]"), function (el) {
+      var sec = (Date.now() - new Date(el.dataset.aiFill).getTime()) / 1000;
+      el.style.width = Math.max(4, Math.min(95, sec / 180 * 100)) + "%";
+    });
+  }
+  // A message that stays on the page (the flash at the top disappears after a few seconds).
+  var lastMsg = null;
+  function say(msg, bad) { lastMsg = msg ? { t: msg, bad: !!bad, at: new Date() } : null; drawMsg(); if (msg) A.flash(msg, !!bad); }
+  function drawMsg() {
+    var el = $("ai-msg");
+    if (!el) return;
+    el.hidden = !lastMsg;
+    if (lastMsg) { el.className = "hint ai-msg" + (lastMsg.bad ? " bad" : ""); el.textContent = sentAt(lastMsg.at) + " · " + lastMsg.t; }
+  }
+  // Progress of the whole test: every copy is one part of the bar.
+  function drawProgress() {
+    var el = $("ai-prog"), all = TS.copies || [];
+    if (!el) return;
+    var c = { ready: 0, batch: 0, working: 0, failed: 0 };
+    all.forEach(function (x) {
+      var s = stateOf(x);
+      if (s === "done" || s === "approved") c.ready++; else if (s === "batch") c.batch++; else if (s === "working") c.working++; else if (s === "error" || s === "stale") c.failed++;
+    });
+    var started = c.ready + c.batch + c.working + c.failed;
+    if (!ready() || !started) { el.hidden = true; return; }
+    var pct = function (n) { return all.length ? (n / all.length * 100) : 0; }, done = Math.round(pct(c.ready));
+    var oldest = all.filter(function (x) { return x.ai_status === "batch" && x.ai_at; }).map(function (x) { return x.ai_at; }).sort()[0];
+    el.hidden = false;
+    el.innerHTML = '<div class="ai-pg-top"><b>AI checking: ' + done + "% done</b> <span>" + c.ready + " of " + all.length + " drafts ready"
+      + (c.batch ? " · " + c.batch + ' in batch (waiting <span data-ai-since="' + esc(oldest || "") + '"></span>)' : "")
+      + (c.working ? " · " + c.working + " being checked now" : "") + (c.failed ? " · " + c.failed + " failed" : "") + "</span></div>"
+      + '<div class="ai-pg"><i class="ok" style="width:' + pct(c.ready) + '%"></i><i class="run" style="width:' + pct(c.batch + c.working) + '%"></i><i class="bad" style="width:' + pct(c.failed) + '%"></i></div>'
+      + (c.batch ? '<p class="ai-sub" style="margin:6px 0 0">Claude gives the result of a batch only when the whole batch is finished, so the bar moves when the drafts arrive. This page asks for the results every 2 minutes while it is open; you can also close it and come back later.</p>' : "");
+    tick();
+  }
   function num(v) { return Math.round(Number(v) * 100) / 100; }
 
   function cellHtml(x) {
     var s = stateOf(x), id = x.id;
-    if (s === "working") return '<span class="ai-st work">Checking…</span>';
-    if (s === "batch") return '<span class="ai-st work">In batch</span><br><span class="ai-sub">sent ' + esc(sentAt(x.ai_at)) + "</span>";
+    // The API reports no percentage for a copy. A copy checked now shows the time passed on a bar that fills over
+    // about 3 minutes (the usual time); a copy in a batch shows how long it has been waiting.
+    if (s === "working") return '<span class="ai-st work">Checking… <span data-ai-since="' + esc(x.ai_at || "") + '"></span></span><div class="ai-bar"><i data-ai-fill="' + esc(x.ai_at || "") + '"></i></div><span class="ai-sub">usually 1 to 3 minutes</span>';
+    if (s === "batch") return '<span class="ai-st work">In batch</span><div class="ai-bar wait"><i></i></div><span class="ai-sub">waiting <span data-ai-since="' + esc(x.ai_at || "") + '"></span> · sent ' + esc(sentAt(x.ai_at)) + "</span>";
     if (s === "done") return '<span class="ai-st done">Draft: ' + num(x.ai_marks) + '</span><br><button class="btn sm" type="button" data-ai-review="' + id + '">Review</button>';
     if (s === "approved") return '<span class="ai-st ok">Approved</span><br><button class="link" type="button" data-ai-review="' + id + '">View</button>';
     if (s === "error" || s === "stale") {
@@ -43,12 +88,13 @@
       var x = copyOf(td.dataset.ai);
       if (x) td.innerHTML = cellHtml(x);
     });
+    drawProgress(); drawMsg(); tick();
     var tools = $("ai-tools"), t = test();
     if (!tools || !t) return;
     var left = pending().length, working = (TS.copies || []).filter(function (x) { return stateOf(x) === "working"; }).length;
     tools.innerHTML = !ready() ? ""
-      : '<button class="btn sm line" type="button" id="ai-batch"' + (left && !busy ? "" : " disabled") + ">Send all unchecked to AI batch (" + left + ")</button>"
-        + (inBatch().length ? ' <button class="btn sm line" type="button" id="ai-sync">Get batch results (' + inBatch().length + " waiting)</button>" : "")
+      : '<button class="btn sm line" type="button" id="ai-batch"' + (left && !busy ? "" : " disabled") + ">" + (busy === "send" ? "Sending to the batch…" : "Send all unchecked to AI batch (" + left + ")") + "</button>"
+        + (inBatch().length ? ' <button class="btn sm line" type="button" id="ai-sync"' + (busy ? " disabled" : "") + ">" + (busy === "sync" ? "Asking Claude…" : "Get batch results (" + inBatch().length + " waiting)") + "</button>" : "")
         + (working ? ' <span class="ai-st work">' + working + " being checked…</span>" : "");
     var note = $("ai-note");
     if (note) {
@@ -86,23 +132,23 @@
   function run(id) {
     var x = copyOf(id), t = test();
     if (!x || !t) return Promise.resolve(false);
-    if (!ready()) { A.flash(errText("DB_NOT_READY"), true); return Promise.resolve(false); }
-    if (!t.model_path) { A.flash(errText("NO_MODEL_ANSWER"), true); return Promise.resolve(false); }
-    if (!t.paper_path) { A.flash(errText("NO_PAPER"), true); return Promise.resolve(false); }
+    if (!ready()) { say(errText("DB_NOT_READY"), true); return Promise.resolve(false); }
+    if (!t.model_path) { say(errText("NO_MODEL_ANSWER"), true); return Promise.resolve(false); }
+    if (!t.paper_path) { say(errText("NO_PAPER"), true); return Promise.resolve(false); }
     x.ai_status = "working"; x.ai_at = new Date().toISOString(); x.ai_error = "";
     if (openId === id) closePanel();
     drawCells();
     return sb.functions.invoke("ras-check", { body: { copy_id: id } }).then(function (r) {
-      if (!r.error && r.data && r.data.ok) { watch(); return true; }
+      if (!r.error && r.data && r.data.ok) { say("Checking started for " + (((TS.stu || {})[x.student_id] || {}).name || "the copy") + ". The draft appears here in 1 to 3 minutes."); watch(); return true; }
       var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
       return parse.then(function (b) {
         var missing = !b.error && (!ctx || ctx.status === 404 || /Failed to send|not found/i.test((r.error && r.error.message) || ""));
         var msg = missing ? "The checking function is not set up yet. Create the Edge Function \"ras-check\" in Supabase (see the setup guide)." : errText(b.error, b.detail);
-        x.ai_status = "error"; x.ai_error = msg; drawCells(); A.flash(msg, true);
+        x.ai_status = "error"; x.ai_error = msg; drawCells(); say(msg, true);
         return false;
       });
     }, function (e) {
-      x.ai_status = "error"; x.ai_error = "Network problem. Try again."; drawCells(); A.flash(x.ai_error + " (" + ((e && e.message) || "") + ")", true);
+      x.ai_status = "error"; x.ai_error = "Network problem. Try again."; drawCells(); say(x.ai_error + " (" + ((e && e.message) || "") + ")", true);
       return false;
     });
   }
@@ -139,31 +185,39 @@
   function sendBatch() {
     var t = test(), list = pending();
     if (!t || !list.length || busy) return;
-    if (!t.model_path) return A.flash(errText("NO_MODEL_ANSWER"), true);
-    if (!t.paper_path) return A.flash(errText("NO_PAPER"), true);
+    if (!t.model_path) return say(errText("NO_MODEL_ANSWER"), true);
+    if (!t.paper_path) return say(errText("NO_PAPER"), true);
     if (!window.confirm("Send " + list.length + " copies to the AI batch?\n\nThe drafts usually arrive within a few hours, at most 24 hours. Each copy uses Claude API credit (about half of the normal price). You can close this page after sending.")) return;
-    busy = true; drawCells();
+    busy = "send"; drawCells();
     callFn({ action: "batch_start", copy_ids: list.slice(0, 300).map(function (x) { return x.id; }) }).then(function (r) {
       busy = false;
-      if (!r.ok) { drawCells(); return A.flash(r.msg, true); }
-      A.flash(r.data.count + " copies sent to the AI batch. Come back in a few hours and press Get batch results." + (list.length > 300 ? " Press the button again for the remaining copies." : ""));
-      refreshAi();
+      if (!r.ok) { drawCells(); return say("The batch was NOT sent: " + r.msg, true); }
+      if (!r.data.count) { drawCells(); return say("Nothing was sent: these copies are already checked or already in a batch.", true); }
+      say(r.data.count + " copies sent to the AI batch. The drafts usually arrive within a few hours, at most 24 hours." + (list.length > 300 ? " Press the button again for the remaining copies." : ""));
+      refreshAi().then(autoSync);
     });
   }
   var lastSync = 0;
   function syncBatch(quiet) {
     if (!inBatch().length || busy) return;
-    lastSync = Date.now(); busy = true; if (!quiet) drawCells();
+    lastSync = Date.now(); busy = "sync"; drawCells();
     callFn({ action: "batch_sync", test_id: TS.copiesOf }).then(function (r) {
       busy = false;
-      if (!r.ok) { drawCells(); if (!quiet) A.flash(r.msg, true); return; }
+      if (!r.ok) { drawCells(); if (!quiet) say(r.msg, true); return; }
       var d = r.data;
-      if (!quiet || d.finished || d.failed) {
-        A.flash(d.finished || d.failed ? d.finished + " drafts are ready for review" + (d.failed ? ", " + d.failed + " failed (see the AI check column)" : "") + (d.waiting ? ", " + d.waiting + " still in the batch." : ".")
-          : "The batch is still being processed (" + d.waiting + " copies). Try again later.");
-      }
+      if (d.finished || d.failed) say(d.finished + " drafts are ready for review" + (d.failed ? ", " + d.failed + " failed (see the AI check column)" : "") + (d.waiting ? ", " + d.waiting + " still in the batch." : "."));
+      else if (!quiet) say("Claude is still processing the batch (" + d.waiting + " copies). Nothing to collect yet.");
       refreshAi();
     });
+  }
+  // While copies wait in a batch and this view is open, ask for the results every 2 minutes.
+  var syncTimer = null;
+  function autoSync() {
+    if (syncTimer || !inBatch().length) return;
+    syncTimer = setInterval(function () {
+      if (!TS.copiesOf || !document.querySelector("td.c-ai") || !inBatch().length) { clearInterval(syncTimer); syncTimer = null; return; }
+      syncBatch(true);
+    }, 120000);
   }
   // While a copy is being checked, read the AI columns of this test every 8 seconds.
   function watch() {
@@ -396,6 +450,7 @@
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("ai-marks")) sum(); });
 
+  setInterval(tick, 1000);
   window.QEAi = {
     draw: function () {
       drawCells();
@@ -403,6 +458,7 @@
       if ((TS.copies || []).some(function (x) { return stateOf(x) === "working"; })) watch();
       // Copies waiting in a batch: ask for the results when the view opens, at most once in two minutes.
       if (inBatch().length && Date.now() - lastSync > 120000) syncBatch(true);
+      autoSync();
     },
     _buildPdf: buildPdf
   };
