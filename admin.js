@@ -1096,7 +1096,7 @@
   // Saved in the settings table (keys ras_upi, ras_upi_name, ras_qr, ras_wa).
   function loadRasPayment() {
     Promise.all([sb.from("settings").select("*"), loadRasMeta(), sb.rpc("admin_razorpay_status"),
-      sb.from("ras_orders").select("*").order("created_at", { ascending: false }).limit(50),
+      sb.from("ras_orders").select("*").order("created_at", { ascending: false }).limit(1000),
       sb.from("ras_packages").select("*")]).then(function (r) {
       r[4] = r[4].data || [];
       if (r[0].error) return fail(r[0].error);
@@ -1105,9 +1105,13 @@
       var on = !!((s.ras_upi || "").trim() || (s.ras_qr || "").trim());
       var rzBad = !!r[2].error, rz = r[2].data || { key_id: "", has_secret: false }, rzMode = s.ras_pay_mode === "razorpay", orders = r[3].data || [];
       var sids = orders.map(function (o) { return o.student_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-      return (sids.length ? sb.from("students").select("*").in("id", sids) : Promise.resolve({ data: [] })).then(function (st) {
+      // Student names are read in groups of 100 ids so that the request address never gets too long.
+      var groups = [];
+      for (var gi = 0; gi < sids.length; gi += 100) groups.push(sb.from("students").select("*").in("id", sids.slice(gi, gi + 100)));
+      return Promise.all(groups).then(function (sts) {
       var names = {};
-      (st.data || []).forEach(function (x) { names[x.id] = x; });
+      sts.forEach(function (st) { (st.data || []).forEach(function (x) { names[x.id] = x; }); });
+      PO.orders = orders; PO.names = names; PO.packs = r[4] || [];
       var rzBox = rzBad
         ? '<div class="panel"><h2>Online payment (Razorpay)</h2><p class="hint bad" style="margin:0"><b>One step is pending.</b> Run update23.sql once in Supabase (SQL Editor), then refresh this page.</p></div>'
         : '<form class="panel" id="rz-form"><h2>How students pay</h2>'
@@ -1117,12 +1121,7 @@
           + "<label>Razorpay Key Secret" + (rz.has_secret ? ' <span class="live">saved</span> (leave empty to keep it)' : "") + '<input id="rz-secret" type="password" maxlength="100" autocomplete="new-password" placeholder="' + (rz.has_secret ? "••••••••" : "") + '"></label></div>'
           + '<p style="color:var(--muted);font-size:.9rem;margin:10px 0 0">The Key Secret is kept only in the database and is never shown again or sent to the website. Use the Test Mode keys first and make one test payment before you switch to the Live keys.</p>'
           + '<div class="savebar plain"><button class="btn" type="submit" id="rz-save">Save Payment Method</button></div></form>';
-      var ordBox = rzBad || !orders.length ? "" : '<h2 class="subh">Recent online payments (latest 50)</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Package</th><th>Amount</th><th>Status</th><th>Razorpay payment ID</th></tr></thead><tbody>'
-        + orders.map(function (o) {
-          var n = names[o.student_id] || {}, pk = (r[4] || []).filter(function (p) { return p.id === o.package_id; })[0];
-          return "<tr><td>" + esc(fmtDate(o.created_at)) + "</td><td><b>" + esc(n.name || "—") + "</b><br>" + esc(n.phone || "") + "</td><td>" + esc(pk ? pk.title : "Package " + o.package_id) + "</td><td>₹" + o.amount
-            + "</td><td>" + (o.status === "paid" ? '<span class="live">Paid</span>' : '<span class="hid">Not completed</span>') + "</td><td>" + esc(o.rz_payment_id || "—") + "</td></tr>";
-        }).join("") + "</tbody></table></div>";
+      var ordBox = rzBad || !orders.length ? "" : payOrdersBox();
       view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + rzBox
         + '<p class="hint">' + (on ? "<b>Payment details are set.</b> " : "<b>Payment details are not set yet.</b> Until a UPI ID or a QR code is added, Buy Now shows the \"Online purchase opens soon\" message. ")
         + "After Buy Now (and login), the student sees a popup with the package name, the amount, this QR code and UPI ID, and a WhatsApp button to send the payment screenshot. Check the payment in your bank or UPI app, then assign the package in the Students tab.</p>"
@@ -1137,6 +1136,61 @@
         + ordBox;
       });
     });
+  }
+  // Online payments list with filters (date range, student, package, amount, status) and a CSV export of the filtered rows.
+  var PO = { orders: [], names: {}, packs: [], f: { from: "", to: "", q: "", pack: "", amt: "", status: "" } };
+  function poPack(o) { var pk = PO.packs.filter(function (p) { return p.id === o.package_id; })[0]; return pk ? pk.title : "Package " + o.package_id; }
+  function poFull(t) { return t ? new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function poDay(v) { var d = new Date(v); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function poList() {
+    var f = PO.f, q = f.q.trim().toLowerCase();
+    return PO.orders.filter(function (o) {
+      var n = PO.names[o.student_id] || {}, day = poDay(o.created_at);
+      if (f.from && day < f.from) return false;
+      if (f.to && day > f.to) return false;
+      if (q && ((n.name || "") + " " + (n.phone || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (f.pack && String(o.package_id) !== f.pack) return false;
+      if (f.amt && String(o.amount) !== f.amt) return false;
+      if (f.status && (o.status === "paid" ? "paid" : "open") !== f.status) return false;
+      return true;
+    });
+  }
+  function poRows() {
+    var list = poList(), paid = list.filter(function (o) { return o.status === "paid"; });
+    var total = paid.reduce(function (t, o) { return t + (Number(o.amount) || 0); }, 0);
+    var info = "Showing " + list.length + " of " + PO.orders.length + (PO.orders.length >= 1000 ? " (latest 1000)" : "") + " · Paid: " + paid.length + " · Amount received: ₹" + total.toLocaleString("en-IN");
+    var rows = list.slice(0, 500).map(function (o) {
+      var n = PO.names[o.student_id] || {};
+      return "<tr><td>" + esc(fmtDate(o.created_at)) + "</td><td><b>" + esc(n.name || "—") + "</b><br>" + esc(n.phone || "") + "</td><td>" + esc(poPack(o)) + "</td><td>₹" + o.amount
+        + "</td><td>" + (o.status === "paid" ? '<span class="live">Paid</span>' : '<span class="hid">Not completed</span>') + "</td><td>" + esc(o.rz_payment_id || "—") + "</td></tr>";
+    }).join("") || '<tr><td colspan="6" class="none">No payment matches these filters.</td></tr>';
+    return { info: info + (list.length > 500 ? " · The first 500 rows are shown here; the CSV file has all of them." : ""), rows: rows };
+  }
+  function payOrdersBox() {
+    var f = PO.f, d = poRows(), opt = function (v, t, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? " selected" : "") + ">" + esc(t) + "</option>"; };
+    var packIds = PO.orders.map(function (o) { return o.package_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var amts = PO.orders.map(function (o) { return o.amount; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (x, y) { return x - y; });
+    return '<h2 class="subh">Online payments</h2><div class="tools po-tools">'
+      + '<label class="po-d">From <input type="date" id="po-from" value="' + esc(f.from) + '"></label><label class="po-d">To <input type="date" id="po-to" value="' + esc(f.to) + '"></label>'
+      + '<input type="search" id="po-q" placeholder="Student name or mobile" aria-label="Student" value="' + esc(f.q) + '">'
+      + '<select id="po-pack" aria-label="Package">' + opt("", "All packages", f.pack) + packIds.map(function (id) { return opt(id, poPack({ package_id: id }), f.pack); }).join("") + "</select>"
+      + '<select id="po-amt" aria-label="Amount">' + opt("", "All amounts", f.amt) + amts.map(function (v) { return opt(v, "₹" + v, f.amt); }).join("") + "</select>"
+      + '<select id="po-status" aria-label="Status">' + opt("", "All status", f.status) + opt("paid", "Paid", f.status) + opt("open", "Not completed", f.status) + "</select>"
+      + '<button class="btn sm line" type="button" id="po-clear">Clear</button><button class="btn sm line" type="button" id="po-csv">Download Excel (CSV)</button></div>'
+      + '<p class="hint" id="po-info" style="margin:8px 0">' + esc(d.info) + "</p>"
+      + '<div class="scroll"><table><thead><tr><th>Date</th><th>Student</th><th>Package</th><th>Amount</th><th>Status</th><th>Razorpay payment ID</th></tr></thead><tbody id="po-body">' + d.rows + "</tbody></table></div>";
+  }
+  function poRedraw() {
+    ["from", "to", "q", "pack", "amt", "status"].forEach(function (k) { PO.f[k] = $("po-" + k).value; });
+    var d = poRows(); $("po-body").innerHTML = d.rows; $("po-info").textContent = d.info;
+  }
+  function poCsv() {
+    var list = poList();
+    if (!list.length) return flash("No payment matches these filters.", true);
+    csvFile("ras-online-payments", [["Date", "Student", "Mobile", "Package", "Amount", "Status", "Razorpay payment ID", "Razorpay order ID", "Paid at"]].concat(list.map(function (o) {
+      var n = PO.names[o.student_id] || {};
+      return [poFull(o.created_at), n.name || "", n.phone || "", poPack(o), o.amount, o.status === "paid" ? "Paid" : "Not completed", o.rz_payment_id || "", o.rz_order_id || "", poFull(o.paid_at)];
+    })));
   }
   function saveRazorpay() {
     var mode = (document.querySelector('input[name="rz-mode"]:checked') || {}).value === "razorpay" ? "razorpay" : "upi";
@@ -1652,6 +1706,7 @@
     if (e.key === "Enter" && e.target.id === "e-exam-name") { e.preventDefault(); addExam(); }
   });
   view.addEventListener("input", function (e) {
+    if (/^po-(from|to|q|pack|amt|status)$/.test(e.target.id || "")) return poRedraw();
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
     if (e.target.id === "pq") {
       S.pq = e.target.value; drawEntity();
@@ -1706,6 +1761,8 @@
   view.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
     if (t.id === "csv") return downloadCsv();
+    if (t.id === "po-csv") return poCsv();
+    if (t.id === "po-clear") { ["from", "to", "q", "pack", "amt", "status"].forEach(function (k) { $("po-" + k).value = ""; }); return poRedraw(); }
     if (t.id === "lead-csv") return leadsCsv(t);
     if (t.id === "n-csv") return normCsv(t);
     if (t.id === "n-key-new" || t.id === "n-key-off") {

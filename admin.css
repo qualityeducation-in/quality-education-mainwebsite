@@ -258,3 +258,9 @@ th{font-weight:600;color:var(--muted)}
 .top nav a.on,.top nav button.on{font-weight:600}
 .btn{font-weight:600}
 label{font-weight:500}
+
+/* Online payments filters */
+.po-tools{flex-wrap:wrap;align-items:center}
+.po-tools .po-d{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--muted);margin:0}
+.po-tools input[type=date]{width:auto}
+td.none{text-align:center;color:var(--muted);padding:18px}
