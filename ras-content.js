@@ -37,10 +37,11 @@
       : '<p class="rc-last">' + e(T("rc_closed")) + "</p>";
     var btn = function (act, label, cls) { return '<button type="button" class="rc-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '" data-id="' + t.id + '">' + e(label) + "</button>"; };
     var btns = (t.schedule ? btn("schedule", T("rc_schedule")) : "")
+      + (t.q_text ? btn("qtext", T("rc_questions"), "main") : "")
       + (t.paper ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
-      + (!t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
+      + (t.key_text ? btn("ktext", T("rc_key")) : !t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
@@ -49,6 +50,24 @@
     show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T("rc_tests")) + "</h1>"
       + '<p class="rc-note" id="rc-note" hidden></p>'
       + (tests.length ? '<div class="rc-list">' + tests.map(testCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_no_tests")) + "</p>"));
+  }
+  // Typed questions or typed answer key of a test, shown on the page. Line breaks are kept as typed, and a
+  // leading "Question 1 -" / "Answer 1 -" (also Q, Ans, प्रश्न, उत्तर) is shown in bold.
+  function richText(text) {
+    return String(text || "").split("\n").map(function (line) {
+      var m = line.match(/^(\s*(?:Question|Ques|Que|Q|Answer|Ans|A|प्रश्न|उत्तर)\.?\s*\d+\s*[-–.:)]*)(.*)$/i);
+      return m ? "<b>" + e(m[1]) + "</b>" + e(m[2]) : e(line);
+    }).join("\n");
+  }
+  function textView(id, isKey) {
+    var t = tests.filter(function (x) { return x.id === id; })[0], text = t && (isKey ? t.key_text : t.q_text);
+    if (!text) return go("tests");
+    show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(t.title) + "</h1>"
+      + '<p class="rc-sub">' + e(T(isKey ? "rc_key" : "rc_questions_head")) + "</p>"
+      + '<div class="rc-text">' + richText(text) + "</div>"
+      + '<p class="rc-textbtns">' + (isKey ? (t.q_text ? '<a class="btn sm line" href="#q/' + id + '">' + e(T("rc_questions")) + "</a>" : "")
+        : (t.key_text ? '<a class="btn sm" href="#a/' + id + '">' + e(T("rc_key")) + "</a>" : "")) + "</p>");
+    window.scrollTo(0, 0);
   }
   function resultView(id) {
     var t = tests.filter(function (x) { return x.id === id; })[0];
@@ -132,6 +151,8 @@
       if (b.dataset.act === "upload") return pickCopy(id);
       if (b.dataset.act === "result") return go("result/" + id);
       if (b.dataset.act === "key") return openKey(t, b);
+      if (b.dataset.act === "qtext") return go("q/" + id);
+      if (b.dataset.act === "ktext") return go("a/" + id);
       return openFile(t[b.dataset.act], b);
     }
     var lb = ev.target.closest("[data-copy-lang]");
@@ -153,6 +174,7 @@
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView();
     if (/^result\/\d+$/.test(h)) return resultView(Number(h.split("/")[1]));
+    if (/^[qa]\/\d+$/.test(h)) return textView(Number(h.split("/")[1]), h.charAt(0) === "a");
     homeView();
   }
   window.addEventListener("hashchange", route);

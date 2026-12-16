@@ -988,7 +988,7 @@
     var rows = TS.tests.map(function (t) {
       var c = TS.counts[t.id] || { all: 0, done: 0 };
       return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
-        + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + "</td>"
+        + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + (t.q_text ? '<span class="has">✓ text questions</span>' : "") + (t.key_text ? '<span class="' + (t.key_text_on ? "has" : "") + '">' + (t.key_text_on ? "✓ " : "") + "text answers" + (t.key_text_on ? "" : " (hidden)") + "</span>" : "") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
         + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
         + "<td>" + (t.is_active ? '<span class="live">Live</span>' : '<span class="hid">Hidden</span>') + "</td>"
@@ -1014,6 +1014,10 @@
       + '<label>Last date for students to upload their paper (shown on the test)<input id="ts-last" type="date" value="' + esc(t.upload_last || "") + '"></label>'
       + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
       + '<label>Display order (lower number first)<input id="ts-sort" type="number" min="0" max="9999" value="' + (t.sort || 0) + '"></label>'
+      + '<label class="full">Questions as text (optional). Students read them on the page with a "View Questions" button; no PDF is needed. Write one question per line, for example: Question 1 - ...'
+      + '<textarea id="ts-qtext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.q_text || "") + "</textarea></label>"
+      + '<label class="full">Answer key as text (optional)<textarea id="ts-ktext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.key_text || "") + "</textarea></label>"
+      + '<label class="check full"><input type="checkbox" id="ts-kshow"' + (t.key_text_on ? " checked" : "") + "> Show the text answer key to students now (leave it off until you want students to see the answers)</label>"
       + TFILES.map(function (f) {
         var has = t[f[0] + "_path"];
         return '<label class="full">' + f[1] + (has ? ' <span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(has) + '">View</button> <span class="tfile-rm"><input type="checkbox" id="ts-' + f[0] + '-rm"> remove</span>' : "")
@@ -1029,6 +1033,9 @@
     if (!title) { $("ts-title").focus(); return flash("Enter the test title.", true); }
     var row = { package_id: TS.pack, title: title, upload_last: $("ts-last").value || null, max_marks: Math.min(Number($("ts-max").value) || 0, 1000),
       sort: Math.min(Number($("ts-sort").value) || 0, 9999), upload_on: $("ts-upload").checked, result_on: $("ts-result").checked, is_active: $("ts-active").checked };
+    // Typed questions and answers are sent only when they are used, so tests keep saving before update30.sql is run.
+    var qt = $("ts-qtext").value.replace(/\s+$/, ""), kt = $("ts-ktext").value.replace(/\s+$/, ""), old = TS.edit === "new" ? {} : (tsTest(TS.edit) || {});
+    if (qt || kt || $("ts-kshow").checked || old.q_text !== undefined) { row.q_text = qt; row.key_text = kt; row.key_text_on = $("ts-kshow").checked; }
     var picked = TFILES.map(function (f) { return [f[0], $("ts-" + f[0] + "-file").files[0]]; }).filter(function (x) { return x[1]; });
     TFILES.forEach(function (f) { var rm = $("ts-" + f[0] + "-rm"); if (rm && rm.checked) row[f[0] + "_path"] = ""; });
     // Check the chosen files before anything is saved.
@@ -1051,6 +1058,7 @@
       });
     }).then(function () { TS.edit = null; flash("Test saved."); loadRasTests(); }).catch(function (err) {
       if (/key_en_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the English answer key: run update26.sql once in Supabase (SQL Editor), then save again.", true); }
+      if (/q_text|key_text/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for text questions: run update30.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/model_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the model answer: run update27.sql once in Supabase (SQL Editor), then save again.", true); }
       stop(err);
     });

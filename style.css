@@ -908,3 +908,9 @@ dialog.ras-pop #ras-offer-text{white-space:pre-line}
 .ras-valid{margin:2px 0 0;font-size:.84rem;font-weight:600;color:var(--muted)}
 .ras-valid.over{color:#b91c1c}
 .ras-over{font-weight:700;font-size:.9rem;color:#b91c1c;padding:8px 2px}
+
+/* Questions and answer key typed as text (package content page) */
+.rc-sub{margin:2px 0 12px;font-weight:700;color:var(--muted);font-size:.9rem;text-transform:uppercase;letter-spacing:.04em}
+.rc-text{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid var(--line,#e5e8f0);border-radius:14px;padding:18px 18px;font-size:1.02rem;line-height:1.75;font-family:"Inter","Noto Sans Devanagari",system-ui,sans-serif}
+.rc-text b{color:var(--navy,#0b1f4b)}
+.rc-textbtns{margin:16px 0 0;display:flex;gap:10px;flex-wrap:wrap}
