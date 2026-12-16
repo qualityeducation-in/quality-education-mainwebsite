@@ -41,7 +41,7 @@
       + (t.paper ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
-      + (t.key_text ? btn("ktext", T("rc_key")) : !t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
+      + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : !t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
@@ -66,8 +66,26 @@
       + '<p class="rc-sub">' + e(T(isKey ? "rc_key" : "rc_questions_head")) + "</p>"
       + '<div class="rc-text">' + richText(text) + "</div>"
       + '<p class="rc-textbtns">' + (isKey ? (t.q_text ? '<a class="btn sm line" href="#q/' + id + '">' + e(T("rc_questions")) + "</a>" : "")
-        : (t.key_text ? '<a class="btn sm" href="#a/' + id + '">' + e(T("rc_key")) + "</a>" : "")) + "</p>");
+        : (t.key_text ? '<a class="btn sm" href="#a/' + id + '">' + e(T("rc_key")) + "</a>" : t.key_text_at ? '<button type="button" class="btn sm" data-act="ktext" data-id="' + id + '">' + e(T("rc_key")) + "</button>" : "")) + "</p>");
     window.scrollTo(0, 0);
+  }
+  // Scheduled answer key: before its time a click shows when it opens, with a Share button.
+  var waitPop = $("rc-wait"), waitTest = null;
+  function whenText(v) { return new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); }
+  function keyWait(t) {
+    // The time has passed while this page was open: read the content again and open the answers.
+    if (new Date(t.key_text_at) <= new Date()) {
+      return load().then(function (ok) { var n = ok && tests.filter(function (x) { return x.id === t.id; })[0]; if (n && n.key_text) go("a/" + t.id); else route(); });
+    }
+    waitTest = t;
+    $("rc-wait-test").textContent = t.title;
+    $("rc-wait-when").textContent = whenText(t.key_text_at);
+    if (waitPop.showModal) waitPop.showModal(); else waitPop.setAttribute("open", "");
+  }
+  function shareTest() {
+    var url = location.origin + "/ras-mains.html", text = T("rc_share_text").replace("{test}", waitTest ? waitTest.title : "").replace("{package}", pack ? pack.title : "");
+    if (navigator.share) return navigator.share({ title: T("brand_name"), text: text, url: url }).catch(function () {});
+    window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
   }
   function resultView(id) {
     var t = tests.filter(function (x) { return x.id === id; })[0];
@@ -152,9 +170,11 @@
       if (b.dataset.act === "result") return go("result/" + id);
       if (b.dataset.act === "key") return openKey(t, b);
       if (b.dataset.act === "qtext") return go("q/" + id);
-      if (b.dataset.act === "ktext") return go("a/" + id);
+      if (b.dataset.act === "ktext") return t.key_text ? go("a/" + id) : keyWait(t);
       return openFile(t[b.dataset.act], b);
     }
+    if (ev.target.closest("#rc-share")) return shareTest();
+    if (ev.target.closest("[data-wait-close]") || ev.target === waitPop) return waitPop.close();
     var lb = ev.target.closest("[data-copy-lang]");
     if (lb) { copyLang = lb.dataset.copyLang; langPop.close(); return chooseFile(); }
     if (ev.target.closest("[data-lang-close]") || ev.target === langPop) return langPop.close();

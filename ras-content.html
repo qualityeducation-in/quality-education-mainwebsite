@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1232">
+<link rel="stylesheet" href="style.css?v=1233">
 </head>
 <body class="all-page ras-page rc-page pro-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -65,6 +65,16 @@
     <button type="button" class="btn" data-copy-lang="en" data-t="rc_lang_en">English</button>
   </div>
 </dialog>
+<dialog id="rc-wait" class="ras-pop" aria-labelledby="rc-wait-title">
+  <button type="button" class="x" aria-label="Close" data-wait-close>✕</button>
+  <h3 id="rc-wait-title" data-t="rc_wait_title">Answer key coming soon</h3>
+  <p class="pk" id="rc-wait-test"></p>
+  <p><span data-t="rc_wait_text">The answer key of this test will be shown on</span> <b id="rc-wait-when"></b>.</p>
+  <div class="offer-btns">
+    <button type="button" class="btn" id="rc-share" data-t="rc_share">Share</button>
+    <button type="button" class="btn line" data-wait-close data-t="rc_wait_ok">OK</button>
+  </div>
+</dialog>
 <dialog id="rc-key" class="ras-pop" aria-labelledby="rc-key-title">
   <button type="button" class="x" aria-label="Close" data-key-close>✕</button>
   <h3 id="rc-key-title" data-t="rc_key_pick">Download the answer key in</h3>
@@ -78,9 +88,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js?v=1232"></script>
-<script src="cards.js?v=1232"></script>
-<script src="student.js?v=1232"></script>
-<script src="ras-content.js?v=1232"></script>
+<script src="shared.js?v=1233"></script>
+<script src="cards.js?v=1233"></script>
+<script src="student.js?v=1233"></script>
+<script src="ras-content.js?v=1233"></script>
 </body>
 </html>
