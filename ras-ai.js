@@ -104,7 +104,7 @@
     if (!tools || !t) return;
     var left = pending().length, working = (TS.copies || []).filter(function (x) { return stateOf(x) === "working"; }).length;
     tools.innerHTML = !ready() ? ""
-      : '<button class="btn sm line" type="button" id="ai-batch"' + (left && !busy ? "" : " disabled") + ">" + (busy === "send" ? "Sending to the batch…" : "Send all unchecked to AI batch (" + left + ")") + "</button>"
+      : '<button class="btn sm line" type="button" id="ai-batch"' + (left && !busy ? "" : " disabled") + ">" + (busy === "send" ? (prep ? "Preparing copies " + prep.done + " of " + prep.all + "…" : "Sending to the batch…") : "Send all unchecked to AI batch (" + left + ")") + "</button>"
         + (inBatch().length ? ' <button class="btn sm line" type="button" id="ai-sync"' + (busy ? " disabled" : "") + ">" + (busy === "sync" ? "Asking Claude…" : "Get batch results (" + inBatch().length + " waiting)") + "</button>" : "")
         + (working ? ' <span class="ai-st work">' + working + " being checked…</span>" : "");
     var note = $("ai-note");
@@ -159,7 +159,7 @@
     x.ai_status = "working"; x.ai_at = new Date().toISOString(); x.ai_error = "";
     if (openId === id) closePanel();
     drawCells();
-    return sb.functions.invoke(FN, { body: { copy_id: id } }).then(function (r) {
+    return makeGrid(x).then(function (grid) { return sb.functions.invoke(FN, { body: { copy_id: id, grid_path: grid } }); }).then(function (r) {
       if (!r.error && r.data && r.data.ok) { say("Checking started for " + (((TS.stu || {})[x.student_id] || {}).name || "the copy") + ". The draft appears here in 1 to 3 minutes."); watch(); return true; }
       var ctx = r.error && r.error.context, parse = ctx && typeof ctx.json === "function" ? ctx.json().catch(function () { return {}; }) : Promise.resolve(r.data || {});
       return parse.then(function (b) {
@@ -208,6 +208,71 @@
       x.lang = v;
     });
   }
+  // ---- measuring grid ----
+  // The AI must say where marks, ticks and notes go. It reads positions far better from a labelled grid, so before
+  // a copy is sent, every page is drawn with a light blue grid (y lines every 50, x lines every 100, on a 0 to 1000
+  // scale) and that version is uploaded as grid/<test>/<student>/<time>.pdf. The student's own file is not changed.
+  var prep = null, pdfjsLoading = null;
+  function pdfJs() {
+    pdfjsLoading = pdfjsLoading || import("./pdfjs.min.js").then(function (m) { m.GlobalWorkerOptions.workerSrc = "pdfjs.worker.min.js"; return m; });
+    pdfjsLoading.catch(function () { pdfjsLoading = null; });
+    return pdfjsLoading;
+  }
+  function drawGrid(c) {
+    var g = c.getContext("2d"), W = c.width, H = c.height, f = Math.round(W / 62), i, v, t;
+    g.lineWidth = 1; g.font = "600 " + f + "px Arial, sans-serif"; g.textBaseline = "middle";
+    function tag(text, x, y, align) {
+      var w = g.measureText(text).width + 6, left = align === "r" ? x - w : align === "c" ? x - w / 2 : x;
+      g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(left, y - f * 0.62, w, f * 1.24);
+      g.fillStyle = "#0b57d0"; g.fillText(text, left + 3, y + 1);
+    }
+    for (i = 1; i < 20; i++) {
+      v = i * 50; t = Math.round(v / 1000 * H) + 0.5;
+      g.strokeStyle = i % 2 ? "rgba(11,87,208,.28)" : "rgba(11,87,208,.5)";
+      g.beginPath(); g.moveTo(0, t); g.lineTo(W, t); g.stroke();
+      tag(String(v), 1, t, "l"); tag(String(v), W - 1, t, "r");
+    }
+    for (i = 1; i < 10; i++) {
+      v = i * 100; t = Math.round(v / 1000 * W) + 0.5;
+      g.strokeStyle = "rgba(11,87,208,.4)";
+      g.beginPath(); g.moveTo(t, 0); g.lineTo(t, H); g.stroke();
+      tag(String(v), t, f * 0.7, "c"); tag(String(v), t, H - f * 0.7, "c");
+    }
+  }
+  // Resolves with the storage path of the gridded copy, or "" when it could not be made (the check then runs
+  // on the original file and positions are less exact).
+  function makeGrid(x) {
+    if (x._grid) return Promise.resolve(x._grid);
+    return Promise.all([pdfJs(), pdfLib(), sb.storage.from("ras").createSignedUrl(x.file_path, 600)]).then(function (r) {
+      var J = r[0], L = r[1];
+      if (r[2].error || !r[2].data) throw new Error("no url");
+      return fetch(r[2].data.signedUrl).then(function (f) { if (!f.ok) throw new Error("no file"); return f.arrayBuffer(); }).then(function (buf) {
+        return Promise.all([J.getDocument({ data: buf }).promise, L.PDFDocument.create()]);
+      }).then(function (d) {
+        var src = d[0], out = d[1], chain = Promise.resolve();
+        for (var n = 1; n <= src.numPages; n++) (function (n) {
+          chain = chain.then(function () { return src.getPage(n); }).then(function (pg) {
+            var base = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1100 / base.width }), c = document.createElement("canvas");
+            c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+            return pg.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise.then(function () {
+              drawGrid(c);
+              return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(ok); }, "image/jpeg", 0.72); });
+            }).then(function (jpg) { return out.embedJpg(jpg); }).then(function (img) {
+              out.addPage([base.width, base.height]).drawImage(img, { x: 0, y: 0, width: base.width, height: base.height });
+            });
+          });
+        })(n);
+        return chain.then(function () { return out.save(); });
+      }).then(function (bytes) {
+        var path = "grid/" + x.test_id + "/" + x.student_id + "/" + Date.now() + ".pdf";
+        return sb.storage.from("ras").upload(path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false }).then(function (u) {
+          if (u.error) throw new Error(u.error.message);
+          x._grid = path; return path;
+        });
+      });
+    }).catch(function () { return ""; });
+  }
   // Batch: all unchecked copies of the test go to Claude as one Message Batch.
   function sendBatch() {
     var t = test(), list = pending();
@@ -215,8 +280,12 @@
     if (!hasKey(t)) return say(errText("NO_MODEL_ANSWER"), true);
     if (!t.paper_path) return say(errText("NO_PAPER"), true);
     if (!window.confirm("Send " + list.length + " copies to the AI batch?\n\nThe drafts usually arrive within a few hours, at most 24 hours. Each copy uses Claude API credit (about half of the normal price). You can close this page after sending.")) return;
-    busy = "send"; drawCells();
-    callFn({ action: "batch_start", copy_ids: list.slice(0, 300).map(function (x) { return x.id; }) }).then(function (r) {
+    busy = "send"; prep = { done: 0, all: Math.min(300, list.length) }; drawCells();
+    var part = list.slice(0, 300), grids = {}, chain = Promise.resolve();
+    part.forEach(function (x) {
+      chain = chain.then(function () { return makeGrid(x); }).then(function (g) { if (g) grids[x.id] = g; prep.done++; drawCells(); });
+    });
+    chain.then(function () { prep = null; drawCells(); return callFn({ action: "batch_start", copy_ids: part.map(function (x) { return x.id; }), grids: grids }); }).then(function (r) {
       busy = false;
       if (!r.ok) { drawCells(); return say("The batch was NOT sent: " + r.msg, true); }
       if (!r.data.count) { drawCells(); return say("Nothing was sent: these copies are already checked or already in a batch.", true); }
@@ -287,9 +356,9 @@
         + '<textarea class="ai-fb" rows="2" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea></td></tr>";
     }).join("");
     p.innerHTML = '<div class="panel ai-review"><h2>AI evaluation: ' + esc(st.name || "Student") + (approved ? ' <span class="live">Approved</span>' : ' <span class="hid">Draft, not visible to the student</span>') + "</h2>"
-      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, adds the question-wise details at the end, and uploads it as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
+      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, and uploads it as the checked copy. The longer details of each question stay here in the admin; they are not printed in the copy. The student sees it when the Result of this test is switched to Shown.</p>'
       + (d.unreadable ? '<p class="hint bad"><b>Could not be read:</b> ' + esc(d.unreadable) + "</p>" : "")
-      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy, and the details printed at the end</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy (first box), and details kept in the admin only (second box)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
       + '<p class="ai-total">Total: <b id="ai-sum"></b> / ' + (t.max_marks || "—") + "</p>"
       + '<div class="fields"><label>Negative points (one per line)<textarea id="ai-neg" rows="5">' + esc(list(d.negative || d.improvements)) + "</textarea></label>"
       + '<label>Positive points (one per line)<textarea id="ai-pos" rows="5">' + esc(list(d.positive || d.strengths)) + "</textarea></label>"
@@ -451,19 +520,26 @@
         drawn++;
         return w;
       }
-      function hindi(p, text, widthPt, size, weight) {
+      // plate: a white plate is drawn behind the text so that it stays readable on ruled lines and near handwriting.
+      function hindi(p, text, widthPt, size, weight, plate) {
         if (!text) return;
         jobs = jobs.then(function () { return textPng(text, Math.max(60, Math.min(widthPt, p.w - p.x - 12)), size, weight); }).then(function (img) {
-          return doc.embedPng(img.buf).then(function (png) { p.pg.drawImage(png, { x: p.x, y: Math.max(4, p.y - img.h), width: img.w, height: img.h }); drawn++; });
+          return doc.embedPng(img.buf).then(function (png) {
+            var y = Math.max(4, p.y - img.h);
+            if (plate) p.pg.drawRectangle({ x: p.x - 3, y: y - 2, width: img.w + 6, height: img.h + 4, color: L.rgb(1, 1, 1), opacity: 0.9, borderColor: RED, borderWidth: 0.5, borderOpacity: 0.6 });
+            p.pg.drawImage(png, { x: p.x, y: y, width: img.w, height: img.h }); drawn++;
+          });
         });
       }
       (data.questions || []).forEach(function (q) {
-        var m = spot(q.page, q.mark_x, q.mark_y), text = q.marks + "/" + q.max_marks;
-        if (m) {
-          var s = Math.max(9, m.w / 52), w = bold.widthOfTextAtSize(text, s);
-          m.x = Math.min(m.w - w / 2 - 12, m.x);
+        // Marks of a question: always in the right margin, level with the printed question, on a white plate.
+        // Questions that are not attempted get their 0 there too.
+        var m = spot(q.page, 930, q.mark_y), text = q.marks + "/" + q.max_marks;
+        if (m && q.mark_y) {
+          var s = Math.max(10, m.w / 46), w = bold.widthOfTextAtSize(text, s);
+          m.x = m.w - w / 2 - 16;
+          m.pg.drawEllipse({ x: m.x, y: m.y, xScale: w / 2 + 8, yScale: s * 1.0, color: L.rgb(1, 1, 1), opacity: 0.92, borderColor: RED, borderWidth: 1.6 });
           label(m, text, s, true);
-          m.pg.drawEllipse({ x: m.x, y: m.y, xScale: w / 2 + 7, yScale: s * 0.95, borderColor: RED, borderWidth: 1.4 });
         }
         (q.ticks || []).forEach(function (k) {
           var p = spot(k.page, k.x, k.y);
@@ -473,12 +549,23 @@
           p.pg.drawLine({ start: { x: p.x - u * 0.1, y: p.y - u * 0.55 }, end: { x: p.x + u * 0.8, y: p.y + u * 0.75 }, thickness: 1.8, color: RED });
           drawn++;
         });
-        var n = spot(q.page, q.note_x, q.note_y);
-        if (n) hindi(n, q.note, n.w * 0.62, Math.max(6.5, n.w / 82), 500);
+        var n = spot(q.note_page || q.page, q.note_x, q.note_y);
+        if (n) hindi(n, q.note, n.w * 0.66, Math.max(8, n.w / 66), 600, true);
       });
       // Cover page: marks in the "Obt." column, the total, the ratings and the Remark box.
       var cv = data.cover || {};
       if (cv.page) {
+        // New drafts give two anchor cells for each block of the table (first and last question of the block);
+        // the rows between them are spaced evenly, which keeps every mark in its own row.
+        var qs = data.questions || [], idx = function (no) { for (var i = 0; i < qs.length; i++) if (String(qs[i].no).trim() === String(no).trim()) return i; return -1; };
+        (cv.columns || []).forEach(function (c) {
+          var a = idx(c.first_no), z = idx(c.last_no);
+          if (a < 0 || z < a || !c.first_y || !c.last_y) return;
+          for (var i = a; i <= z; i++) {
+            var f = z === a ? 0 : (i - a) / (z - a), p = spot(cv.page, c.first_x + (c.last_x - c.first_x) * f, c.first_y + (c.last_y - c.first_y) * f);
+            if (p) label(p, String(qs[i].marks), Math.max(7.5, p.w / 66), true);
+          }
+        });
         (cv.cells || []).forEach(function (c) {
           var q = (data.questions || []).filter(function (v) { return String(v.no).trim() === String(c.no).trim(); })[0], p = q && spot(cv.page, c.x, c.y);
           if (p) label(p, String(q.marks), Math.max(7, p.w / 70), true);
@@ -533,7 +620,8 @@
         return L.PDFDocument.create().then(function (doc) { return { doc: doc, merged: false }; });
       }).then(function (o) {
         o.doc.setTitle("Checked copy - " + info.student + " - " + info.test);
-        return addReport(o.doc).then(function () { return o.doc.save(); }).then(function (bytes) {
+        // The detail pages are added only when the student's PDF could not be opened (then they are the whole result).
+        return (o.merged ? Promise.resolve() : addReport(o.doc)).then(function () { return o.doc.save(); }).then(function (bytes) {
           return { blob: new Blob([bytes], { type: "application/pdf" }), merged: o.merged, drawn: drawn };
         });
       });
@@ -562,7 +650,7 @@
       A.flash("Approved for " + info.student + ": " + total + " marks saved and the checked copy uploaded."
         + (!merged ? " The student's PDF could not be opened, so the checked copy has the evaluation pages only."
           : drawn ? " " + drawn + " marks, ticks and notes were written on the copy. Open the checked copy once to see that they sit in the right places."
-          : " Nothing could be written on the pages of this copy (no positions in this draft), so the evaluation is on the pages added at the end."));
+          : " Nothing could be written on the pages of this copy because this draft has no positions. Press Check again with AI to get a draft with positions."));
       A.reload();
     }).catch(function (e) { busy = false; btn.disabled = false; btn.textContent = "Approve and save"; A.flash((e && e.message) || "Could not approve. Try again.", true); });
   }
@@ -602,7 +690,8 @@
       if (inBatch().length && Date.now() - lastSync > 120000) syncBatch(true);
       autoSync();
     },
-    _buildPdf: buildPdf
+    _buildPdf: buildPdf,
+    _makeGrid: makeGrid
   };
   if (document.querySelector("td.c-ai")) window.QEAi.draw();
 })();
