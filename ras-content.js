@@ -157,10 +157,11 @@
   }
   window.addEventListener("hashchange", route);
 
+  var expired = false;
   function load() {
     return sb.rpc("ras_my_content", { p_package: pid }).then(function (r) {
       if (r.error) throw r.error;
-      if (!r.data || !r.data.ok) { pack = null; return false; }
+      if (!r.data || !r.data.ok) { pack = null; expired = !!(r.data && r.data.expired); return false; }
       pack = r.data.package; tests = r.data.tests || [];
       return true;
     });
@@ -172,7 +173,7 @@
       me = student;
       // Not logged in: the RAS Mains page opens the login popup and then My Packages.
       if (!me) { location.replace("ras-mains.html#my"); return; }
-      return load().then(function (ok) { if (!ok) return problem(T("rc_not_yours")); route(); });
+      return load().then(function (ok) { if (!ok) return problem(T(expired ? "rc_expired" : "rc_not_yours")); route(); });
     }).catch(function (err) { problem(stu.errText(err, "This page could not be loaded. Please try again.")); });
   }
   if (!Q.sb) return start();

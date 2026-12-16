@@ -205,11 +205,24 @@
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
+  // Free package: it is added to the student's packages and its content page opens.
+  function claimFree(x) {
+    Q.stu.sb.rpc("ras_claim_free", { p_package: x.id }).then(function (r) {
+      if (r.error) {
+        var m = r.error.message || "";
+        return showMsg(T("ras_free_btn"), x.title, /PACKAGE_EXPIRED/.test(m) ? T("ras_expired_msg")
+          : /function|schema cache/i.test(m) ? "Free packages are being set up. Please try again in a little while." : Q.stu.errText(r.error, "This package could not be opened. Please try again."));
+      }
+      location.href = "ras-content.html?p=" + encodeURIComponent(x.id);
+    }, function (e) { showMsg(T("ras_free_btn"), x.title, Q.stu.errText(e, "This package could not be opened. Please try again.")); });
+  }
   function buy(id) {
     var x = packs.filter(function (p) { return String(p.id) === String(id); })[0];
     if (!x) return;
+    if (x.expired) return;
     if (!me) return openLogin(x.id);
-    if (isOwned(x.id)) return;
+    if (isOwned(x.id)) { if (x.free) location.href = "ras-content.html?p=" + encodeURIComponent(x.id); return; }
+    if (x.free) return claimFree(x);
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
     // Online payment (Razorpay) when it is switched on in Admin > RAS Mains > Payment; otherwise UPI / QR.

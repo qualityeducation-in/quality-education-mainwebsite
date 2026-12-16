@@ -35,6 +35,8 @@
         ["image_url", "Thumbnail photo", "image"],
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
+        ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
+        ["valid_till", "Valid till (optional). Last day on which students can buy this package and open its content. Leave empty for no end date", "date"],
         ["buy_url", "Buy Now link (optional). If a link is added, Buy Now opens it. Leave empty for now: Buy Now then shows a short message with an Enquire button", "text", 500],
         ["pay_upi", "UPI ID for this package only (optional). Leave empty to use the common UPI ID from the Payment tab", "text", 80],
         ["pay_name", "Name on that UPI account (optional)", "text", 60],
@@ -163,6 +165,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /is_free|valid_till/.test(error.message || "")) return flash("One step is pending for free packages and validity: run update29.sql once in Supabase (SQL Editor), then save again.", true);
     flash("Something went wrong" + (error && error.message ? ": " + error.message : ". Please try again."), true);
   }
   function fmtDate(t) {
@@ -557,6 +560,7 @@
     var k = f[0], label = esc(f[1]), type = f[2];
     var val = cur ? cur[k] : (k === "is_active" ? true : "");
     if (type === "check") return '<label class="check"><input type="checkbox" id="e-' + k + '"' + (val ? " checked" : "") + "> " + label + "</label>";
+    if (type === "date") return "<label>" + label + '<input type="date" id="e-' + k + '" value="' + esc(String(val || "").slice(0, 10)) + '"></label>';
     // Naya paper: ek saath kai symbol tick kar sakte hain; har tick kiye symbol ke liye wahi PDF lag jati hai.
     if (k === "symbol_id" && !cur && S.syms.length) {
       return '<div class="full symsel"><span class="lbl">Symbols printed on the paper. Tick one or more; the same PDF is added for every symbol you tick</span>'
@@ -676,6 +680,7 @@
     E.fields.forEach(function (f) {
       var el = $("e-" + f[0]);
       if (f[2] === "check") data[f[0]] = el.checked;
+      else if (f[2] === "date") data[f[0]] = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null;
       else if (f[2] === "number") data[f[0]] = Math.min(Number(el.value.replace(/\D/g, "")) || 0, 100000000);
       else if (f[2] === "image" || f[2] === "pdf") {
         data[f[0]] = el.value.trim();

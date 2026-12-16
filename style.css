@@ -902,3 +902,9 @@ dialog.ras-pop .offer-btns .btn.wa{background:#25d366;border-color:#25d366;color
 dialog.ras-pop #ras-offer-text{white-space:pre-line}
 .ras-page .c-foot .btns{flex-wrap:nowrap}
 @media (max-width:380px){.ras-page .c-foot .btns .btn{padding-left:12px;padding-right:12px}}
+
+/* Free packages and validity on the RAS Mains cards */
+.price.free{color:var(--emerald)}
+.ras-valid{margin:2px 0 0;font-size:.84rem;font-weight:600;color:var(--muted)}
+.ras-valid.over{color:#b91c1c}
+.ras-over{font-weight:700;font-size:.9rem;color:#b91c1c;padding:8px 2px}

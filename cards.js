@@ -97,7 +97,8 @@
   // RAS Mains Test Series package card. On the home page the whole card is a link to ras-mains.html;
   // on that page (full) it also shows the features list and the Buy Now button (handled in ras.js: login first).
   Q.rasCardHtml = function (x, full) {
-    var price = x.price > 0 ? '<span class="price">' + Q.inr(x.price) + (x.mrp > x.price ? "<s>" + Q.inr(x.mrp) + "</s>" : "") + "</span>"
+    var validDay = x.valid_till ? new Date(x.valid_till + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+    var price = x.free ? '<span class="price free">' + esc(T("ras_free_price")) + "</span>" : x.price > 0 ? '<span class="price">' + Q.inr(x.price) + (x.mrp > x.price ? "<s>" + Q.inr(x.mrp) + "</s>" : "") + "</span>"
       : '<span class="price"><small>' + esc(T("fee_note")) + "</small></span>";
     var meta = String(x.meta || "").split("·").map(function (m) { return m.trim(); }).filter(Boolean)
       .map(function (m) { return "<b>" + esc(m) + "</b>"; }).join("");
@@ -107,9 +108,13 @@
     var body = top + '<div class="c-body">' + (x.tag ? '<span class="c-tag">' + esc(x.tag) + "</span>" : "")
       + "<h3>" + esc(x.title) + "</h3>" + (x.descr ? "<p>" + esc(x.descr) + "</p>" : full ? "" : "<p></p>")
       + (meta ? '<div class="c-meta">' + meta + "</div>" : "")
+      + (validDay ? '<p class="ras-valid' + (x.expired ? " over" : "") + '">' + esc(T(x.expired ? "ras_expired" : "ras_valid")) + " " + esc(validDay) + "</p>" : "")
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns">'
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"
+        : x.expired ? '<span class="ras-over">' + esc(T("ras_closed")) + "</span>"
+        // A free package has one button; it uses the same login and "already mine" handling as Buy Now.
+        : x.free ? '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_free_btn")) + "</button>"
         : (T("ras_offer_btn") ? '<button class="btn sm line" type="button" data-ras-offer="' + esc(x.id) + '">' + esc(T("ras_offer_btn")) + "</button>" : "")
           + '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_buy")) + "</button>")
       + "</span></div></div>";
