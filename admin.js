@@ -25,7 +25,7 @@
     tests: { label: "Test Series", one: "Test Series", table: "items", fixed: { kind: "test" }, fields: itemFields, cols: ["title", "exam", "price", "is_active"] },
     // RAS Mains Test Series packages (ras-mains.html and the home page section). SQL: update16.sql
     rasmains: {
-      label: "RAS Mains", one: "Package", table: "ras_packages", fixed: {}, cols: ["title", "price", "sort", "is_active"],
+      label: "RAS Mains", one: "Package", table: "ras_packages", fixed: {}, cols: ["title", "price", "enrolled", "sort", "is_active"],
       fields: [
         ["title", "Package name (e.g. RAS Mains Complete Test Series)", "text", 150, true],
         ["tag", "Badge (e.g. Most Popular)", "text", 40],
@@ -151,7 +151,7 @@
       ["instagram", "Instagram"], ["youtube", "YouTube"], ["telegram", "Telegram"], ["whatsapp_channel", "WhatsApp Channel"],
       ["facebook", "Facebook"], ["twitter", "Twitter / X"], ["linkedin", "LinkedIn"]]]
   ];
-  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
+  var COL_LABEL = { is_active: "Status", video_url: "Demo video", url: "Link", price: "Price", enrolled: "Students enrolled", category: "Section", file_url: "File", created_at: "Date", gender: "Picture", message: "Feedback", rating: "Rating", code: "Code", exam_date: "Exam date", downloads: "Downloads", symbol_id: "Symbol", image_url: "Picture", sort: "Order" };
 
   var S = { tab: "enquiries", edit: null, rows: [], enq: [], fq: "", fs: "", psub: "list", pon: false, codes: [], codeLines: [], syms: [], pq: "", leads: [], leadCount: 0, leadFound: 0, lpage: 0, lsize: 100, lq: "", bulkNote: "" };
   var view = $("view");
@@ -547,7 +547,7 @@
         return (r.data || []).length === 1000 && acc.length < 20000 ? page(from + 1000, acc) : { data: acc, error: null };
       });
     })(0, []);
-    Promise.all([all, S.tab === "papers" ? loadPaperMeta() : S.tab === "rasmains" ? loadRasMeta() : null]).then(function (res) {
+    Promise.all([all, S.tab === "papers" ? loadPaperMeta() : S.tab === "rasmains" ? Promise.all([loadRasMeta(), loadEnroll().catch(function () {})]) : null]).then(function (res) {
       var r = res[0];
       if (r.error && S.tab === "rasmains") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div><p class="hint bad"><b>One step is pending.</b> Run update16.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error) return fail(r.error);
@@ -623,6 +623,11 @@
       if (!r[c]) return "—";
       var short = r[c].length > 42 ? r[c].slice(0, 41) + "…" : r[c];
       return (Q.embedUrl(r[c]) ? "Video ✓" : "Link") + " <small>" + esc(short) + "</small>";
+    }
+    // RAS Mains packages: number of students who have the package; a click opens their list in the Students tab.
+    if (c === "enrolled") {
+      var n = R.enroll[r.id];
+      return n == null ? "…" : '<button class="link enr-go" type="button" data-enr-go="' + r.id + '"><b>' + n + "</b> " + (n === 1 ? "student" : "students") + "</button>";
     }
     if (c === "file_url") return r[c] ? '<a href="' + esc(Q.safeLink(r[c])) + '" target="_blank" rel="noopener">Open PDF ↗</a>' : "—";
     if (c === "gender") return (r.image_url ? "Photo" : "Illustration") + " · " + (r[c] === "female" ? "Female" : "Male");
@@ -867,7 +872,7 @@
   }
 
   /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
-  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false, packs: [], own: [], ownBad: false, assign: null };
+  var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false, packs: [], own: [], ownBad: false, assign: null, stuPack: "", enroll: {} };
   var STU_PER = 100;
   function rasLink() { return siteBase() + "ras-mains.html"; }
   // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
@@ -1287,21 +1292,32 @@
 
   // Students who created a profile on the website (table: students, SQL: update17.sql). 100 per page, newest first.
   function stuQuery(sel, opts) {
-    var q = sb.from("students").select(sel, opts), t = R.stuQ.trim().replace(/[%,()]/g, " ").trim();
+    // With a package chosen in the filter, only the students who have that package are listed.
+    var q = sb.from("students").select(R.stuPack ? sel + ",student_packages!inner(package_id,created_at)" : sel, opts), t = R.stuQ.trim().replace(/[%,()]/g, " ").trim();
+    if (R.stuPack) q = q.eq("student_packages.package_id", Number(R.stuPack));
     if (t) q = q.or("name.ilike.%" + t + "%,phone.ilike.%" + t + "%,city.ilike.%" + t + "%,email.ilike.%" + t + "%,father.ilike.%" + t + "%");
     return q.order("created_at", { ascending: false });
   }
+  // Packages and how many students are enrolled in each one (purchased, assigned by an admin, or a free package taken).
+  function loadEnroll() {
+    return sb.from("ras_packages").select("*").order("sort").then(function (p) {
+      R.packs = p.data || [];
+      return Promise.all(R.packs.map(function (k) { return sb.from("student_packages").select("id", { count: "exact", head: true }).eq("package_id", k.id); })).then(function (c) {
+        R.enroll = {};
+        R.packs.forEach(function (k, i) { R.enroll[k.id] = c[i].error ? null : (c[i].count || 0); });
+      });
+    });
+  }
   function loadStudents() {
     var from = R.stuPage * STU_PER;
-    Promise.all([stuQuery("*", { count: "exact" }).range(from, from + STU_PER - 1), loadRasMeta()]).then(function (r) {
+    Promise.all([stuQuery("*", { count: "exact" }).range(from, from + STU_PER - 1), loadRasMeta(), loadEnroll()]).then(function (r) {
       R.stuBad = !!r[0].error;
       R.stu = r[0].data || []; R.stuCount = r[0].count || 0;
       if (!R.stuBad && !R.stu.length && R.stuPage > 0) { R.stuPage = 0; return loadStudents(); }
       if (R.stuBad || !R.stu.length) { R.own = []; return drawStudents(); }
       // Packages (for the Assign list) and the packages already assigned to the students on this page.
-      return Promise.all([sb.from("ras_packages").select("*").order("sort"),
-        sb.from("student_packages").select("*").in("student_id", R.stu.map(function (x) { return x.id; }))]).then(function (p) {
-        R.packs = p[0].data || []; R.ownBad = !!p[1].error; R.own = p[1].data || [];
+      return sb.from("student_packages").select("*").in("student_id", R.stu.map(function (x) { return x.id; })).then(function (p) {
+        R.ownBad = !!p.error; R.own = p.data || [];
         drawStudents();
       });
     });
@@ -1311,10 +1327,16 @@
     var body = R.stuBad
       ? '<p class="hint bad"><b>One step is pending.</b> Run update17.sql once in Supabase (SQL Editor), then refresh this page.</p>'
       : '<p class="hint">Students who created a profile on the website. If a student forgets the password, use "Set Password" and tell the student the new password.</p>'
+        + (R.packs.length ? '<div class="enroll">' + R.packs.map(function (k) {
+            return '<button type="button" class="enr' + (String(R.stuPack) === String(k.id) ? " on" : "") + '" data-enr="' + k.id + '"><b>' + (R.enroll[k.id] == null ? "—" : R.enroll[k.id]) + "</b><span>" + esc(k.title) + (k.is_free ? " · Free" : "") + "</span></button>";
+          }).join("") + "</div>" : "")
         + '<form class="tools" id="stu-search"><input id="stu-q" type="search" style="min-width:300px" placeholder="Search by name, father name, mobile, mail id or city" value="' + esc(R.stuQ) + '" aria-label="Search students">'
-        + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
+        + '<select id="stu-pack" aria-label="Package" style="max-width:320px"><option value="">All students</option>' + R.packs.map(function (k) {
+            return '<option value="' + k.id + '"' + (String(R.stuPack) === String(k.id) ? " selected" : "") + ">" + esc(k.title) + (k.is_free ? " (Free)" : "") + (R.enroll[k.id] == null ? "" : " · " + R.enroll[k.id] + " enrolled") + "</option>";
+          }).join("") + "</select>"
+        + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ || R.stuPack ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
         + '<button class="btn sm line" type="button" id="stu-csv"' + (R.stuCount ? "" : " disabled") + ">Download CSV</button></form>"
-        + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ ? " matching" : "") + " students" : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
+        + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ || R.stuPack ? " matching" : "") + " students" + (R.stuPack ? " enrolled in " + esc(packTitle(Number(R.stuPack))) : "") : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
         + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>City</th><th>Packages</th><th></th></tr></thead><tbody>'
           + R.stu.map(function (x) {
             return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
@@ -1448,8 +1470,11 @@
         all = all.concat(r.data || []);
         if ((r.data || []).length === step) return more(from + step);
         btn.disabled = false;
-        csvFile("students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "City"]].concat(all.map(function (x) {
-          return [fmtDate(x.created_at), x.name, x.father, x.phone, x.email, x.category, x.gender, x.state, x.city];
+        // With a package filter the file has that package and the day each student got it.
+        var pk = R.stuPack ? packTitle(Number(R.stuPack)) : "";
+        csvFile(pk ? "students-enrolled" : "students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "City"].concat(pk ? ["Package", "Enrolled on"] : [])].concat(all.map(function (x) {
+          var sp = (x.student_packages || [])[0] || {};
+          return [fmtDate(x.created_at), x.name, x.father, x.phone, x.email, x.category, x.gender, x.state, x.city].concat(pk ? [pk, sp.created_at ? fmtDate(sp.created_at) : ""] : []);
         })));
       });
     })(0);
@@ -1792,6 +1817,7 @@
     }
   });
   view.addEventListener("change", function (e) {
+    if (e.target.id === "stu-pack") { R.stuPack = e.target.value; R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "ts-pack") { TS.pack = Number(e.target.value); sessionStorage.setItem("qe_ras_tp", String(TS.pack)); TS.edit = null; TS.copiesOf = null; return loadRasTests(); }
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
@@ -1926,7 +1952,9 @@
       })));
     }
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
-    if (t.id === "stu-clear") { R.stuQ = ""; R.stuPage = 0; return loadStudents(); }
+    if (t.id === "stu-clear") { R.stuQ = ""; R.stuPack = ""; R.stuPage = 0; return loadStudents(); }
+    if (t.dataset.enrGo) { R.stuPack = t.dataset.enrGo; R.stuQ = ""; R.stuPage = 0; S.rsub = "students"; S.edit = null; return render(); }
+    if (t.dataset.enr) { R.stuPack = String(R.stuPack) === t.dataset.enr ? "" : t.dataset.enr; R.stuPage = 0; return loadStudents(); }
     if (t.dataset.assign || t.id === "assign-cancel") {
       R.assign = t.dataset.assign || null; R.stuNew = false; R.stuEdit = null; drawStudents();
       if (R.assign && $("assign-form")) $("assign-form").scrollIntoView({ block: "center" });
@@ -2076,7 +2104,7 @@
     if (e.target.id === "stu-new-form") return createStudent();
     if (e.target.id === "stu-edit-form") return saveStudentEdit();
     if (e.target.id === "assign-form") return assignPackage();
-    if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
+    if (e.target.id === "stu-search") { R.stuQ = $("stu-q").value; R.stuPack = $("stu-pack").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "rt-form") {
       var rrow = rasTextFields().map(function (f) {
         var v = $("rt-" + f[0]).value.trim();
