@@ -922,7 +922,7 @@
   var TS = { pack: Number(sessionStorage.getItem("qe_ras_tp")) || 0, packs: [], tests: [], counts: {}, edit: null, bad: false, copiesOf: null, copies: [], stu: {} };
   // [column prefix, label, short name in the list]. The answer key has a Hindi file and an English file.
   var TFILES = [["schedule", "Schedule (PDF or image)", "schedule"], ["paper", "Test paper (PDF)", "paper"], ["key", "Answer key - Hindi (PDF)", "key Hindi"], ["key_en", "Answer key - English (PDF)", "key English"],
-    ["model", "Model answer / marking scheme for AI checking (PDF). Students never see this file", "model answer"]];
+    ["model", "Separate model answer for AI checking (PDF, optional). Needed only when the answer keys above should not be used for checking. Students never see this file", "model answer"]];
   function tsPack() { return TS.packs.filter(function (p) { return p.id === TS.pack; })[0]; }
   function tsTest(id) { return TS.tests.filter(function (t) { return t.id === id; })[0]; }
   // Private files are opened through a short-lived link, in a new tab that is opened right at the click.

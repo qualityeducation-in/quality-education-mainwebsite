@@ -70,6 +70,15 @@
     tick();
   }
   function num(v) { return Math.round(Number(v) * 100) / 100; }
+  // AI checking needs an answer key: the Hindi one, the English one, or the separate model answer file.
+  function hasKey(t) { return !!(t && (t.key_path || t.key_en_path || t.model_path)); }
+  var LANGS = [["", "Language: auto"], ["hi", "Hindi copy"], ["en", "English copy"]];
+  function langName(v) { return v === "en" ? "English copy" : v === "hi" ? "Hindi copy" : ""; }
+  // Language of the copy, chosen by the student while uploading. The admin can correct it before the check.
+  function langPick(x) {
+    if (x.lang === undefined) return "";
+    return '<select class="ai-lang" data-ai-lang="' + x.id + '" aria-label="Language of this copy">' + LANGS.map(function (l) { return '<option value="' + l[0] + '"' + ((x.lang || "") === l[0] ? " selected" : "") + ">" + l[1] + "</option>"; }).join("") + "</select>";
+  }
 
   function cellHtml(x) {
     var s = stateOf(x), id = x.id;
@@ -77,13 +86,13 @@
     // about 3 minutes (the usual time); a copy in a batch shows how long it has been waiting.
     if (s === "working") return '<span class="ai-st work">Checking… <span data-ai-since="' + esc(x.ai_at || "") + '"></span></span><div class="ai-bar"><i data-ai-fill="' + esc(x.ai_at || "") + '"></i></div><span class="ai-sub">usually 1 to 3 minutes</span>';
     if (s === "batch") return '<span class="ai-st work">In batch</span><div class="ai-bar wait"><i></i></div><span class="ai-sub">waiting <span data-ai-since="' + esc(x.ai_at || "") + '"></span> · sent ' + esc(sentAt(x.ai_at)) + "</span>";
-    if (s === "done") return '<span class="ai-st done">Draft: ' + num(x.ai_marks) + '</span><br><button class="btn sm" type="button" data-ai-review="' + id + '">Review</button>';
+    if (s === "done") return '<span class="ai-st done">Draft: ' + num(x.ai_marks) + "</span>" + (langName((x.ai_data || {}).language) ? '<br><span class="ai-sub">' + langName((x.ai_data || {}).language) + "</span>" : "") + '<br><button class="btn sm" type="button" data-ai-review="' + id + '">Review</button>';
     if (s === "approved") return '<span class="ai-st ok">Approved</span><br><button class="link" type="button" data-ai-review="' + id + '">View</button>';
     if (s === "error" || s === "stale") {
-      return '<span class="ai-st bad" title="' + esc(x.ai_error || "") + '">' + esc(s === "stale" ? "It took too long." : (x.ai_error || "Failed")) + '</span><br><button class="link" type="button" data-ai-run="' + id + '">Try again</button>';
+      return '<span class="ai-st bad" title="' + esc(x.ai_error || "") + '">' + esc(s === "stale" ? "It took too long." : (x.ai_error || "Failed")) + "</span><br>" + langPick(x) + '<button class="link" type="button" data-ai-run="' + id + '">Try again</button>';
     }
     if (queue.indexOf(id) >= 0) return '<span class="ai-st">In queue</span>';
-    return '<button class="btn sm line" type="button" data-ai-run="' + id + '">AI Check</button>';
+    return langPick(x) + '<button class="btn sm line" type="button" data-ai-run="' + id + '">AI Check</button>';
   }
   function drawCells() {
     Array.prototype.forEach.call(document.querySelectorAll("td.c-ai"), function (td) {
@@ -101,12 +110,12 @@
     var note = $("ai-note");
     if (note) {
       note.innerHTML = !ready() ? "<b>AI checking: one step is pending.</b> Run update27.sql once in Supabase (SQL Editor), then refresh this page."
-        : !t.model_path ? "<b>AI checking needs the model answer.</b> Open Edit on this test and upload the \"Model answer / marking scheme\" PDF. Students never see that file."
+        : !hasKey(t) ? "<b>AI checking needs the answer key.</b> Open Edit on this test and upload the Hindi answer key, the English answer key, or both. A Hindi copy is checked with the Hindi key and an English copy with the English key."
         : !t.paper_path ? "<b>AI checking needs the test paper.</b> Open Edit on this test and upload the test paper PDF."
-        : "<b>AI checking</b> reads each copy with the test paper and the model answer and prepares a draft (marks and Hindi feedback for every question). Nothing reaches the student until you open <b>Review</b> and press Approve. "
+        : "<b>AI checking</b> reads each copy with the test paper and the answer key of the same language, and prepares a draft (marks and feedback for every question, in Hindi for a Hindi copy and in English for an English copy). The language is the one the student chose while uploading; you can change it on each line before the check. " + ((t.key_path && t.key_en_path) || t.model_path ? "" : "<b>Only the " + (t.key_path ? "Hindi" : "English") + " answer key is uploaded for this test</b>, so copies of the other language are checked against it too. ") + " Nothing reaches the student until you open <b>Review</b> and press Approve. "
           + "<b>Send all unchecked to AI batch</b> costs about half and needs no open page: the drafts usually arrive within a few hours, at most 24 hours. Come back later and press <b>Get batch results</b>. "
           + "<b>AI Check</b> on one line checks that copy now (1 to 3 minutes) at the normal price.";
-      note.className = "hint" + (!ready() || !t.model_path || !t.paper_path ? " bad" : "");
+      note.className = "hint" + (!ready() || !hasKey(t) || !t.paper_path ? " bad" : "");
     }
   }
   function pending() {
@@ -120,7 +129,7 @@
   function errText(code, detail) {
     return ({
       NO_API_KEY: "The Claude API key is not set. Add ANTHROPIC_API_KEY in Supabase > Edge Functions > Secrets.",
-      NO_MODEL_ANSWER: "Upload the model answer / marking scheme PDF for this test first (Edit on the test).",
+      NO_MODEL_ANSWER: "Upload the answer key (Hindi, English or both) for this test first (Edit on the test).",
       NO_PAPER: "Upload the test paper PDF for this test first (Edit on the test).",
       NOT_ADMIN: "Only an admin can start a check. Log in to the admin again.",
       DB_NOT_READY: "Run update27.sql once in Supabase (SQL Editor), then try again.",
@@ -145,7 +154,7 @@
     var x = copyOf(id), t = test();
     if (!x || !t) return Promise.resolve(false);
     if (!ready()) { say(errText("DB_NOT_READY"), true); return Promise.resolve(false); }
-    if (!t.model_path) { say(errText("NO_MODEL_ANSWER"), true); return Promise.resolve(false); }
+    if (!hasKey(t)) { say(errText("NO_MODEL_ANSWER"), true); return Promise.resolve(false); }
     if (!t.paper_path) { say(errText("NO_PAPER"), true); return Promise.resolve(false); }
     x.ai_status = "working"; x.ai_at = new Date().toISOString(); x.ai_error = "";
     if (openId === id) closePanel();
@@ -186,16 +195,24 @@
       (r.data || []).forEach(function (n) {
         var x = copyOf(n.id);
         if (!x) return;
-        ["ai_status", "ai_error", "ai_marks", "ai_data", "ai_at", "ai_batch", "ai_tokens_in", "ai_tokens_out"].forEach(function (k) { x[k] = n[k]; });
+        ["ai_status", "ai_error", "ai_marks", "ai_data", "ai_at", "ai_batch", "ai_tokens_in", "ai_tokens_out", "lang"].forEach(function (k) { x[k] = n[k]; });
       });
       drawCells();
+    });
+  }
+  function setLang(sel) {
+    var x = copyOf(sel.dataset.aiLang), v = sel.value;
+    if (!x) return;
+    sb.from("ras_copies").update({ lang: v }).eq("id", x.id).then(function (r) {
+      if (r.error) { sel.value = x.lang || ""; return say(/lang/.test(r.error.message || "") ? "Run update28.sql once in Supabase (SQL Editor), then choose the language again." : "The language could not be saved (" + r.error.message + ").", true); }
+      x.lang = v;
     });
   }
   // Batch: all unchecked copies of the test go to Claude as one Message Batch.
   function sendBatch() {
     var t = test(), list = pending();
     if (!t || !list.length || busy) return;
-    if (!t.model_path) return say(errText("NO_MODEL_ANSWER"), true);
+    if (!hasKey(t)) return say(errText("NO_MODEL_ANSWER"), true);
     if (!t.paper_path) return say(errText("NO_PAPER"), true);
     if (!window.confirm("Send " + list.length + " copies to the AI batch?\n\nThe drafts usually arrive within a few hours, at most 24 hours. Each copy uses Claude API credit (about half of the normal price). You can close this page after sending.")) return;
     busy = "send"; drawCells();
@@ -272,7 +289,7 @@
     p.innerHTML = '<div class="panel ai-review"><h2>AI evaluation: ' + esc(st.name || "Student") + (approved ? ' <span class="live">Approved</span>' : ' <span class="hid">Draft, not visible to the student</span>') + "</h2>"
       + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, adds the question-wise details at the end, and uploads it as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
       + (d.unreadable ? '<p class="hint bad"><b>Could not be read:</b> ' + esc(d.unreadable) + "</p>" : "")
-      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy, and the details printed at the end (Hindi)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy, and the details printed at the end</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
       + '<p class="ai-total">Total: <b id="ai-sum"></b> / ' + (t.max_marks || "—") + "</p>"
       + '<div class="fields"><label>Negative points (one per line)<textarea id="ai-neg" rows="5">' + esc(list(d.negative || d.improvements)) + "</textarea></label>"
       + '<label>Positive points (one per line)<textarea id="ai-pos" rows="5">' + esc(list(d.positive || d.strengths)) + "</textarea></label>"
@@ -486,7 +503,7 @@
       if (cm.page) {
         var numbered = function (a) { return (a || []).map(function (t, i) { return (i + 1) + ". " + t; }).join("\n\n"); };
         var np = spot(cm.page, cm.neg_x, cm.neg_y), pp = spot(cm.page, cm.pos_x, cm.pos_y);
-        if (np) hindi(np, numbered(data.negative) + (data.key_improvement ? "\n\nसबसे ज़रूरी सुधार: " + data.key_improvement : ""), np.w * 0.36, Math.max(7, np.w / 78), 500);
+        if (np) hindi(np, numbered(data.negative) + (data.key_improvement ? "\n\n" + (data.language === "en" ? "Most important improvement: " : "सबसे ज़रूरी सुधार: ") + data.key_improvement : ""), np.w * 0.36, Math.max(7, np.w / 78), 500);
         if (pp) hindi(pp, numbered(data.positive), pp.w * 0.34, Math.max(7, pp.w / 78), 500);
       }
       return jobs.then(function () { return drawn; });
@@ -573,6 +590,7 @@
     }
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("ai-marks")) sum(); });
+  document.addEventListener("change", function (e) { if (e.target.dataset && e.target.dataset.aiLang) setLang(e.target); });
 
   setInterval(tick, 1000);
   window.QEAi = {

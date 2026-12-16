@@ -515,3 +515,4 @@ td.c-ai{min-width:120px;font-size:.82rem}
 .ai-rate{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 .ai-rate span{font-weight:600;font-size:.88rem;padding-bottom:10px}
 .ai-rate label{flex:0 0 130px;font-size:.78rem}
+select.ai-lang{display:block;width:140px;height:30px;padding:0 6px;font-size:.78rem;margin:0 0 6px}

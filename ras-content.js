@@ -93,7 +93,14 @@
     keyTest = t; $("rc-key-test").textContent = t.title;
     if (keyPop.showModal) keyPop.showModal(); else keyPop.setAttribute("open", "");
   }
-  function pickCopy(id) { busyId = id; var f = $("rc-file"); f.value = ""; f.click(); }
+  // Upload: the student first says in which language the answers are written, then chooses the PDF.
+  var langPop = $("rc-lang"), copyLang = "";
+  function pickCopy(id) {
+    busyId = id;
+    if (langPop && langPop.showModal) return langPop.showModal();
+    copyLang = ""; chooseFile();
+  }
+  function chooseFile() { var f = $("rc-file"); f.value = ""; f.click(); }
   function uploadCopy(file) {
     var id = busyId, btn = document.querySelector('[data-act="upload"][data-id="' + id + '"]');
     if (!file || !id) return;
@@ -106,7 +113,11 @@
     var fail = function (err) { if (btn) { btn.disabled = false; btn.textContent = old; } note(stu.errText(err, "Your copy could not be uploaded. Please try again.")); };
     sb.storage.from("ras").upload(path, file, { contentType: "application/pdf", upsert: false }).then(function (r) {
       if (r.error) return fail(r.error);
-      return sb.rpc("ras_copy_submit", { p_test: id, p_path: path }).then(function (r2) {
+      return sb.rpc("ras_copy_submit", { p_test: id, p_path: path, p_lang: copyLang }).then(function (r2) {
+        // Before update28.sql is run the function takes two values only: send the copy without the language.
+        if (r2.error && /function|schema cache|p_lang/i.test(r2.error.message || "")) return sb.rpc("ras_copy_submit", { p_test: id, p_path: path });
+        return r2;
+      }).then(function (r2) {
         if (r2.error) return fail(r2.error);
         return load().then(function () { testsView(); note(T("rc_upload_ok"), true); });
       });
@@ -123,6 +134,9 @@
       if (b.dataset.act === "key") return openKey(t, b);
       return openFile(t[b.dataset.act], b);
     }
+    var lb = ev.target.closest("[data-copy-lang]");
+    if (lb) { copyLang = lb.dataset.copyLang; langPop.close(); return chooseFile(); }
+    if (ev.target.closest("[data-lang-close]") || ev.target === langPop) return langPop.close();
     var kb = ev.target.closest("[data-key-lang]");
     if (kb) { var kp = kb.dataset.keyLang === "en" ? keyTest.key_en : keyTest.key; keyPop.close(); return openFile(kp, null); }
     if (ev.target.closest("[data-key-close]") || ev.target === keyPop) return keyPop.close();
