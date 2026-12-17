@@ -28,7 +28,99 @@
     var img = Q.safeLink(pack.banner) || Q.safeLink(pack.image_url);
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
-      + '<div class="rc-tiles"><a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a></div>");
+      + '<div class="rc-tiles"><a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a>"
+      + '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a></div>");
+  }
+  // ---------------- Dashboard: My Performance, Improvement Plan, Score Trend ----------------
+  var DASH_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';
+  var dash = null, dashTest = null;
+  function num2(v) { return Math.round(Number(v) * 100) / 100; }
+  function dashView() {
+    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + '</a><h1 class="rc-title">' + e(T("rc_dash_title")) + '</h1><p class="load-note">…</p>');
+    sb.rpc("ras_dashboard", { p_package: pack.id }).then(function (r) {
+      if (r.error || !r.data || !r.data.ok) {
+        return show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + '</a><h1 class="rc-title">' + e(T("rc_dash_title")) + '</h1><p class="load-note">' + e(T("rc_dash_soon")) + "</p>");
+      }
+      dash = r.data;
+      var list = dash.tests || [];
+      // Start on the latest test that has a declared result for this student, else the latest test.
+      var withMarks = list.filter(function (t) { return t.marks != null; });
+      if (!list.some(function (t) { return t.id === dashTest; })) dashTest = (withMarks[withMarks.length - 1] || list[list.length - 1] || {}).id;
+      drawDash();
+    });
+  }
+  function drawDash() {
+    var list = dash.tests || [];
+    if (!list.length) return show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + '</a><h1 class="rc-title">' + e(T("rc_dash_title")) + '</h1><p class="load-note">' + e(T("rc_dash_none")) + "</p>");
+    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a>"
+      + '<div class="dh-head"><h1>' + e(T("rc_dash_title")) + "</h1><p>" + e(pack.title) + "</p></div>"
+      + (dash.student ? '<p class="dh-hello">' + e(T("rc_dash_hello")) + " <b>" + e(dash.student) + "</b></p>" : "")
+      + '<label class="dh-pick">' + e(T("rc_dash_pick")) + '<select id="dh-test">' + list.map(function (t, i) {
+          return '<option value="' + t.id + '"' + (t.id === dashTest ? " selected" : "") + ">T" + (i + 1) + " · " + e(t.title) + "</option>";
+        }).join("") + "</select></label>"
+      + '<div id="dh-one"></div>'
+      + '<section class="dh-box"><h2>' + e(T("rc_dash_trend")) + "</h2>" + trendHtml(list) + "</section>");
+    drawOne();
+    bindTrend();
+  }
+  // Marks, rank and improvement points of the chosen test. The score graph below does not change with it.
+  function drawOne() {
+    var t = (dash.tests || []).filter(function (x) { return x.id === dashTest; })[0], box = $("dh-one");
+    if (!t || !box) return;
+    var card = function (cls, label, value, sub) { return '<div class="dh-card ' + cls + '"><span>' + e(label) + "</span><b>" + value + "</b>" + (sub ? "<small>" + e(sub) + "</small>" : "") + "</div>"; };
+    var state = !t.attempted ? "none" : !t.result_on ? "wait" : t.marks == null ? "unchecked" : "done", cards, plan = "";
+    if (state === "done") {
+      cards = card("a", T("rc_dash_marks"), e(num2(t.marks)) + (t.max_marks ? "<i> / " + e(t.max_marks) + "</i>" : ""), t.max_marks ? Math.round(t.marks / t.max_marks * 100) + "%" : "")
+        + card("b", T("rc_dash_rank"), e(t.rank) + "<i> / " + e(t.students) + "</i>", "")
+        + (t.top5 != null ? card("c", T("rc_dash_top5"), e(num2(t.top5)) + (t.max_marks ? "<i> / " + e(t.max_marks) + "</i>" : ""), "") : "");
+      var neg = t.negative || [], pos = t.positive || [];
+      plan = '<section class="dh-box"><h2>' + e(T("rc_dash_plan")) + "</h2>"
+        + (t.focus ? '<div class="dh-focus"><span>' + e(T("rc_dash_focus")) + "</span><p>" + e(t.focus) + "</p></div>" : "")
+        + (neg.length ? '<h3 class="dh-sub">' + e(T("rc_dash_neg")) + '</h3><ul class="dh-list neg">' + neg.map(function (v) { return "<li>" + e(v) + "</li>"; }).join("") + "</ul>" : "")
+        + (pos.length ? '<h3 class="dh-sub">' + e(T("rc_dash_pos")) + '</h3><ul class="dh-list pos">' + pos.map(function (v) { return "<li>" + e(v) + "</li>"; }).join("") + "</ul>" : "")
+        + (!neg.length && !pos.length && !t.focus ? (t.remark ? '<p class="dh-remark">' + e(t.remark) + "</p>" : '<p class="load-note">' + e(T("rc_dash_noplan")) + "</p>") : "")
+        + "</section>";
+    } else {
+      cards = '<div class="dh-card wide ' + state + '"><b>' + e(T(state === "none" ? "rc_dash_not" : state === "wait" ? "rc_dash_wait" : "rc_dash_unchecked")) + "</b>"
+        + "<small>" + e(T(state === "none" ? (t.upload_on ? "rc_dash_not_open" : "rc_dash_not_closed") : "rc_dash_wait_sub")) + "</small></div>";
+    }
+    box.innerHTML = '<div class="dh-cards">' + cards + "</div>" + plan;
+  }
+  // Score graph of every declared test: this student's marks and the average of the top 5, both as a percentage
+  // of the maximum marks so that 50-mark and 200-mark tests share one scale.
+  function trendHtml(list) {
+    var pts = list.map(function (t, i) { return { i: i, t: t, me: t.result_on && t.marks != null && t.max_marks ? t.marks / t.max_marks * 100 : null, top: t.result_on && t.top5 != null && t.max_marks ? t.top5 / t.max_marks * 100 : null }; })
+      .filter(function (p) { return p.t.result_on && p.top != null; });
+    if (!pts.length) return '<p class="load-note">' + e(T("rc_dash_notrend")) + "</p>";
+    var W = 400, H = 250, L = 40, R = 12, TOP = 12, B = 30, pw = W - L - R, ph = H - TOP - B;
+    var x = function (k) { return pts.length === 1 ? L + pw / 2 : L + pw * k / (pts.length - 1); }, y = function (v) { return TOP + ph * (1 - Math.max(0, Math.min(100, v)) / 100); };
+    var grid = [0, 25, 50, 75, 100].map(function (g) { return '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + "%</text>"; }).join("");
+    var step = Math.ceil(pts.length / 10), labels = pts.map(function (p, k) { return k % step ? "" : '<text class="ax" x="' + x(k) + '" y="' + (H - 9) + '" text-anchor="middle">T' + (p.i + 1) + "</text>"; }).join("");
+    // A line is broken where this student has no marks, so a missed test shows as a gap.
+    var path = function (key) { var d = "", pen = false; pts.forEach(function (p, k) { if (p[key] == null) { pen = false; return; } d += (pen ? "L" : "M") + x(k).toFixed(1) + " " + y(p[key]).toFixed(1); pen = true; }); return d; };
+    var dots = function (key, cls, sq) { return pts.map(function (p, k) { if (p[key] == null) return ""; return sq ? '<rect class="' + cls + '" x="' + (x(k) - 4) + '" y="' + (y(p[key]) - 4) + '" width="8" height="8" rx="1.5"/>' : '<circle class="' + cls + '" cx="' + x(k) + '" cy="' + y(p[key]) + '" r="4.5"/>'; }).join(""); };
+    var hits = pts.map(function (p, k) { var w = pts.length === 1 ? pw : pw / (pts.length - 1); return '<rect class="hit" data-k="' + k + '" x="' + (x(k) - w / 2) + '" y="' + TOP + '" width="' + w + '" height="' + ph + '"/>'; }).join("");
+    var rows = pts.map(function (p) { return "<tr><td>T" + (p.i + 1) + " · " + e(p.t.title) + "</td><td>" + (p.me == null ? e(T("rc_dash_not")) : e(num2(p.t.marks)) + " / " + e(p.t.max_marks)) + "</td><td>" + e(num2(p.t.top5)) + " / " + e(p.t.max_marks) + "</td></tr>"; }).join("");
+    trendPts = pts.map(function (p, k) { return { x: x(k) / W * 100, title: "T" + (p.i + 1) + " · " + p.t.title, me: p.me == null ? T("rc_dash_not") : num2(p.t.marks) + " / " + p.t.max_marks + " (" + Math.round(p.me) + "%)", top: num2(p.t.top5) + " / " + p.t.max_marks + " (" + Math.round(p.top) + "%)" }; });
+    return '<div class="dh-legend"><span><i class="me"></i>' + e(T("rc_dash_you")) + '</span><span><i class="top"></i>' + e(T("rc_dash_top5")) + "</span></div>"
+      + '<div class="dh-chart" id="dh-chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + e(T("rc_dash_trend")) + '">' + grid + labels
+      + '<path class="ln top" d="' + path("top") + '"/><path class="ln me" d="' + path("me") + '"/>' + dots("top", "pt top", true) + dots("me", "pt me")
+      + '<line class="cross" id="dh-cross" y1="' + TOP + '" y2="' + (TOP + ph) + '" x1="0" x2="0" hidden/>' + hits + '</svg><div class="dh-tip" id="dh-tip" hidden></div></div>'
+      + '<details class="dh-table"><summary>' + e(T("rc_dash_table")) + '</summary><div class="rc-scroll"><table><thead><tr><th>' + e(T("rc_tests")) + "</th><th>" + e(T("rc_dash_you")) + "</th><th>" + e(T("rc_dash_top5")) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div></details>";
+  }
+  var trendPts = [];
+  function bindTrend() {
+    var box = $("dh-chart"), tip = $("dh-tip"), cross = $("dh-cross");
+    if (!box) return;
+    var showTip = function (k) {
+      var p = trendPts[k]; if (!p) return;
+      tip.innerHTML = "<b>" + e(p.title) + '</b><span><i class="me"></i>' + e(T("rc_dash_you")) + ": " + e(p.me) + '</span><span><i class="top"></i>' + e(T("rc_dash_top5")) + ": " + e(p.top) + "</span>";
+      tip.hidden = false; tip.style.left = Math.max(22, Math.min(78, p.x)) + "%";
+      cross.setAttribute("x1", p.x * 4); cross.setAttribute("x2", p.x * 4); cross.removeAttribute("hidden");
+    }, hide = function () { tip.hidden = true; cross.setAttribute("hidden", ""); };
+    box.addEventListener("pointermove", function (ev) { var h = ev.target.closest(".hit"); if (h) showTip(Number(h.dataset.k)); });
+    box.addEventListener("pointerdown", function (ev) { var h = ev.target.closest(".hit"); if (h) showTip(Number(h.dataset.k)); });
+    box.addEventListener("pointerleave", hide);
   }
   function testCard(t) {
     var up = t.copy_at ? '<p class="rc-done">✓ ' + e(T("rc_uploaded")) + " " + e(fmtDate(t.copy_at)) + "</p>" : "";
@@ -185,6 +277,8 @@
     if (f) openFile(f.dataset.file, f);
   });
   $("rc-file").addEventListener("change", function () { uploadCopy(this.files[0]); });
+  // Dashboard: another test chosen in the list. Only the marks, rank and improvement plan change.
+  document.addEventListener("change", function (ev) { if (ev.target.id === "dh-test") { dashTest = Number(ev.target.value); drawOne(); } });
 
   // ---------- routing ----------
   function go(hash) { location.hash = hash; }
@@ -193,6 +287,7 @@
     var h = location.hash.replace(/^#/, "");
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView();
+    if (h === "dashboard") return dashView();
     if (/^result\/\d+$/.test(h)) return resultView(Number(h.split("/")[1]));
     if (/^[qa]\/\d+$/.test(h)) return textView(Number(h.split("/")[1]), h.charAt(0) === "a");
     homeView();
