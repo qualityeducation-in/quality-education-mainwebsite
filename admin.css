@@ -523,3 +523,19 @@ select.ai-lang{display:block;width:140px;height:30px;padding:0 6px;font-size:.78
 .enroll .enr b{font-size:1.3rem;line-height:1.1}
 .enroll .enr span{font-size:.78rem;color:var(--muted)}
 .enroll .enr.on{border-color:#f97316;box-shadow:0 0 0 2px rgba(249,115,22,.18)}
+
+/* Copies table: full remark on the line and the Edit box of one copy */
+table.copies td.c-rem{min-width:240px;max-width:460px;white-space:normal}
+table.copies .c-remtext{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font-size:.9rem}
+table.copies .c-none{color:var(--muted);font-size:.85rem}
+table.copies td.acts{white-space:nowrap}
+.ce-ovl{position:fixed;inset:0;z-index:1000;background:rgba(10,16,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+.ce-card{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.3);margin:auto}
+.ce-card h2{margin:0 0 4px}
+.ce-who{margin:0 0 14px;color:var(--muted);font-size:.9rem}
+.ce-card label{display:block;font-weight:600;font-size:.88rem;margin:0 0 12px}
+.ce-card input,.ce-card textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-weight:400;padding:10px 12px;border:1px solid #cfd6e4;border-radius:10px}
+.ce-card textarea{resize:vertical;line-height:1.5;min-height:150px}
+.ce-card input[type=file]{padding:8px}
+.ce-count,.ce-note{margin:-6px 0 12px;color:var(--muted);font-size:.8rem}
+.ce-acts{display:flex;gap:10px;margin-top:6px}

@@ -1102,11 +1102,11 @@
       return '<tr data-copy="' + x.id + '"><td><b>' + esc(st.name || "—") + '</b><br><a href="tel:+91' + esc(st.phone || "") + '">' + esc(st.phone || "") + "</a></td>"
         + "<td>" + esc(fmtDate(x.uploaded_at)) + '<br><button class="link" type="button" data-tfile="' + esc(x.file_path) + '">Download copy</button></td>'
         + '<td><input class="c-marks" type="number" min="0" step="0.25"' + (t.max_marks ? ' max="' + t.max_marks + '"' : "") + ' value="' + (hasMarks ? x.marks : "") + '" aria-label="Marks"></td>'
-        + '<td><input class="c-remark" maxlength="300" value="' + esc(x.remark || "") + '" aria-label="Remark"></td>'
+        + '<td class="c-rem">' + (x.remark ? '<div class="c-remtext">' + esc(x.remark) + "</div>" : '<span class="c-none">No remark</span>') + "</td>"
         + "<td>" + (x.checked_path ? '<span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(x.checked_path) + '">View</button><br>' : "")
         + '<input class="c-file" type="file" accept="application/pdf,.pdf" aria-label="Checked copy"></td>'
         + '<td class="c-ai" data-ai="' + x.id + '"></td>'
-        + '<td class="acts"><button class="btn sm" type="button" data-csave="' + x.id + '">Save</button> <button class="link danger" type="button" data-cdel="' + x.id + '">Remove</button></td></tr>';
+        + '<td class="acts"><button class="btn sm" type="button" data-csave="' + x.id + '">Save</button> <button class="btn sm line" type="button" data-cedit="' + x.id + '">Edit</button> <button class="link danger" type="button" data-cdel="' + x.id + '">Remove</button></td></tr>';
     }).join("");
     view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
       + '<p><button class="link" type="button" id="c-back">← All tests of this package</button></p>'
@@ -1114,9 +1114,9 @@
       + " · " + TS.copies.length + " copies uploaded, " + done + " checked</p>"
       + '<div class="tools">Paper upload ' + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + " &nbsp; Result " + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden")
       + '<button class="btn sm line" type="button" id="c-csv"' + (TS.copies.length ? "" : " disabled") + '>Download CSV</button> <span id="ai-tools"></span></div></div>'
-      + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Students see marks, ranks and checked copies only after the Result is switched to Shown. A student can upload only once; if a wrong file was uploaded, use Remove on that line so the student can upload again.</p>'
+      + '<p class="hint">Download each copy, check it, then enter the marks and upload the checked copy (PDF) and press Save on that line. Press Edit on a line to write or change the remark and see everything of that copy in one box. Students see marks, ranks and checked copies only after the Result is switched to Shown. A student can upload only once; if a wrong file was uploaded, use Remove on that line so the student can upload again.</p>'
       + (rows ? '<p class="hint" id="ai-note"></p><div class="panel ai-prog" id="ai-prog" hidden></div><p class="hint ai-msg" id="ai-msg" hidden></p>' : "")
-      + (rows ? '<div class="scroll"><table class="copies"><thead><tr><th>Student</th><th>Uploaded</th><th>Marks</th><th>Remark (optional)</th><th>Checked copy</th><th>AI check</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div id="ai-panel"></div>'
+      + (rows ? '<div class="scroll"><table class="copies"><thead><tr><th>Student</th><th>Uploaded</th><th>Marks</th><th>Remark</th><th>Checked copy</th><th>AI check</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div id="ai-panel"></div>'
         : '<p class="hint">No student has uploaded a copy for this test yet.</p>');
     if (window.QEAi) window.QEAi.draw();
   }
@@ -1125,7 +1125,8 @@
     var raw = tr.querySelector(".c-marks").value.trim(), file = tr.querySelector(".c-file").files[0];
     var m = raw === "" ? null : Number(raw);
     if (m !== null && (isNaN(m) || m < 0 || (t.max_marks && m > t.max_marks))) return flash("Marks must be between 0 and " + (t.max_marks || "the maximum") + ".", true);
-    var upd = { marks: m, remark: tr.querySelector(".c-remark").value.trim() };
+    // The remark is changed only in the Edit box, so Save on the line leaves it as it is.
+    var upd = { marks: m };
     btn.disabled = true;
     (file ? rasUpload(file, "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", true).then(function (p) { upd.checked_path = p; upd.checked_at = new Date().toISOString(); }) : Promise.resolve())
       .then(function () { return sb.from("ras_copies").update(upd).eq("id", id); })
@@ -1133,6 +1134,46 @@
         if (r.error) throw r.error;
         flash("Saved for " + ((TS.stu[x.student_id] || {}).name || "the student") + "."); loadRasTests();
       }).catch(function (err) { btn.disabled = false; fail(err); });
+  }
+
+  // Edit box of one copy: marks, the full remark and the checked copy together. Save writes them and the line shows the new values.
+  function closeCopyEdit() { var o = document.getElementById("ce-box"); if (o) o.remove(); }
+  function openCopyEdit(id) {
+    var t = tsTest(TS.copiesOf), x = TS.copies.filter(function (c) { return c.id === id; })[0];
+    if (!t || !x) return;
+    closeCopyEdit();
+    var st = TS.stu[x.student_id] || {}, hasMarks = x.marks !== null && x.marks !== undefined;
+    var o = document.createElement("div");
+    o.id = "ce-box"; o.className = "ce-ovl";
+    o.innerHTML = '<form class="ce-card" role="dialog" aria-modal="true" aria-labelledby="ce-title" autocomplete="off">'
+      + '<h2 id="ce-title">Edit copy</h2><p class="ce-who"><b>' + esc(st.name || "—") + "</b> · " + esc(st.phone || "") + " · " + esc(t.title) + "</p>"
+      + '<label>Marks' + (t.max_marks ? " (out of " + t.max_marks + ")" : "") + '<input id="ce-marks" type="number" min="0" step="0.25"' + (t.max_marks ? ' max="' + t.max_marks + '"' : "") + ' value="' + (hasMarks ? x.marks : "") + '"></label>'
+      + '<label>Remark / feedback for the student<textarea id="ce-remark" rows="7" maxlength="300">' + esc(x.remark || "") + '</textarea></label><p class="ce-count" id="ce-count"></p>'
+      + '<label>Checked copy (PDF)' + (x.checked_path ? ' <span class="live">uploaded</span>' : "") + '<input id="ce-file" type="file" accept="application/pdf,.pdf"></label>'
+      + '<p class="ce-note">' + (x.checked_path ? "Choose a file only if you want to replace the checked copy that is already uploaded." : "Optional: choose the checked copy to upload it now.") + "</p>"
+      + '<div class="ce-acts"><button class="btn" type="submit" id="ce-save">Save</button> <button class="btn line" type="button" id="ce-cancel">Cancel</button></div></form>';
+    document.body.appendChild(o);
+    var ta = o.querySelector("#ce-remark"), cnt = o.querySelector("#ce-count");
+    function count() { cnt.textContent = ta.value.length + " / 300 characters"; }
+    ta.addEventListener("input", count); count();
+    o.querySelector("#ce-cancel").addEventListener("click", closeCopyEdit);
+    o.addEventListener("mousedown", function (e) { if (e.target === o) closeCopyEdit(); });
+    o.addEventListener("keydown", function (e) { if (e.key === "Escape") closeCopyEdit(); });
+    o.querySelector("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var raw = o.querySelector("#ce-marks").value.trim(), file = o.querySelector("#ce-file").files[0], btn = o.querySelector("#ce-save");
+      var m = raw === "" ? null : Number(raw);
+      if (m !== null && (isNaN(m) || m < 0 || (t.max_marks && m > t.max_marks))) return flash("Marks must be between 0 and " + (t.max_marks || "the maximum") + ".", true);
+      var upd = { marks: m, remark: ta.value.trim() };
+      btn.disabled = true; btn.textContent = "Saving…";
+      (file ? rasUpload(file, "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", true).then(function (p) { upd.checked_path = p; upd.checked_at = new Date().toISOString(); }) : Promise.resolve())
+        .then(function () { return sb.from("ras_copies").update(upd).eq("id", id); })
+        .then(function (r) {
+          if (r.error) throw r.error;
+          closeCopyEdit(); flash("Saved for " + (st.name || "the student") + "."); loadRasTests();
+        }).catch(function (err) { btn.disabled = false; btn.textContent = "Save"; fail(err); });
+    });
+    ta.focus();
   }
 
   // Payment details shown to a student after Buy Now: UPI ID, QR code and the WhatsApp number for the screenshot.
@@ -1945,6 +1986,7 @@
     if (t.dataset.tcopies) { TS.copiesOf = Number(t.dataset.tcopies); TS.edit = null; return loadRasCopies(); }
     if (t.id === "c-back") { TS.copiesOf = null; return loadRasTests(); }
     if (t.dataset.csave) return saveCopy(t);
+    if (t.dataset.cedit) return openCopyEdit(Number(t.dataset.cedit));
     if (t.dataset.cdel) {
       var dc = TS.copies.filter(function (c) { return c.id === Number(t.dataset.cdel); })[0], dn = dc ? ((TS.stu[dc.student_id] || {}).name || "this student") : "";
       if (!dc || !window.confirm("Remove the copy of " + dn + "? The marks and checked copy of this student for this test are also removed, and the student can upload a new copy while the upload is open.")) return;
