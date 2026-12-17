@@ -55,14 +55,65 @@
     show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a>"
       + '<div class="dh-head"><h1>' + e(T("rc_dash_title")) + "</h1><p>" + e(pack.title) + "</p></div>"
       + (dash.student ? '<p class="dh-hello">' + e(T("rc_dash_hello")) + " <b>" + e(dash.student) + "</b></p>" : "")
-      + '<label class="dh-pick">' + e(T("rc_dash_pick")) + '<select id="dh-test">' + list.map(function (t, i) {
-          return '<option value="' + t.id + '"' + (t.id === dashTest ? " selected" : "") + ">T" + (i + 1) + " · " + e(t.title) + "</option>";
-        }).join("") + "</select></label>"
+      + '<div class="dh-pick"><span id="dh-lab">' + e(T("rc_dash_pick")) + "</span>"
+      + '<button type="button" class="dh-sel" id="dh-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="dh-lab dh-cur"><span id="dh-cur"></span><i class="dh-arrow" aria-hidden="true"></i></button>'
+      + '<ul class="dh-menu" id="dh-menu" role="listbox" aria-labelledby="dh-lab" tabindex="-1" hidden>' + list.map(function (t, i) {
+          return '<li role="option" id="dh-o' + t.id + '" data-dh="' + t.id + '"><span class="dh-nm">' + e(T("rc_dash_test")) + " " + (i + 1) + "</span>" + pickState(t) + "</li>";
+        }).join("") + "</ul></div>"
       + '<div id="dh-one"></div>'
       + '<section class="dh-box"><h2>' + e(T("rc_dash_trend")) + "</h2>" + trendHtml(list) + "</section>");
+    pickShow();
     drawOne();
     bindTrend();
   }
+  // Short status shown at the right of each test in the test list.
+  function pickState(t) {
+    if (!t.attempted) return '<span class="dh-st none">' + e(T("rc_dash_not")) + "</span>";
+    if (!t.result_on || t.marks == null) return '<span class="dh-st wait">' + e(T("rc_dash_s_wait")) + "</span>";
+    return '<span class="dh-st done">' + e(num2(t.marks)) + (t.max_marks ? " / " + e(t.max_marks) : "") + "</span>";
+  }
+  // Own test list instead of the phone's system list, so it looks the same on every device.
+  function pickShow() {
+    var list = dash.tests || [], cur = $("dh-cur"), menu = $("dh-menu");
+    if (!cur || !menu) return;
+    list.forEach(function (t, i) { if (t.id === dashTest) cur.innerHTML = '<span class="dh-nm">' + e(T("rc_dash_test")) + " " + (i + 1) + "</span>"; });
+    [].forEach.call(menu.children, function (li) { li.setAttribute("aria-selected", Number(li.dataset.dh) === dashTest ? "true" : "false"); li.classList.remove("on"); });
+  }
+  function pickOpen(open) {
+    var btn = $("dh-btn"), menu = $("dh-menu");
+    if (!btn || !menu) return;
+    menu.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { var sel = menu.querySelector('[aria-selected="true"]'); pickMark(sel || menu.firstElementChild); }
+  }
+  function pickMark(li) {
+    var menu = $("dh-menu");
+    if (!li || !menu) return;
+    [].forEach.call(menu.children, function (x) { x.classList.toggle("on", x === li); });
+    $("dh-btn").setAttribute("aria-activedescendant", li.id);
+    if (li.offsetTop < menu.scrollTop) menu.scrollTop = li.offsetTop;
+    else if (li.offsetTop + li.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = li.offsetTop + li.offsetHeight - menu.clientHeight;
+  }
+  function pickChoose(li) { dashTest = Number(li.dataset.dh); pickOpen(false); pickShow(); drawOne(); $("dh-btn").focus(); }
+  document.addEventListener("click", function (ev) {
+    var menu = $("dh-menu");
+    if (!menu) return;
+    var li = ev.target.closest && ev.target.closest("[data-dh]");
+    if (li) return pickChoose(li);
+    if (ev.target.closest && ev.target.closest("#dh-btn")) return pickOpen(menu.hidden);
+    if (!menu.hidden) pickOpen(false);
+  });
+  document.addEventListener("keydown", function (ev) {
+    var menu = $("dh-menu"), btn = $("dh-btn");
+    if (!menu || document.activeElement !== btn) return;
+    var k = ev.key, on = menu.querySelector(".on");
+    if (menu.hidden) { if (k === "ArrowDown" || k === "ArrowUp") { ev.preventDefault(); pickOpen(true); } return; }
+    if (k === "Escape" || k === "Tab") return pickOpen(false);
+    if (k === "ArrowDown") { ev.preventDefault(); pickMark((on && on.nextElementSibling) || on || menu.firstElementChild); }
+    else if (k === "ArrowUp") { ev.preventDefault(); pickMark((on && on.previousElementSibling) || on || menu.firstElementChild); }
+    else if (k === "Home") { ev.preventDefault(); pickMark(menu.firstElementChild); }
+    else if (k === "End") { ev.preventDefault(); pickMark(menu.lastElementChild); }
+    else if ((k === "Enter" || k === " ") && on) { ev.preventDefault(); pickChoose(on); }
+  });
   // Marks, rank and improvement points of the chosen test. The score graph below does not change with it.
   function drawOne() {
     var t = (dash.tests || []).filter(function (x) { return x.id === dashTest; })[0], box = $("dh-one");
@@ -278,7 +329,6 @@
   });
   $("rc-file").addEventListener("change", function () { uploadCopy(this.files[0]); });
   // Dashboard: another test chosen in the list. Only the marks, rank and improvement plan change.
-  document.addEventListener("change", function (ev) { if (ev.target.id === "dh-test") { dashTest = Number(ev.target.value); drawOne(); } });
 
   // ---------- routing ----------
   function go(hash) { location.hash = hash; }
