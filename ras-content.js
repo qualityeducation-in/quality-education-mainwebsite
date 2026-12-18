@@ -414,6 +414,14 @@
       return load().then(function (ok) { if (!ok) return problem(T(expired ? "rc_expired" : "rc_not_yours")); route(); });
     }).catch(function (err) { problem(stu.errText(err, "This page could not be loaded. Please try again.")); });
   }
+  // Text of the package pages cannot be selected or copied (form boxes still work as usual).
+  ["copy", "cut", "contextmenu", "selectstart", "dragstart"].forEach(function (name) {
+    document.addEventListener(name, function (ev) {
+      var el = ev.target && ev.target.nodeType === 1 ? ev.target : ev.target && ev.target.parentElement;
+      if (el && el.closest && el.closest("input, textarea, select")) return;
+      ev.preventDefault();
+    });
+  });
   if (!Q.sb) return start();
   Q.sb.from("settings").select("*").then(function (r) { if (!r.error) Q.loadSettings(r.data); start(); }, start);
 })();

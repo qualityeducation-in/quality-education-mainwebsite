@@ -1048,3 +1048,7 @@ footer.slim strong::after{content:" · ";font-weight:400;color:#AAB5DA}
 /* Footer at the bottom of the screen when a page has little content (longer pages are not changed) */
 body:not(.akp){min-height:100vh;min-height:100dvh}
 body:not(.akp)>footer{position:sticky;top:100vh;top:100dvh}
+
+/* Package pages: text cannot be selected or copied (form boxes excepted) */
+.rc-page{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.rc-page input,.rc-page textarea,.rc-page select{-webkit-user-select:text;user-select:text}
