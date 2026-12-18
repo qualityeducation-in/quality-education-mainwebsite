@@ -303,6 +303,11 @@
       ["login_as", "Text before the student name when logged in", "Logged in as"],
       ["login_continue", "Button: continue (already logged in)", "Continue"],
       ["login_out", "Button: logout", "Logout"],
+      ["prof_title", "Profile box: heading (also the name of the profile button)", "My Profile"],
+      ["prof_phone", "Profile box: label of the mobile number", "Mobile number"],
+      ["prof_note", "Profile box: note under the mobile number and Mail ID", "The mobile number and the Mail ID cannot be changed here. To change them, please contact our team."],
+      ["prof_save", "Profile box: save button", "Save Changes"],
+      ["prof_saved", "Profile box: message after saving", "Your profile has been updated."],
       ["login_link", "RAS Mains page: login link for visitors", "Login / Create Profile"]]],
     ["Normalization Survey (top bar on the home page)", [
       ["norm_bar", "Top bar text", "CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?"],

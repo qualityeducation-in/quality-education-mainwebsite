@@ -32,10 +32,19 @@
   function openLogin(id, mode, offer) { wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
+  // The gender for the profile picture is read once per login from the saved profile.
+  function loadGender() {
+    var who = me;
+    if (!who || who.gender !== undefined) return;
+    who.gender = "";
+    Q.stu.profile().then(function (p) { if (p && me === who) { who.gender = p.gender || ""; if (p.name) who.name = p.name; drawAcct(); } });
+  }
   function drawAcct() {
     var box = $("ras-acct");
+    loadGender();
     box.innerHTML = me
-      ? '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + "</b></span>"
+      ? '<button type="button" class="prof" id="ras-prof" title="' + Q.esc(T("prof_title") || "My Profile") + '" aria-label="' + Q.esc(T("prof_title") || "My Profile") + '"><span class="pic">' + Q.stu.avatar(me.gender) + "</span>"
+        + '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + "</b></span></button>"
         + '<span class="acts"><button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
         + '<button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button></span>"
       : '<span class="who"></span><button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
@@ -205,16 +214,27 @@
   // Buy Now. A visitor gets the login popup first and then continues with the same package.
   // For a logged-in student: open the package's Buy Now link if it has one; otherwise show the
   // "online purchase opens soon" message with an Enquire button (online purchase is the next step).
-  // Free package: it is added to the student's packages and its content page opens.
+  // Free package: the student confirms in a popup, then it is added to My Packages (this also records the
+  // enrolment for the admin) and the My Packages view opens.
+  var freePop = $("ras-free"), freePack = null;
+  function openFree(x) {
+    freePack = x; $("ras-free-pack").textContent = x.title; $("ras-free-ok").disabled = false;
+    openPop(freePop);
+  }
   function claimFree(x) {
+    $("ras-free-ok").disabled = true;
     Q.stu.sb.rpc("ras_claim_free", { p_package: x.id }).then(function (r) {
+      closePop(freePop);
       if (r.error) {
         var m = r.error.message || "";
         return showMsg(T("ras_free_btn"), x.title, /PACKAGE_EXPIRED/.test(m) ? T("ras_expired_msg")
           : /function|schema cache/i.test(m) ? "Free packages are being set up. Please try again in a little while." : Q.stu.errText(r.error, "This package could not be opened. Please try again."));
       }
-      location.href = "ras-content.html?p=" + encodeURIComponent(x.id);
-    }, function (e) { showMsg(T("ras_free_btn"), x.title, Q.stu.errText(e, "This package could not be opened. Please try again.")); });
+      loadOwned().then(function () {
+        setMine(true);
+        showMsg(T("ras_free_done_title"), x.title, T("ras_free_done"), T("ras_content"), "ras-content.html?p=" + encodeURIComponent(x.id));
+      });
+    }, function (e) { closePop(freePop); showMsg(T("ras_free_btn"), x.title, Q.stu.errText(e, "This package could not be opened. Please try again.")); });
   }
   function buy(id) {
     var x = packs.filter(function (p) { return String(p.id) === String(id); })[0];
@@ -222,7 +242,7 @@
     if (x.expired) return;
     if (!me) return openLogin(x.id);
     if (isOwned(x.id)) { if (x.free) location.href = "ras-content.html?p=" + encodeURIComponent(x.id); return; }
-    if (x.free) return claimFree(x);
+    if (x.free) return openFree(x);
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
     // Online payment (Razorpay) when it is switched on in Admin > RAS Mains > Payment; otherwise UPI / QR.
@@ -235,10 +255,13 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ras-buy]");
     if (b) return buy(b.dataset.rasBuy);
+    if (e.target.closest("#ras-free-ok")) return freePack && claimFree(freePack);
+    if (e.target.closest("[data-free-close]") || e.target === freePop) return closePop(freePop);
     var ob = e.target.closest("[data-ras-offer]");
     if (ob) return openOffer(ob.dataset.rasOffer);
     if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
     if (e.target.closest("#ras-in")) return openLogin(null);
+    if (e.target.closest("#ras-prof")) return Q.stu.openProfile(function (p) { if (me) { me.name = p.name; me.gender = p.gender; drawAcct(); } });
     if (e.target.closest("#ras-my")) return setMine(!mine);
     if (e.target.closest("#ras-all")) return setMine(false);
     if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search); drawAcct(); loadOwned(); });

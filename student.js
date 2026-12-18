@@ -16,6 +16,10 @@
   var RE = /^s([6-9]\d{9})@qualityeducation\.in$/;
   var $ = function (id) { return document.getElementById(id); };
 
+  var AV_M = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#DCE6FF"/><path d="M7 66c1-16 11-24.500 25-24.500S56 50 57 66z" fill="#1F3A8A"/><path d="M27 36h10v7a5 5 0 0 1-10 0z" fill="#E3AE86"/><circle cx="32" cy="27" r="11.500" fill="#F4C9A3"/><path d="M20.200 27.500C18.800 17.500 25 11.500 32.500 11.500c7.500 0 13 5.500 11.300 15.500-2.300-4.500-5.300-6.500-9.800-6.500-5.500 0-9.800 2.500-13.800 7z" fill="#262A3B"/></svg>';
+  var AV_F = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#FFE3EC"/><path d="M16 31c0-13 7-20 16-20s16 7 16 20v21H16z" fill="#3B2A2E"/><path d="M7 66c1-16 11-24.500 25-24.500S56 50 57 66z" fill="#D9416B"/><path d="M27 37h10v6.500a5 5 0 0 1-10 0z" fill="#E3AE86"/><circle cx="32" cy="28" r="11" fill="#F4C9A3"/><path d="M20.800 29c-.800-9 4.700-14 11.200-14 6.500 0 12 5 11.200 14-3-4-6.500-6-11.200-6-4.700 0-8.200 2-11.200 6z" fill="#3B2A2E"/></svg>';
+  var AV_N = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#E6E9F2"/><path d="M7 66c1-16 11-24.500 25-24.500S56 50 57 66z" fill="#5B6478"/><circle cx="32" cy="27" r="11.500" fill="#5B6478"/></svg>';
+
   var stu = Q.stu = {
     sb: sb,
     CATEGORIES: ["GEN", "OBC", "EWS", "SC", "ST", "PH"],
@@ -50,6 +54,69 @@
     // Saves the profile row from the fields collected at sign-up (also kept in the login's metadata).
     saveProfile: function (p, client) { return (client || sb).rpc("student_profile_save", stu.profileArgs(p)); },
     logout: function () { return sb.auth.signOut({ scope: "local" }).catch(function () {}); },
+
+    // Profile picture drawn for the gender saved in the profile (same pictures as the feedback cards on the home page).
+    avatar: function (gender) { return gender === "Female" ? AV_F : gender === "Male" ? AV_M : AV_N; },
+    // Full profile of the logged-in student (null when it cannot be read).
+    profile: function () {
+      return sb.rpc("student_me").then(function (r) { return r.error ? null : r.data; }).catch(function () { return null; });
+    },
+    // Opens the profile box. The student can change every detail except the mobile number and the Mail ID.
+    // onSaved(profile) is called after a successful save.
+    openProfile: function (onSaved) {
+      var T = Q.T || function () { return ""; }, t = function (k, d) { return T(k) || d; };
+      var d = $("stu-prof");
+      if (!d) {
+        d = document.createElement("dialog");
+        d.id = "stu-prof"; d.className = "lg-pop"; d.setAttribute("aria-labelledby", "pf-title");
+        document.body.appendChild(d);
+        d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-pf-close]")) d.close(); });
+      }
+      var say = function (text, ok) { var m = $("pf-msg"); if (m) { m.textContent = text || ""; m.style.color = ok ? "#0B6B3A" : "#B42318"; } };
+      d.innerHTML = '<div class="lg-pop-head"><h3 id="pf-title">' + Q.esc(t("prof_title", "My Profile")) + '</h3><button type="button" class="x" aria-label="Close" data-pf-close>✕</button></div>'
+        + '<p class="lg-sub" id="pf-load">' + Q.esc(t("prof_loading", "Loading your details…")) + "</p>";
+      if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+      stu.profile().then(function (p) {
+        if (!p) { $("pf-load").textContent = t("prof_fail", "Your details could not be loaded. Please try again."); return; }
+        var L = function (k, def) { return Q.esc(t(k, def)); };
+        d.innerHTML = '<div class="lg-pop-head"><h3 id="pf-title">' + L("prof_title", "My Profile") + '</h3><button type="button" class="x" aria-label="Close" data-pf-close>✕</button></div>'
+          + '<div class="pf-top"><span class="pf-pic" id="pf-pic">' + stu.avatar(p.gender) + '</span><span><b id="pf-name">' + Q.esc(p.name || "") + "</b><small>" + Q.esc(p.phone || "") + "</small></span></div>"
+          + '<form id="pf-form" class="lg-form" novalidate>'
+          + '<div class="lg-two"><label><span>' + L("login_name", "Full name") + '</span><input id="pf-n" type="text" maxlength="80" required value="' + Q.esc(p.name || "") + '"></label>'
+          + '<label><span>' + L("login_father", "Father's name") + '</span><input id="pf-f" type="text" maxlength="80" required value="' + Q.esc(p.father || "") + '"></label></div>'
+          + '<div class="lg-two"><label><span>' + L("login_category", "Category") + '</span><select id="pf-c" required>' + stu.options(stu.CATEGORIES, "Select", p.category) + "</select></label>"
+          + '<label><span>' + L("login_gender", "Gender") + '</span><select id="pf-g" required>' + stu.options(stu.GENDERS, "Select", p.gender) + "</select></label></div>"
+          + '<div class="lg-two"><label><span>' + L("login_state", "State") + '</span><select id="pf-s" required>' + stu.options(stu.STATES, "Select", p.state) + "</select></label>"
+          + '<label><span>' + L("login_city", "City") + '</span><input id="pf-ci" type="text" maxlength="60" required value="' + Q.esc(p.city || "") + '"></label></div>'
+          + '<label><span>' + L("prof_phone", "Mobile number") + '</span><input type="text" class="pf-lock" value="' + Q.esc(p.phone || "") + '" readonly aria-describedby="pf-note"></label>'
+          + '<label><span>' + L("login_email", "Mail ID") + '</span><input type="text" class="pf-lock" value="' + Q.esc(p.email || "") + '" readonly aria-describedby="pf-note"></label>'
+          + '<p class="pf-note" id="pf-note">' + L("prof_note", "The mobile number and the Mail ID cannot be changed here. To change them, please contact our team.") + "</p>"
+          + '<button class="btn" type="submit" id="pf-save">' + L("prof_save", "Save Changes") + '</button><p class="msg" id="pf-msg" role="status"></p></form>';
+        $("pf-g").addEventListener("change", function () { $("pf-pic").innerHTML = stu.avatar($("pf-g").value); });
+        $("pf-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); }, btn = $("pf-save");
+          var n = { name: val("pf-n"), father: val("pf-f"), category: $("pf-c").value, gender: $("pf-g").value, state: $("pf-s").value, city: val("pf-ci") };
+          var bad = n.name.length < 2 ? ["pf-n", "Enter the full name."] : n.father.length < 2 ? ["pf-f", "Enter the father's name."] : !n.category ? ["pf-c", "Select the category."]
+            : !n.gender ? ["pf-g", "Select the gender."] : !n.state ? ["pf-s", "Select the state."] : n.city.length < 2 ? ["pf-ci", "Enter the city."] : null;
+          if (bad) { $(bad[0]).focus(); return say(bad[1]); }
+          btn.classList.add("busy"); btn.disabled = true; say("");
+          var end = function () { btn.classList.remove("busy"); btn.disabled = false; };
+          sb.rpc("student_profile_update", { p_name: n.name, p_father: n.father, p_category: n.category, p_gender: n.gender, p_state: n.state, p_city: n.city }).then(function (r) {
+            end();
+            if (r.error) {
+              return say(/student_profile_update|schema cache|does not exist/i.test(r.error.message || "") ? t("prof_setup", "Profile editing is being set up. Please try again in a little while.") : stu.errText(r.error, "Your details could not be saved. Please try again."));
+            }
+            $("pf-name").textContent = n.name;
+            say(t("prof_saved", "Your profile has been updated."), true);
+            // Refresh the name kept with the login so that every page shows the new name.
+            try { if (sb.auth.refreshSession) sb.auth.refreshSession().catch(function () {}); } catch (err) {}
+            if (onSaved) onSaved(Object.assign({}, p, n));
+          }).catch(function (err) { end(); say(stu.errText(err, "Your details could not be saved. Please try again.")); });
+        });
+      });
+    },
+
 
     // Checks the profile fields. Returns null when all are fine, else [fieldKey, message].
     checkProfile: function (p, pass) {
