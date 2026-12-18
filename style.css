@@ -924,9 +924,25 @@ dialog.ras-pop #ras-offer-text{white-space:pre-line}
 }
 .rc-tile.dash .i{background:#E8EEFF;color:#1d4ed8}
 /* Student dashboard */
-.dh-head{background:var(--navy,#0b1f4b);color:#fff;border-radius:14px;padding:16px 18px;margin:6px 0 12px}
-.dh-head h1{margin:0;font-size:1.35rem;color:#fff}
-.dh-head p{margin:2px 0 0;opacity:.8;font-size:.9rem}
+.dh-head{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--navy,#0b1f4b);color:#fff;border-radius:14px;padding:14px 16px 14px 18px;margin:6px 0 12px}
+.dh-ht{min-width:0}
+.dh-head h1{margin:0;font-size:1.08rem;line-height:1.25;color:#fff}
+.dh-head p{margin:3px 0 0;opacity:.75;font-size:.78rem;line-height:1.35}
+/* Score ring: animated percentage of the selected test with its grade word */
+.dh-ring{flex:none;display:grid;justify-items:center;gap:6px}
+.dh-dial{position:relative;width:84px;height:84px}
+.dh-dial svg{display:block;width:100%;height:100%;overflow:visible}
+.dh-dial circle{fill:none;stroke-width:9}
+.dh-dial .tr{stroke:rgba(255,255,255,.13)}
+.dh-dial .pr{stroke:#34D399;stroke-linecap:round;stroke-dasharray:0 264;transition:stroke .5s;filter:drop-shadow(0 0 5px currentColor)}
+.dh-dial b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.2rem;font-weight:800;letter-spacing:-.01em;color:#fff;font-variant-numeric:tabular-nums}
+.dh-ring.empty .dh-dial b{opacity:.55}
+.dh-grade{font-size:.66rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1;padding:5px 10px;border-radius:999px;color:#06122e;background:#34D399}
+.dh-grade.in{animation:dh-pop .45s cubic-bezier(.2,.9,.3,1.3) both}
+.dh-ring.bad .dh-grade{background:#F87171}.dh-ring.avg .dh-grade{background:#FBBF24}.dh-ring.good .dh-grade{background:#38BDF8}.dh-ring.exc .dh-grade{background:#34D399}
+.dh-ring.bad .pr{color:#F87171}.dh-ring.avg .pr{color:#FBBF24}.dh-ring.good .pr{color:#38BDF8}.dh-ring.exc .pr{color:#34D399}
+@keyframes dh-pop{from{opacity:0;transform:translateY(4px) scale(.85)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dh-grade.in{animation:none}.dh-dial .pr{transition:none}}
 .dh-hello{margin:0 0 12px;font-size:1rem}
 .dh-pick{position:relative;margin:0 0 12px}
 .dh-pick>span{display:block;font-weight:700;font-size:.82rem;color:var(--muted);margin:0 0 6px}

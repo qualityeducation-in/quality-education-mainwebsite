@@ -50,10 +50,13 @@
     });
   }
   function drawDash() {
+    ringNow = 0;
     var list = dash.tests || [];
     if (!list.length) return show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + '</a><h1 class="rc-title">' + e(T("rc_dash_title")) + '</h1><p class="load-note">' + e(T("rc_dash_none")) + "</p>");
     show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a>"
-      + '<div class="dh-head"><h1>' + e(T("rc_dash_title")) + "</h1><p>" + e(pack.title) + "</p></div>"
+      + '<div class="dh-head"><div class="dh-ht"><h1>' + e(T("rc_dash_title")) + "</h1><p>" + e(pack.title) + "</p></div>"
+      + '<div class="dh-ring" id="dh-ring" role="img"><div class="dh-dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="42"/>'
+      + '<circle class="pr" id="dh-arc" cx="50" cy="50" r="42" transform="rotate(-90 50 50)"/></svg><b id="dh-pct">–</b></div><span class="dh-grade" id="dh-grade" hidden></span></div></div>'
       + (dash.student ? '<p class="dh-hello">' + e(T("rc_dash_hello")) + " <b>" + e(dash.student) + "</b></p>" : "")
       + '<div class="dh-pick"><span id="dh-lab">' + e(T("rc_dash_pick")) + "</span>"
       + '<button type="button" class="dh-sel" id="dh-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="dh-lab dh-cur"><span id="dh-cur"></span><i class="dh-arrow" aria-hidden="true"></i></button>'
@@ -136,6 +139,39 @@
         + "<small>" + e(T(state === "none" ? (t.upload_on ? "rc_dash_not_open" : "rc_dash_not_closed") : "rc_dash_wait_sub")) + "</small></div>";
     }
     box.innerHTML = '<div class="dh-cards">' + cards + "</div>" + plan;
+    ringSet(state === "done" && t.max_marks > 0 ? Math.max(0, Math.min(100, t.marks / t.max_marks * 100)) : null);
+  }
+  // Score ring in the heading: percentage of the selected test with a grade word.
+  // Bands: below 35 Bad, 35 to below 46 Average, 46 to below 56 Good, 56 and above Excellent.
+  var ringNow = 0, ringRun = 0;
+  function ringGrade(p) {
+    return p < 35 ? ["bad", "rc_dash_g_bad", "#F87171"] : p < 46 ? ["avg", "rc_dash_g_avg", "#FBBF24"] : p < 56 ? ["good", "rc_dash_g_good", "#38BDF8"] : ["exc", "rc_dash_g_exc", "#34D399"];
+  }
+  function ringSet(pct) {
+    var arc = $("dh-arc"), num = $("dh-pct"), tag = $("dh-grade"), box = $("dh-ring");
+    if (!arc || !num || !tag) return;
+    var LEN = 2 * Math.PI * 42, run = ++ringRun;
+    var paint = function (v) { arc.style.strokeDasharray = (LEN * v / 100).toFixed(2) + " " + LEN.toFixed(2); arc.style.opacity = v > 0.3 ? 1 : 0; };
+    if (pct == null) {
+      ringNow = 0; paint(0); num.textContent = "–"; tag.hidden = true; box.className = "dh-ring empty"; box.setAttribute("aria-label", T("rc_dash_title"));
+      return;
+    }
+    var g = ringGrade(pct), from = ringNow, to = pct, shown = Math.round(pct);
+    box.className = "dh-ring " + g[0]; arc.style.stroke = g[2];
+    tag.textContent = T(g[1]); tag.hidden = false;
+    box.setAttribute("aria-label", shown + "% · " + T(g[1]));
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still || !window.requestAnimationFrame) { ringNow = to; paint(to); num.textContent = shown + "%"; return; }
+    tag.classList.remove("in"); void tag.offsetWidth; tag.classList.add("in");
+    var t0 = null, dur = 700 + Math.min(700, Math.abs(to - from) * 9);
+    var step = function (ts) {
+      if (run !== ringRun) return;
+      if (t0 === null) t0 = ts;
+      var k = Math.min(1, (ts - t0) / dur), ease = 1 - Math.pow(1 - k, 4), v = from + (to - from) * ease;
+      ringNow = v; paint(v); num.textContent = Math.round(v) + "%";
+      if (k < 1) requestAnimationFrame(step); else { ringNow = to; num.textContent = shown + "%"; }
+    };
+    requestAnimationFrame(step);
   }
   // Score graph of every declared test: this student's marks and the average of the top 5, both as a percentage
   // of the maximum marks so that 50-mark and 200-mark tests share one scale.
