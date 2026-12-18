@@ -36,6 +36,7 @@
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
         ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
+        ["dash_on", "Dashboard: show the Dashboard button (My Performance, Improvement Plan, Score Trend) to the students of this package", "check"],
         ["valid_till", "Valid till (optional). Last day on which students can buy this package and open its content. Leave empty for no end date", "date"],
         ["buy_url", "Buy Now link (optional). If a link is added, Buy Now opens it. Leave empty for now: Buy Now then shows a short message with an Enquire button", "text", 500],
         ["pay_upi", "UPI ID for this package only (optional). Leave empty to use the common UPI ID from the Payment tab", "text", 80],
@@ -165,6 +166,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /dash_on/.test(error.message || "")) return flash("One step is pending for the dashboard switch: run update33.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /is_free|valid_till/.test(error.message || "")) return flash("One step is pending for free packages and validity: run update29.sql once in Supabase (SQL Editor), then save again.", true);
     flash("Something went wrong" + (error && error.message ? ": " + error.message : ". Please try again."), true);
   }

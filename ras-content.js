@@ -29,7 +29,7 @@
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
       + '<div class="rc-tiles"><a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a>"
-      + '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a></div>");
+      + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "") + "</div>");
   }
   // ---------------- Dashboard: My Performance, Improvement Plan, Score Trend ----------------
   var DASH_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';
@@ -337,16 +337,19 @@
     var h = location.hash.replace(/^#/, "");
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView();
-    if (h === "dashboard") return dashView();
+    if (h === "dashboard") { if (dashOn) return dashView(); location.hash = ""; return homeView(); }
     if (/^result\/\d+$/.test(h)) return resultView(Number(h.split("/")[1]));
     if (/^[qa]\/\d+$/.test(h)) return textView(Number(h.split("/")[1]), h.charAt(0) === "a");
     homeView();
   }
   window.addEventListener("hashchange", route);
 
-  var expired = false;
+  // dashOn: the admin has switched the dashboard on for this package (off when the answer is missing).
+  var expired = false, dashOn = false;
   function load() {
-    return sb.rpc("ras_my_content", { p_package: pid }).then(function (r) {
+    return Promise.all([sb.rpc("ras_my_content", { p_package: pid }), sb.rpc("ras_dash_on", { p_package: pid })]).then(function (both) {
+      var r = both[0];
+      dashOn = !both[1].error && both[1].data === true;
       if (r.error) throw r.error;
       if (!r.data || !r.data.ok) { pack = null; expired = !!(r.data && r.data.expired); return false; }
       pack = r.data.package; tests = r.data.tests || [];
