@@ -28,8 +28,8 @@
     var img = Q.safeLink(pack.banner) || Q.safeLink(pack.image_url);
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
-      + '<div class="rc-tiles"><a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a>"
-      + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "") + "</div>");
+      + '<div class="rc-tiles">' + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "")
+      + '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a></div>");
   }
   // ---------------- Dashboard: My Performance, Improvement Plan, Score Trend ----------------
   var DASH_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';

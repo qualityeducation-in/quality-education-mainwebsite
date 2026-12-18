@@ -539,3 +539,12 @@ table.copies td.acts{white-space:nowrap}
 .ce-card input[type=file]{padding:8px}
 .ce-count,.ce-note{margin:-6px 0 12px;color:var(--muted);font-size:.8rem}
 .ce-acts{display:flex;gap:10px;margin-top:6px}
+
+/* On/off switches: every tick box of a form line (label.check) is drawn as a sliding switch */
+label.check{gap:12px;cursor:pointer}
+label.check input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:44px;height:24px;margin:0;padding:0;border:1px solid #c3cad9;border-radius:999px;background:#d5dae5;cursor:pointer;transition:background .18s,border-color .18s}
+label.check input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.3);transition:transform .18s}
+label.check input[type=checkbox]:checked{background:#16a34a;border-color:#16a34a}
+label.check input[type=checkbox]:checked::after{transform:translateX(20px)}
+label.check input[type=checkbox]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(29,78,216,.25)}
+label.check input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
