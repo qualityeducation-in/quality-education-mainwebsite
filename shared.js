@@ -253,6 +253,8 @@
       ["rc_questions", "Test button: questions typed as text", "View Questions"],
       ["rc_wait_title", "Scheduled answer key popup: heading", "Answer key coming soon"],
       ["rc_wait_text", "Scheduled answer key popup: words before the date and time", "The answer key of this test will be shown on"],
+      ["rc_wait_paper_title", "Scheduled test paper popup: heading", "Test paper coming soon"],
+      ["rc_wait_paper_text", "Scheduled test paper popup: words before the date and time", "The test paper of this test will be available on"],
       ["rc_share", "Scheduled answer key popup: share button", "Share"],
       ["rc_wait_ok", "Scheduled answer key popup: close button", "OK"],
       ["rc_share_text", "Share message ({package} = package name, {test} = test name). The link to the RAS Mains page is added after it", "I am practising {package} on Quality Education. Join here:"],

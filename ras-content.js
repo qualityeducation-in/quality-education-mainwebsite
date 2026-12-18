@@ -217,10 +217,11 @@
     var btn = function (act, label, cls) { return '<button type="button" class="rc-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '" data-id="' + t.id + '">' + e(label) + "</button>"; };
     var btns = (t.schedule ? btn("schedule", T("rc_schedule")) : "")
       + (t.q_text ? btn("qtext", T("rc_questions"), "main") : "")
-      + (t.paper ? btn("paper", T("rc_paper")) : "")
+      // A scheduled test paper or answer key keeps its button: before the time a click tells when it opens.
+      + (t.paper || t.paper_at ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
-      + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : !t.upload_on && (t.key || t.key_en) ? btn("key", T("rc_key")) : "")
+      + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : t.key || t.key_en || t.key_at ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
@@ -257,8 +258,29 @@
       return load().then(function (ok) { var n = ok && tests.filter(function (x) { return x.id === t.id; })[0]; if (n && n.key_text) go("a/" + t.id); else route(); });
     }
     waitTest = t;
+    $("rc-wait-title").textContent = T("rc_wait_title");
+    $("rc-wait-text").textContent = T("rc_wait_text");
     $("rc-wait-test").textContent = t.title;
     $("rc-wait-when").textContent = whenText(t.key_text_at);
+    if (waitPop.showModal) waitPop.showModal(); else waitPop.setAttribute("open", "");
+  }
+  // Scheduled PDF (test paper or answer key): the same popup, with the words of that file.
+  function fileWait(t, kind, btn) {
+    var at = kind === "paper" ? t.paper_at : t.key_at;
+    if (new Date(at) <= new Date()) {
+      // The time has passed while this page was open: read the content again and open the file.
+      return load().then(function (ok) {
+        route();
+        var n = ok && tests.filter(function (x) { return x.id === t.id; })[0];
+        if (n && kind === "paper" && n.paper) openFile(n.paper, null);
+        else if (n && kind === "key" && (n.key || n.key_en)) openKey(n, null);
+      });
+    }
+    waitTest = t;
+    $("rc-wait-title").textContent = T(kind === "paper" ? "rc_wait_paper_title" : "rc_wait_title");
+    $("rc-wait-text").textContent = T(kind === "paper" ? "rc_wait_paper_text" : "rc_wait_text");
+    $("rc-wait-test").textContent = t.title;
+    $("rc-wait-when").textContent = whenText(at);
     if (waitPop.showModal) waitPop.showModal(); else waitPop.setAttribute("open", "");
   }
   function shareTest() {
@@ -354,7 +376,8 @@
       if (!t) return;
       if (b.dataset.act === "upload") return pickCopy(id);
       if (b.dataset.act === "result") return go("result/" + id);
-      if (b.dataset.act === "key") return openKey(t, b);
+      if (b.dataset.act === "key") return t.key || t.key_en ? openKey(t, b) : fileWait(t, "key", b);
+      if (b.dataset.act === "paper" && !t.paper) return fileWait(t, "paper", b);
       if (b.dataset.act === "qtext") return go("q/" + id);
       if (b.dataset.act === "ktext") return t.key_text ? go("a/" + id) : keyWait(t);
       return openFile(t[b.dataset.act], b);
