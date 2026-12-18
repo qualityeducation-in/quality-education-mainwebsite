@@ -1035,3 +1035,12 @@ footer.slim strong{font-size:.84rem}
 footer.slim br{display:none}
 footer.slim strong::after{content:" · ";font-weight:400;color:#AAB5DA}
 @media (max-width:700px){footer.slim .wrap{justify-content:center;text-align:center}footer.slim .wrap>div:first-child{display:none}}
+
+/* Rank list: download icon of the copies of the top 5 (the row keeps its height) */
+.rc-rank th.dl,.rc-rank td.dl{width:74px;padding:2px 4px;text-align:center}
+.rc-rank td.dl{font-weight:400}
+.rc-dl{display:inline-grid;justify-items:center;gap:2px;border:0;background:transparent;padding:3px 4px;border-radius:8px;color:#1d4ed8;cursor:pointer;font:inherit;line-height:1}
+.rc-dl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rc-dl span{font-size:.56rem;font-weight:500;color:#8A93A8;white-space:nowrap;letter-spacing:.01em}
+.rc-dl:hover,.rc-dl:focus-visible{background:#EEF3FF;outline:none}
+.rc-dl:disabled{opacity:.5}

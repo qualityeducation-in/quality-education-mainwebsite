@@ -36,6 +36,7 @@
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
         ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
+        ["top_copies_on", "Top 5 copies: in the rank list of a result, students of this package can download the copies of the top 5 students", "check"],
         ["dash_on", "Dashboard: show the Dashboard button (My Performance, Improvement Plan, Score Trend) to the students of this package", "check"],
         ["valid_days", "Validity in days (required). Every student gets the package for this many days, counted from the day of purchase or assignment. Example: 365", "number"],
         ["valid_till", "Valid till (optional). Last day on which students can buy this package and open its content. Leave empty for no end date", "date"],
@@ -167,6 +168,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /top_copies_on/.test(error.message || "")) return flash("One step is pending for the top 5 copies switch: run update36.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /valid_days|expires_on/.test(error.message || "")) return flash("One step is pending for the validity in days: run update34.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /dash_on/.test(error.message || "")) return flash("One step is pending for the dashboard switch: run update33.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /is_free|valid_till/.test(error.message || "")) return flash("One step is pending for free packages and validity: run update29.sql once in Supabase (SQL Editor), then save again.", true);

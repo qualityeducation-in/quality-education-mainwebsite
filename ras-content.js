@@ -266,6 +266,7 @@
     if (navigator.share) return navigator.share({ title: T("brand_name"), text: text, url: url }).catch(function () {});
     window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
   }
+  var DL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
   function resultView(id) {
     var t = tests.filter(function (x) { return x.id === id; })[0];
     if (!t || !t.result_on) return go("tests");
@@ -273,7 +274,7 @@
     sb.rpc("ras_test_result", { p_test: id }).then(function (r) {
       var d = r.data;
       if (r.error || !d || !d.ok) return show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><p class="load-note">' + e(stu.errText(r.error, "The result could not be loaded.")) + "</p>");
-      var mine = d.me, max = Number(d.max_marks) || 0;
+      var mine = d.me, max = Number(d.max_marks) || 0, topCopies = d.rows.some(function (x) { return !!x.copy; });
       var box = mine
         ? '<div class="rc-mine"><div><small>' + e(T("rc_my_marks")) + "</small><b>" + marks(mine.marks) + (max ? "<i> / " + max + "</i>" : "") + "</b></div>"
           + "<div><small>" + e(T("rc_my_rank")) + "</small><b>" + mine.rank + "<i> / " + d.rows.length + "</i></b></div></div>"
@@ -285,8 +286,13 @@
         + '<p class="rc-note" id="rc-note" hidden></p>'
         + "<h2 class=\"rc-sub\">" + e(T("rc_rank_title")) + "</h2>"
         + (d.rows.length
-          ? '<div class="rc-rank"><table><thead><tr><th>' + e(T("rc_col_rank")) + "</th><th>" + e(T("rc_col_name")) + "</th><th>" + e(T("rc_col_marks")) + "</th></tr></thead><tbody>"
-            + d.rows.map(function (x) { return "<tr" + (x.me ? ' class="me"' : "") + "><td>" + x.rank + "</td><td>" + e(x.name) + "</td><td>" + marks(x.marks) + "</td></tr>"; }).join("")
+          // The copy column appears only when the package lets students download the copies of the top 5.
+          ? '<div class="rc-rank' + (topCopies ? " has-dl" : "") + '"><table><thead><tr><th>' + e(T("rc_col_rank")) + "</th><th>" + e(T("rc_col_name")) + "</th>" + (topCopies ? '<th class="dl"></th>' : "") + "<th>" + e(T("rc_col_marks")) + "</th></tr></thead><tbody>"
+            + d.rows.map(function (x) {
+                return "<tr" + (x.me ? ' class="me"' : "") + "><td>" + x.rank + "</td><td>" + e(x.name) + "</td>"
+                  + (topCopies ? '<td class="dl">' + (x.copy ? '<button type="button" class="rc-dl" data-file="' + e(x.copy) + '" aria-label="' + e(T("rc_dl_copy")) + ": " + e(x.name) + '">' + DL_ICON + "<span>" + e(T("rc_dl_copy")) + "</span></button>" : "") + "</td>" : "")
+                  + "<td>" + marks(x.marks) + "</td></tr>";
+              }).join("")
             + "</tbody></table></div>"
           : '<p class="load-note">' + e(T("rc_no_rank")) + "</p>"));
     });
