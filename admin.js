@@ -37,6 +37,7 @@
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
         ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
         ["dash_on", "Dashboard: show the Dashboard button (My Performance, Improvement Plan, Score Trend) to the students of this package", "check"],
+        ["valid_days", "Validity in days (required). Every student gets the package for this many days, counted from the day of purchase or assignment. Example: 365", "number"],
         ["valid_till", "Valid till (optional). Last day on which students can buy this package and open its content. Leave empty for no end date", "date"],
         ["buy_url", "Buy Now link (optional). If a link is added, Buy Now opens it. Leave empty for now: Buy Now then shows a short message with an Enquire button", "text", 500],
         ["pay_upi", "UPI ID for this package only (optional). Leave empty to use the common UPI ID from the Payment tab", "text", 80],
@@ -166,6 +167,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /valid_days|expires_on/.test(error.message || "")) return flash("One step is pending for the validity in days: run update34.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /dash_on/.test(error.message || "")) return flash("One step is pending for the dashboard switch: run update33.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /is_free|valid_till/.test(error.message || "")) return flash("One step is pending for free packages and validity: run update29.sql once in Supabase (SQL Editor), then save again.", true);
     flash("Something went wrong" + (error && error.message ? ": " + error.message : ". Please try again."), true);
@@ -700,6 +702,10 @@
       if (f[4] && !data[f[0]] && !missing) missing = f;
     });
     if (missing) { flash(missing[1] + " is required.", true); $("e-" + missing[0]).focus(); return; }
+    if (E.table === "ras_packages" && $("e-valid_days")) {
+      if (!(data.valid_days >= 1)) { flash("Enter the validity in days (for example 365). It is required for every package.", true); $("e-valid_days").focus(); return; }
+      data.valid_days = Math.min(data.valid_days, 3650);
+    }
     if (data.exam === "__new__") { flash("Type the new exam name and press Add, or choose an exam from the list.", true); return; }
     if (E.table === "papers") {
       data.symbol_id = data.symbol_id ? Number(data.symbol_id) : null;
@@ -1420,7 +1426,7 @@
     if (R.ownBad) return '<span class="none">Run update18.sql</span>';
     var mine = R.own.filter(function (o) { return o.student_id === x.id; });
     return '<div class="ownp">' + mine.map(function (o) {
-      return '<span class="ownchip" title="' + esc((o.amount ? "₹" + o.amount + " · " : "") + (o.note || "") + " · " + fmtDate(o.created_at)) + '">' + esc(packTitle(o.package_id))
+      return '<span class="ownchip" title="' + esc((o.amount ? "₹" + o.amount + " · " : "") + (o.note || "") + " · " + fmtDate(o.created_at)) + '">' + esc(packTitle(o.package_id)) + (o.expires_on ? ' <small class="own-till">till ' + esc(fmtDay(o.expires_on)) + "</small>" : "")
         + '<button type="button" aria-label="Remove this package" data-own-del="' + o.id + '" data-own-name="' + esc(x.name) + '" data-own-pack="' + esc(packTitle(o.package_id)) + '">×</button></span>';
     }).join("") + '<button class="link" type="button" data-assign="' + esc(x.id) + '">+ Assign</button></div>';
   }

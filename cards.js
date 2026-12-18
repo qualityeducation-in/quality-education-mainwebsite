@@ -108,6 +108,7 @@
     var body = top + '<div class="c-body">' + (x.tag ? '<span class="c-tag">' + esc(x.tag) + "</span>" : "")
       + "<h3>" + esc(x.title) + "</h3>" + (x.descr ? "<p>" + esc(x.descr) + "</p>" : full ? "" : "<p></p>")
       + (meta ? '<div class="c-meta">' + meta + "</div>" : "")
+      + (x.valid_days > 0 && !x.expired ? '<p class="ras-valid">' + esc(T("ras_valid_days")) + " " + esc(x.valid_days) + " " + esc(T("ras_days")) + "</p>" : "")
       + (validDay ? '<p class="ras-valid' + (x.expired ? " over" : "") + '">' + esc(T(x.expired ? "ras_expired" : "ras_valid")) + " " + esc(validDay) + "</p>" : "")
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns">'

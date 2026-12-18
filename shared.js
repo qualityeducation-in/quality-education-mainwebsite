@@ -175,6 +175,8 @@
       ["ras_free_done", "Free package: message after it is added", "This package is now in My Packages. Open it to see its content."],
       ["ras_free_price", "Free package: word shown in place of the price", "Free"],
       ["ras_valid", "Validity: words before the end date on the card", "Valid till"],
+      ["ras_valid_days", "Validity in days on the card: words before the number", "Validity:"],
+      ["ras_days", "Validity in days on the card: word after the number", "days from purchase"],
       ["ras_expired", "Validity: words before the end date when it has passed", "Validity ended on"],
       ["ras_closed", "Validity: label in place of the buttons when the package has ended", "Closed"],
       ["ras_expired_msg", "Validity: message when a student tries to open a package that has ended", "The validity of this package has ended."],
