@@ -278,6 +278,7 @@
         ? '<div class="rc-mine"><div><small>' + e(T("rc_my_marks")) + "</small><b>" + marks(mine.marks) + (max ? "<i> / " + max + "</i>" : "") + "</b></div>"
           + "<div><small>" + e(T("rc_my_rank")) + "</small><b>" + mine.rank + "<i> / " + d.rows.length + "</i></b></div></div>"
           + (mine.remark ? '<p class="rc-remark">' + e(mine.remark) + "</p>" : "")
+          + (dashOn ? '<a class="btn rc-godash" href="#dashboard/' + id + '">' + DASH_ICON + "<span>" + e(T("rc_dash_open")) + "</span></a>" : "")
           + (mine.checked ? '<button type="button" class="btn rc-copy" data-file="' + e(mine.checked) + '">' + e(T("rc_checked")) + "</button>" : "")
         : '<p class="rc-pending">' + e(T(d.uploaded ? "rc_pending" : "rc_not_uploaded")) + "</p>";
       show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(d.title) + "</h1>" + box
@@ -373,7 +374,12 @@
     var h = location.hash.replace(/^#/, "");
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView();
-    if (h === "dashboard") { if (dashOn) return dashView(); location.hash = ""; return homeView(); }
+    // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
+    if (/^dashboard(\/\d+)?$/.test(h)) {
+      if (!dashOn) { location.hash = ""; return homeView(); }
+      if (h.indexOf("/") > 0) dashTest = Number(h.split("/")[1]);
+      return dashView();
+    }
     if (/^result\/\d+$/.test(h)) return resultView(Number(h.split("/")[1]));
     if (/^[qa]\/\d+$/.test(h)) return textView(Number(h.split("/")[1]), h.charAt(0) === "a");
     homeView();

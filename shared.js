@@ -218,6 +218,7 @@
       ["rc_dash_hello", "Dashboard: word before the student's name", "Welcome,"],
       ["rc_dash_pick", "Dashboard: label of the test list", "Select test"],
       ["rc_dash_test", "Dashboard test list: word before the test number (Test 1, Test 2)", "Test"],
+      ["rc_dash_open", "Result page: button that opens the dashboard on this test", "View My Dashboard"],
       ["rc_dash_marks", "Dashboard: marks box", "Marks"],
       ["rc_dash_g_bad", "Dashboard score ring: word for below 35%", "Bad"],
       ["rc_dash_g_avg", "Dashboard score ring: word for 35% to below 46%", "Average"],

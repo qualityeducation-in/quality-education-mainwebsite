@@ -1023,3 +1023,15 @@ dialog.ras-pop #ras-offer-text{white-space:pre-line}
 .pf-top small{color:var(--muted)}
 .lg-form input.pf-lock{background:#F1F3F8;color:#5B6478;cursor:not-allowed}
 .pf-note{font-size:.78rem;color:var(--muted);line-height:1.45;margin:-2px 0 2px}
+
+/* Result page: button that opens the dashboard on the same test */
+.rc-godash{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:12px}
+.rc-godash .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* Slim footer of the student pages: one short strip */
+footer.slim{padding:11px 0;font-size:.76rem;line-height:1.4}
+footer.slim .wrap{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 16px;text-align:left}
+footer.slim strong{font-size:.84rem}
+footer.slim br{display:none}
+footer.slim strong::after{content:" · ";font-weight:400;color:#AAB5DA}
+@media (max-width:700px){footer.slim .wrap{justify-content:center;text-align:center}footer.slim .wrap>div:first-child{display:none}}
