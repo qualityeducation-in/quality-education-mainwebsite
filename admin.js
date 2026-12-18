@@ -168,6 +168,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /top_copies_on/.test(error.message || "")) return flash("One step is pending for the top 5 copies switch: run update36.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /valid_days|expires_on/.test(error.message || "")) return flash("One step is pending for the validity in days: run update34.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /dash_on/.test(error.message || "")) return flash("One step is pending for the dashboard switch: run update33.sql once in Supabase (SQL Editor), then save again.", true);
@@ -1153,12 +1154,21 @@
     if (!t || !x) return;
     closeCopyEdit();
     var st = TS.stu[x.student_id] || {}, hasMarks = x.marks !== null && x.marks !== undefined;
+    // Improvement plan: the points saved by hand; when there are none yet, the points of an approved AI check are shown to start from.
+    var ai = x.ai_status === "approved" && x.ai_data ? x.ai_data : {};
+    var pl = x.plan || { focus: ai.key_improvement || "", negative: ai.negative || ai.improvements || [], positive: ai.positive || ai.strengths || [] };
+    var lines = function (v) { return (Array.isArray(v) ? v : []).join("\n"); };
     var o = document.createElement("div");
     o.id = "ce-box"; o.className = "ce-ovl";
     o.innerHTML = '<form class="ce-card" role="dialog" aria-modal="true" aria-labelledby="ce-title" autocomplete="off">'
       + '<h2 id="ce-title">Edit copy</h2><p class="ce-who"><b>' + esc(st.name || "—") + "</b> · " + esc(st.phone || "") + " · " + esc(t.title) + "</p>"
       + '<label>Marks' + (t.max_marks ? " (out of " + t.max_marks + ")" : "") + '<input id="ce-marks" type="number" min="0" step="0.25"' + (t.max_marks ? ' max="' + t.max_marks + '"' : "") + ' value="' + (hasMarks ? x.marks : "") + '"></label>'
-      + '<label>Remark / feedback for the student<textarea id="ce-remark" rows="7" maxlength="300">' + esc(x.remark || "") + '</textarea></label><p class="ce-count" id="ce-count"></p>'
+      + '<label>Remark / feedback for the student<textarea id="ce-remark" rows="5" maxlength="300">' + esc(x.remark || "") + '</textarea></label><p class="ce-count" id="ce-count"></p>'
+      + '<fieldset class="ce-plan"><legend>My Improvement Plan (shown on the student\'s dashboard)</legend>'
+      + '<label>Focus on this first (one short line)<input id="ce-focus" maxlength="200" value="' + esc(pl.focus || "") + '"></label>'
+      + '<label>Mistakes in this test (one point per line)<textarea id="ce-neg" rows="5" maxlength="1500">' + esc(lines(pl.negative)) + "</textarea></label>"
+      + '<label>What you did well (one point per line)<textarea id="ce-pos" rows="4" maxlength="1500">' + esc(lines(pl.positive)) + "</textarea></label>"
+      + '<p class="ce-note">The remark above is shown only on the result page. These three boxes are shown only on the dashboard. For a copy approved through AI checking they start with the AI points; what you save here replaces them.</p></fieldset>'
       + '<label>Checked copy (PDF)' + (x.checked_path ? ' <span class="live">uploaded</span>' : "") + '<input id="ce-file" type="file" accept="application/pdf,.pdf"></label>'
       + '<p class="ce-note">' + (x.checked_path ? "Choose a file only if you want to replace the checked copy that is already uploaded." : "Optional: choose the checked copy to upload it now.") + "</p>"
       + '<div class="ce-acts"><button class="btn" type="submit" id="ce-save">Save</button> <button class="btn line" type="button" id="ce-cancel">Cancel</button></div></form>';
@@ -1174,7 +1184,14 @@
       var raw = o.querySelector("#ce-marks").value.trim(), file = o.querySelector("#ce-file").files[0], btn = o.querySelector("#ce-save");
       var m = raw === "" ? null : Number(raw);
       if (m !== null && (isNaN(m) || m < 0 || (t.max_marks && m > t.max_marks))) return flash("Marks must be between 0 and " + (t.max_marks || "the maximum") + ".", true);
+      var points = function (id) { return o.querySelector(id).value.split("\n").map(function (v) { return v.replace(/\s+/g, " ").trim().slice(0, 200); }).filter(Boolean).slice(0, 12); };
+      var plan = { focus: o.querySelector("#ce-focus").value.replace(/\s+/g, " ").trim(), negative: points("#ce-neg"), positive: points("#ce-pos") };
       var upd = { marks: m, remark: ta.value.trim() };
+      // The plan is written only when it was changed in this box. Three empty boxes clear the hand-written plan.
+      var same = function (a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); };
+      if (plan.focus !== String(pl.focus || "") || !same(plan.negative, pl.negative) || !same(plan.positive, pl.positive)) {
+        upd.plan = plan.focus || plan.negative.length || plan.positive.length ? plan : null;
+      }
       btn.disabled = true; btn.textContent = "Saving…";
       (file ? rasUpload(file, "checked/" + t.id + "/" + x.student_id + "/" + Date.now() + ".pdf", true).then(function (p) { upd.checked_path = p; upd.checked_at = new Date().toISOString(); }) : Promise.resolve())
         .then(function () { return sb.from("ras_copies").update(upd).eq("id", id); })

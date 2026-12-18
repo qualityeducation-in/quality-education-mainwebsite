@@ -541,6 +541,9 @@ table.copies td.acts{white-space:nowrap}
 .ce-acts{display:flex;gap:10px;margin-top:6px}
 
 .ownchip .own-till{font-weight:500;opacity:.75;font-size:.85em}
+.ce-plan{border:1px solid #dfe4ee;border-radius:12px;padding:12px 14px 4px;margin:4px 0 14px;background:#f8fafd}
+.ce-plan legend{font-weight:700;font-size:.9rem;padding:0 6px}
+.ce-card .ce-plan textarea{min-height:0}
 /* On/off switches: every tick box of a form line (label.check) is drawn as a sliding switch */
 label.check{gap:12px;cursor:pointer}
 label.check input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:44px;height:24px;margin:0;padding:0;border:1px solid #c3cad9;border-radius:999px;background:#d5dae5;cursor:pointer;transition:background .18s,border-color .18s}

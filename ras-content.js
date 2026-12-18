@@ -132,7 +132,7 @@
         + (t.focus ? '<div class="dh-focus"><span>' + e(T("rc_dash_focus")) + "</span><p>" + e(t.focus) + "</p></div>" : "")
         + (neg.length ? '<h3 class="dh-sub">' + e(T("rc_dash_neg")) + '</h3><ul class="dh-list neg">' + neg.map(function (v) { return "<li>" + e(v) + "</li>"; }).join("") + "</ul>" : "")
         + (pos.length ? '<h3 class="dh-sub">' + e(T("rc_dash_pos")) + '</h3><ul class="dh-list pos">' + pos.map(function (v) { return "<li>" + e(v) + "</li>"; }).join("") + "</ul>" : "")
-        + (!neg.length && !pos.length && !t.focus ? (t.remark ? '<p class="dh-remark">' + e(t.remark) + "</p>" : '<p class="load-note">' + e(T("rc_dash_noplan")) + "</p>") : "")
+        + (!neg.length && !pos.length && !t.focus ? '<p class="load-note">' + e(T("rc_dash_noplan")) + "</p>" : "")
         + "</section>";
     } else {
       cards = '<div class="dh-card wide ' + state + '"><b>' + e(T(state === "none" ? "rc_dash_not" : state === "wait" ? "rc_dash_wait" : "rc_dash_unchecked")) + "</b>"
