@@ -260,6 +260,8 @@
     var ob = e.target.closest("[data-ras-offer]");
     if (ob) return openOffer(ob.dataset.rasOffer);
     if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
+    // Home in the header: from My Packages it goes back to the list of all packages; from that list it opens the main website.
+    if (mine && e.target.closest("#ras-home")) { e.preventDefault(); setMine(false); return window.scrollTo({ top: 0 }); }
     if (e.target.closest("#ras-in")) return openLogin(null);
     if (e.target.closest("#ras-prof")) return Q.stu.openProfile(function (p) { if (me) { me.name = p.name; me.gender = p.gender; drawAcct(); } });
     if (e.target.closest("#ras-my")) return setMine(!mine);
