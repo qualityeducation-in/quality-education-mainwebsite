@@ -168,6 +168,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /paper_at|key_at/.test(error.message || "")) return flash("One step is pending for the PDF schedule: run update38.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /top_copies_on/.test(error.message || "")) return flash("One step is pending for the top 5 copies switch: run update36.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /valid_days|expires_on/.test(error.message || "")) return flash("One step is pending for the validity in days: run update34.sql once in Supabase (SQL Editor), then save again.", true);
@@ -1034,7 +1035,12 @@
       + TFILES.map(function (f) {
         var has = t[f[0] + "_path"];
         return '<label class="full">' + f[1] + (has ? ' <span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(has) + '">View</button> <span class="tfile-rm"><input type="checkbox" id="ts-' + f[0] + '-rm"> remove</span>' : "")
-          + '<input type="file" id="ts-' + f[0] + '-file" accept="application/pdf,.pdf' + (f[0] === "schedule" ? ",image/png,image/jpeg,image/webp" : "") + '"></label>';
+          + '<input type="file" id="ts-' + f[0] + '-file" accept="application/pdf,.pdf' + (f[0] === "schedule" ? ",image/png,image/jpeg,image/webp" : "") + '"></label>'
+          // Schedule of the PDFs: one time for the test paper, one for the answer key (Hindi and English together).
+          + (f[0] === "paper" ? '<label class="full">Show the test paper (PDF) from this date and time (optional). Until then students see the Test Paper button, and a click tells them when it will open. Leave empty to show it at once'
+              + '<input id="ts-pat" type="datetime-local" value="' + esc(localStamp(t.paper_at)) + '"></label>' : "")
+          + (f[0] === "key_en" ? '<label class="full">Show the answer key (PDF, Hindi and English) from this date and time (optional). When a time is set, only the time decides: the key opens then, even if paper upload is still open. Leave empty to keep the old way (the key appears when paper upload is closed)'
+              + '<input id="ts-fkat" type="datetime-local" value="' + esc(localStamp(t.key_at)) + '"></label>' : "");
       }).join("")
       + '<label class="check full"><input type="checkbox" id="ts-upload"' + (t.upload_on ? " checked" : "") + "> Students can upload their paper (turn this off after the last date: the Answer Key then appears for students)</label>"
       + '<label class="check full"><input type="checkbox" id="ts-result"' + (t.result_on ? " checked" : "") + "> Show the result (rank list and each student's checked copy)</label>"
@@ -1060,6 +1066,12 @@
     if (kat && isNaN(kat.getTime())) kat = null;
     if (kat || old.key_text_at !== undefined) row.key_text_at = kat ? kat.toISOString() : null;
     if (kat && !kt) { $("ts-ktext").focus(); return flash("Type the answer key text first, then set the time to show it.", true); }
+    // Schedule of the PDFs, sent only when used so that tests keep saving before update38.sql is run.
+    [["ts-pat", "paper_at"], ["ts-fkat", "key_at"]].forEach(function (p) {
+      var d = $(p[0]) && $(p[0]).value ? new Date($(p[0]).value) : null;
+      if (d && isNaN(d.getTime())) d = null;
+      if (d || old[p[1]] !== undefined) row[p[1]] = d ? d.toISOString() : null;
+    });
     var picked = TFILES.map(function (f) { return [f[0], $("ts-" + f[0] + "-file").files[0]]; }).filter(function (x) { return x[1]; });
     TFILES.forEach(function (f) { var rm = $("ts-" + f[0] + "-rm"); if (rm && rm.checked) row[f[0] + "_path"] = ""; });
     // Check the chosen files before anything is saved.
