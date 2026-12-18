@@ -1408,7 +1408,7 @@
         + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ || R.stuPack ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
         + '<button class="btn sm line" type="button" id="stu-csv"' + (R.stuCount ? "" : " disabled") + ">Download CSV</button></form>"
         + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ || R.stuPack ? " matching" : "") + " students" + (R.stuPack ? " enrolled in " + esc(packTitle(Number(R.stuPack))) : "") : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
-        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>City</th><th>Packages</th><th></th></tr></thead><tbody>'
+        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>District</th><th>Packages</th><th></th></tr></thead><tbody>'
           + R.stu.map(function (x) {
             return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
               + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + "</a>" : "—") + "</td><td>" + esc(x.category || "—") + "</td><td>" + esc(x.gender || "—") + "</td><td>" + esc(x.state || "—") + "</td><td>" + esc(x.city || "—")
@@ -1468,7 +1468,7 @@
       + f("Category", '<select id="sn-category" required>' + st.options(st.CATEGORIES, "Select") + "</select>")
       + f("Gender", '<select id="sn-gender" required>' + st.options(st.GENDERS, "Select") + "</select>")
       + f("State", '<select id="sn-state" required>' + st.options(st.STATES, "", "Rajasthan") + "</select>")
-      + f("City", '<input id="sn-city" maxlength="60" required>')
+      + f("District", '<input id="sn-city" maxlength="60" required>')
       + f("Password for the student (at least 6 characters). Tell the student this password", '<input id="sn-pass" type="text" autocomplete="off" minlength="6" maxlength="72" required>')
       + '</div><div class="savebar"><button class="btn" type="submit" id="sn-save">Create Profile</button> <button class="btn line" type="button" id="stu-new-cancel">Cancel</button></div></form>';
   }
@@ -1485,7 +1485,7 @@
       + f("Category", '<select id="se-category">' + st.options(st.CATEGORIES, "Select", x.category) + "</select>")
       + f("Gender", '<select id="se-gender">' + st.options(st.GENDERS, "Select", x.gender) + "</select>")
       + f("State", '<select id="se-state">' + st.options(st.STATES, "Select", x.state) + "</select>")
-      + f("City", inp("se-city", x.city, 'maxlength="60"'))
+      + f("District", inp("se-city", x.city, 'maxlength="60"'))
       + '</div><div class="savebar plain"><button class="btn" type="submit" id="se-save">Save Profile</button> <button class="btn line" type="button" id="stu-edit-cancel">Cancel</button></div></form>';
   }
   function saveStudentEdit() {
@@ -1543,7 +1543,7 @@
         btn.disabled = false;
         // With a package filter the file has that package and the day each student got it.
         var pk = R.stuPack ? packTitle(Number(R.stuPack)) : "";
-        csvFile(pk ? "students-enrolled" : "students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "City"].concat(pk ? ["Package", "Enrolled on"] : [])].concat(all.map(function (x) {
+        csvFile(pk ? "students-enrolled" : "students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "District"].concat(pk ? ["Package", "Enrolled on"] : [])].concat(all.map(function (x) {
           var sp = (x.student_packages || [])[0] || {};
           return [fmtDate(x.created_at), x.name, x.father, x.phone, x.email, x.category, x.gender, x.state, x.city].concat(pk ? [pk, sp.created_at ? fmtDate(sp.created_at) : ""] : []);
         })));

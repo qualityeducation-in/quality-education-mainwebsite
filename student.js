@@ -28,6 +28,56 @@
       "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Sikkim",
       "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh",
       "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"],
+    // Districts of every state and union territory (names separated by ", "). "Other" is added at the end of every list.
+    DISTRICTS: {
+      "Rajasthan": "Ajmer, Alwar, Balotra, Banswara, Baran, Barmer, Beawar, Bharatpur, Bhilwara, Bikaner, Bundi, Chittorgarh, Churu, Dausa, Deeg, Dholpur, Didwana-Kuchaman, Dungarpur, Hanumangarh, Jaipur, Jaisalmer, Jalore, Jhalawar, Jhunjhunu, Jodhpur, Karauli, Khairthal-Tijara, Kota, Kotputli-Behror, Nagaur, Pali, Phalodi, Pratapgarh, Rajsamand, Salumbar, Sawai Madhopur, Sikar, Sirohi, Sri Ganganagar, Tonk, Udaipur",
+      "Andhra Pradesh": "Alluri Sitharama Raju, Anakapalli, Ananthapuramu, Annamayya, Bapatla, Chittoor, Dr. B.R. Ambedkar Konaseema, East Godavari, Eluru, Guntur, Kakinada, Krishna, Kurnool, Nandyal, NTR, Palnadu, Parvathipuram Manyam, Prakasam, Sri Potti Sriramulu Nellore, Sri Sathya Sai, Srikakulam, Tirupati, Visakhapatnam, Vizianagaram, West Godavari, YSR Kadapa",
+      "Arunachal Pradesh": "Anjaw, Bichom, Changlang, Dibang Valley, East Kameng, East Siang, Itanagar Capital Complex, Kamle, Keyi Panyor, Kra Daadi, Kurung Kumey, Leparada, Lohit, Longding, Lower Dibang Valley, Lower Siang, Lower Subansiri, Namsai, Pakke-Kessang, Papum Pare, Shi Yomi, Siang, Tawang, Tirap, Upper Siang, Upper Subansiri, West Kameng, West Siang",
+      "Assam": "Bajali, Baksa, Barpeta, Biswanath, Bongaigaon, Cachar, Charaideo, Chirang, Darrang, Dhemaji, Dhubri, Dibrugarh, Dima Hasao, Goalpara, Golaghat, Hailakandi, Hojai, Jorhat, Kamrup, Kamrup Metropolitan, Karbi Anglong, Kokrajhar, Lakhimpur, Majuli, Morigaon, Nagaon, Nalbari, Sivasagar, Sonitpur, South Salmara-Mankachar, Sribhumi (Karimganj), Tamulpur, Tinsukia, Udalguri, West Karbi Anglong",
+      "Bihar": "Araria, Arwal, Aurangabad, Banka, Begusarai, Bhagalpur, Bhojpur, Buxar, Darbhanga, East Champaran, Gaya, Gopalganj, Jamui, Jehanabad, Kaimur, Katihar, Khagaria, Kishanganj, Lakhisarai, Madhepura, Madhubani, Munger, Muzaffarpur, Nalanda, Nawada, Patna, Purnia, Rohtas, Saharsa, Samastipur, Saran, Sheikhpura, Sheohar, Sitamarhi, Siwan, Supaul, Vaishali, West Champaran",
+      "Chhattisgarh": "Balod, Baloda Bazar, Balrampur, Bastar, Bemetara, Bijapur, Bilaspur, Dantewada, Dhamtari, Durg, Gariaband, Gaurela-Pendra-Marwahi, Janjgir-Champa, Jashpur, Kabirdham, Kanker, Khairagarh-Chhuikhadan-Gandai, Kondagaon, Korba, Koriya, Mahasamund, Manendragarh-Chirmiri-Bharatpur, Mohla-Manpur-Ambagarh Chowki, Mungeli, Narayanpur, Raigarh, Raipur, Rajnandgaon, Sakti, Sarangarh-Bilaigarh, Sukma, Surajpur, Surguja",
+      "Goa": "North Goa, South Goa",
+      "Gujarat": "Ahmedabad, Amreli, Anand, Aravalli, Banaskantha, Bharuch, Bhavnagar, Botad, Chhota Udaipur, Dahod, Dang, Devbhumi Dwarka, Gandhinagar, Gir Somnath, Jamnagar, Junagadh, Kheda, Kutch, Mahisagar, Mehsana, Morbi, Narmada, Navsari, Panchmahal, Patan, Porbandar, Rajkot, Sabarkantha, Surat, Surendranagar, Tapi, Vadodara, Valsad, Vav-Tharad",
+      "Haryana": "Ambala, Bhiwani, Charkhi Dadri, Faridabad, Fatehabad, Gurugram, Hansi, Hisar, Jhajjar, Jind, Kaithal, Karnal, Kurukshetra, Mahendragarh, Nuh, Palwal, Panchkula, Panipat, Rewari, Rohtak, Sirsa, Sonipat, Yamunanagar",
+      "Himachal Pradesh": "Bilaspur, Chamba, Hamirpur, Kangra, Kinnaur, Kullu, Lahaul and Spiti, Mandi, Shimla, Sirmaur, Solan, Una",
+      "Jharkhand": "Bokaro, Chatra, Deoghar, Dhanbad, Dumka, East Singhbhum, Garhwa, Giridih, Godda, Gumla, Hazaribagh, Jamtara, Khunti, Koderma, Latehar, Lohardaga, Pakur, Palamu, Ramgarh, Ranchi, Sahibganj, Seraikela-Kharsawan, Simdega, West Singhbhum",
+      "Karnataka": "Bagalkot, Ballari, Belagavi, Bengaluru Rural, Bengaluru South (Ramanagara), Bengaluru Urban, Bidar, Chamarajanagar, Chikkaballapur, Chikkamagaluru, Chitradurga, Dakshina Kannada, Davanagere, Dharwad, Gadag, Hassan, Haveri, Kalaburagi, Kodagu, Kolar, Koppal, Mandya, Mysuru, Raichur, Shivamogga, Tumakuru, Udupi, Uttara Kannada, Vijayanagara, Vijayapura, Yadgir",
+      "Kerala": "Alappuzha, Ernakulam, Idukki, Kannur, Kasaragod, Kollam, Kottayam, Kozhikode, Malappuram, Palakkad, Pathanamthitta, Thiruvananthapuram, Thrissur, Wayanad",
+      "Madhya Pradesh": "Agar Malwa, Alirajpur, Anuppur, Ashoknagar, Balaghat, Barwani, Betul, Bhind, Bhopal, Burhanpur, Chhatarpur, Chhindwara, Damoh, Datia, Dewas, Dhar, Dindori, Guna, Gwalior, Harda, Indore, Jabalpur, Jhabua, Katni, Khandwa, Khargone, Maihar, Mandla, Mandsaur, Mauganj, Morena, Narmadapuram, Narsinghpur, Neemuch, Niwari, Pandhurna, Panna, Raisen, Rajgarh, Ratlam, Rewa, Sagar, Satna, Sehore, Seoni, Shahdol, Shajapur, Sheopur, Shivpuri, Sidhi, Singrauli, Tikamgarh, Ujjain, Umaria, Vidisha",
+      "Maharashtra": "Ahilyanagar (Ahmednagar), Akola, Amravati, Beed, Bhandara, Buldhana, Chandrapur, Chhatrapati Sambhajinagar (Aurangabad), Dharashiv (Osmanabad), Dhule, Gadchiroli, Gondia, Hingoli, Jalgaon, Jalna, Kolhapur, Latur, Mumbai City, Mumbai Suburban, Nagpur, Nanded, Nandurbar, Nashik, Palghar, Parbhani, Pune, Raigad, Ratnagiri, Sangli, Satara, Sindhudurg, Solapur, Thane, Wardha, Washim, Yavatmal",
+      "Manipur": "Bishnupur, Chandel, Churachandpur, Imphal East, Imphal West, Jiribam, Kakching, Kamjong, Kangpokpi, Noney, Pherzawl, Senapati, Tamenglong, Tengnoupal, Thoubal, Ukhrul",
+      "Meghalaya": "East Garo Hills, East Jaintia Hills, East Khasi Hills, Eastern West Khasi Hills, North Garo Hills, Ri-Bhoi, South Garo Hills, South West Garo Hills, South West Khasi Hills, West Garo Hills, West Jaintia Hills, West Khasi Hills",
+      "Mizoram": "Aizawl, Champhai, Hnahthial, Khawzawl, Kolasib, Lawngtlai, Lunglei, Mamit, Saitual, Serchhip, Siaha",
+      "Nagaland": "Chumoukedima, Dimapur, Kiphire, Kohima, Longleng, Meluri, Mokokchung, Mon, Niuland, Noklak, Peren, Phek, Shamator, Tseminyu, Tuensang, Wokha, Zunheboto",
+      "Odisha": "Angul, Balangir, Balasore, Bargarh, Bhadrak, Boudh, Cuttack, Deogarh, Dhenkanal, Gajapati, Ganjam, Jagatsinghpur, Jajpur, Jharsuguda, Kalahandi, Kandhamal, Kendrapara, Kendujhar, Khordha, Koraput, Malkangiri, Mayurbhanj, Nabarangpur, Nayagarh, Nuapada, Puri, Rayagada, Sambalpur, Subarnapur, Sundargarh",
+      "Punjab": "Amritsar, Barnala, Bathinda, Faridkot, Fatehgarh Sahib, Fazilka, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Malerkotla, Mansa, Moga, Pathankot, Patiala, Rupnagar, Sahibzada Ajit Singh Nagar (Mohali), Sangrur, Shaheed Bhagat Singh Nagar, Sri Muktsar Sahib, Tarn Taran",
+      "Sikkim": "Gangtok, Gyalshing, Mangan, Namchi, Pakyong, Soreng",
+      "Tamil Nadu": "Ariyalur, Chengalpattu, Chennai, Coimbatore, Cuddalore, Dharmapuri, Dindigul, Erode, Kallakurichi, Kancheepuram, Kanniyakumari, Karur, Krishnagiri, Madurai, Mayiladuthurai, Nagapattinam, Namakkal, Nilgiris, Perambalur, Pudukkottai, Ramanathapuram, Ranipet, Salem, Sivaganga, Tenkasi, Thanjavur, Theni, Thoothukudi, Tiruchirappalli, Tirunelveli, Tirupathur, Tiruppur, Tiruvallur, Tiruvannamalai, Tiruvarur, Vellore, Viluppuram, Virudhunagar",
+      "Telangana": "Adilabad, Bhadradri Kothagudem, Hanumakonda, Hyderabad, Jagtial, Jangaon, Jayashankar Bhupalpally, Jogulamba Gadwal, Kamareddy, Karimnagar, Khammam, Kumuram Bheem Asifabad, Mahabubabad, Mahabubnagar, Mancherial, Medak, Medchal-Malkajgiri, Mulugu, Nagarkurnool, Nalgonda, Narayanpet, Nirmal, Nizamabad, Peddapalli, Rajanna Sircilla, Rangareddy, Sangareddy, Siddipet, Suryapet, Vikarabad, Wanaparthy, Warangal, Yadadri Bhuvanagiri",
+      "Tripura": "Dhalai, Gomati, Khowai, North Tripura, Sepahijala, South Tripura, Unakoti, West Tripura",
+      "Uttar Pradesh": "Agra, Aligarh, Ambedkar Nagar, Amethi, Amroha, Auraiya, Ayodhya, Azamgarh, Baghpat, Bahraich, Ballia, Balrampur, Banda, Barabanki, Bareilly, Basti, Bhadohi, Bijnor, Budaun, Bulandshahr, Chandauli, Chitrakoot, Deoria, Etah, Etawah, Farrukhabad, Fatehpur, Firozabad, Gautam Buddha Nagar, Ghaziabad, Ghazipur, Gonda, Gorakhpur, Hamirpur, Hapur, Hardoi, Hathras, Jalaun, Jaunpur, Jhansi, Kannauj, Kanpur Dehat, Kanpur Nagar, Kasganj, Kaushambi, Kushinagar, Lakhimpur Kheri, Lalitpur, Lucknow, Maharajganj, Mahoba, Mainpuri, Mathura, Mau, Meerut, Mirzapur, Moradabad, Muzaffarnagar, Pilibhit, Pratapgarh, Prayagraj, Raebareli, Rampur, Saharanpur, Sambhal, Sant Kabir Nagar, Shahjahanpur, Shamli, Shravasti, Siddharthnagar, Sitapur, Sonbhadra, Sultanpur, Unnao, Varanasi",
+      "Uttarakhand": "Almora, Bageshwar, Chamoli, Champawat, Dehradun, Haridwar, Nainital, Pauri Garhwal, Pithoragarh, Rudraprayag, Tehri Garhwal, Udham Singh Nagar, Uttarkashi",
+      "West Bengal": "Alipurduar, Bankura, Birbhum, Cooch Behar, Dakshin Dinajpur, Darjeeling, Hooghly, Howrah, Jalpaiguri, Jhargram, Kalimpong, Kolkata, Malda, Murshidabad, Nadia, North 24 Parganas, Paschim Bardhaman, Paschim Medinipur, Purba Bardhaman, Purba Medinipur, Purulia, South 24 Parganas, Uttar Dinajpur",
+      "Andaman and Nicobar Islands": "Nicobar, North and Middle Andaman, South Andaman",
+      "Chandigarh": "Chandigarh",
+      "Dadra and Nagar Haveli and Daman and Diu": "Dadra and Nagar Haveli, Daman, Diu",
+      "Delhi": "Central Delhi, East Delhi, New Delhi, North Delhi, North East Delhi, North West Delhi, Shahdara, South Delhi, South East Delhi, South West Delhi, West Delhi",
+      "Jammu and Kashmir": "Anantnag, Bandipora, Baramulla, Budgam, Doda, Ganderbal, Jammu, Kathua, Kishtwar, Kulgam, Kupwara, Poonch, Pulwama, Rajouri, Ramban, Reasi, Samba, Shopian, Srinagar, Udhampur",
+      "Ladakh": "Kargil, Leh",
+      "Lakshadweep": "Lakshadweep",
+      "Puducherry": "Karaikal, Mahe, Puducherry, Yanam"
+    },
+    // Options of the district list for a state. A value saved earlier that is not in the list is kept as an extra option.
+    districtOptions: function (state, chosen) {
+      var list = String(stu.DISTRICTS[state] || "").split(", ").filter(Boolean);
+      if (chosen && chosen !== "Other" && list.indexOf(chosen) < 0) list.unshift(chosen);
+      return stu.options(list.concat(["Other"]), "Select", chosen);
+    },
+    // Keeps a district list in step with its state list.
+    linkDistrict: function (stateId, distId) {
+      var st = $(stateId), di = $(distId);
+      if (st && di) st.addEventListener("change", function () { di.innerHTML = stu.districtOptions(st.value, ""); });
+    },
     email: function (phone) { return "s" + phone + "@qualityeducation.in"; },
     // Keeps digits only and drops +91 / 0 prefixes; returns "" unless it is a valid 10-digit Indian mobile number.
     cleanPhone: function (v) {
@@ -87,18 +137,19 @@
           + '<div class="lg-two"><label><span>' + L("login_category", "Category") + '</span><select id="pf-c" required>' + stu.options(stu.CATEGORIES, "Select", p.category) + "</select></label>"
           + '<label><span>' + L("login_gender", "Gender") + '</span><select id="pf-g" required>' + stu.options(stu.GENDERS, "Select", p.gender) + "</select></label></div>"
           + '<div class="lg-two"><label><span>' + L("login_state", "State") + '</span><select id="pf-s" required>' + stu.options(stu.STATES, "Select", p.state) + "</select></label>"
-          + '<label><span>' + L("login_city", "City") + '</span><input id="pf-ci" type="text" maxlength="60" required value="' + Q.esc(p.city || "") + '"></label></div>'
+          + '<label><span>' + L("login_city", "District") + '</span><select id="pf-ci" required>' + stu.districtOptions(p.state, p.city) + "</select></label></div>"
           + '<label><span>' + L("prof_phone", "Mobile number") + '</span><input type="text" class="pf-lock" value="' + Q.esc(p.phone || "") + '" readonly aria-describedby="pf-note"></label>'
           + '<label><span>' + L("login_email", "Mail ID") + '</span><input type="text" class="pf-lock" value="' + Q.esc(p.email || "") + '" readonly aria-describedby="pf-note"></label>'
           + '<p class="pf-note" id="pf-note">' + L("prof_note", "The mobile number and the Mail ID cannot be changed here. To change them, please contact our team.") + "</p>"
           + '<button class="btn" type="submit" id="pf-save">' + L("prof_save", "Save Changes") + '</button><p class="msg" id="pf-msg" role="status"></p></form>';
+        stu.linkDistrict("pf-s", "pf-ci");
         $("pf-g").addEventListener("change", function () { $("pf-pic").innerHTML = stu.avatar($("pf-g").value); });
         $("pf-form").addEventListener("submit", function (e) {
           e.preventDefault();
           var val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); }, btn = $("pf-save");
           var n = { name: val("pf-n"), father: val("pf-f"), category: $("pf-c").value, gender: $("pf-g").value, state: $("pf-s").value, city: val("pf-ci") };
           var bad = n.name.length < 2 ? ["pf-n", "Enter the full name."] : n.father.length < 2 ? ["pf-f", "Enter the father's name."] : !n.category ? ["pf-c", "Select the category."]
-            : !n.gender ? ["pf-g", "Select the gender."] : !n.state ? ["pf-s", "Select the state."] : n.city.length < 2 ? ["pf-ci", "Enter the city."] : null;
+            : !n.gender ? ["pf-g", "Select the gender."] : !n.state ? ["pf-s", "Select the state."] : n.city.length < 2 ? ["pf-ci", "Select the district."] : null;
           if (bad) { $(bad[0]).focus(); return say(bad[1]); }
           btn.classList.add("busy"); btn.disabled = true; say("");
           var end = function () { btn.classList.remove("busy"); btn.disabled = false; };
@@ -127,7 +178,7 @@
       if (!p.category) return ["category", "Select the category."];
       if (!p.gender) return ["gender", "Select the gender."];
       if (!p.state) return ["state", "Select the state."];
-      if (p.city.length < 2) return ["city", "Enter the city."];
+      if (p.city.length < 2) return ["city", "Select the district."];
       if (pass.length < 6) return ["pass", "The password must have at least 6 characters."];
       return null;
     },
@@ -170,7 +221,7 @@
         + '<div class="lg-two"><label><span data-t="login_category">Category</span><select id="up-category" required>' + stu.options(stu.CATEGORIES, "Select") + "</select></label>"
         + '<label><span data-t="login_gender">Gender</span><select id="up-gender" required>' + stu.options(stu.GENDERS, "Select") + "</select></label></div>"
         + '<div class="lg-two"><label><span data-t="login_state">State</span><select id="up-state" autocomplete="address-level1" required>' + stu.options(stu.STATES, "", "Rajasthan") + "</select></label>"
-        + '<label><span data-t="login_city">City</span><input id="up-city" type="text" autocomplete="address-level2" maxlength="60" required></label></div>'
+        + '<label><span data-t="login_city">District</span><select id="up-city" required>' + stu.districtOptions("Rajasthan", "") + "</select></label></div>"
         + '<label><span data-t="login_pass_new">Set password (at least 6 characters)</span><span class="lg-pass"><input id="up-pass" type="password" autocomplete="new-password" minlength="6" maxlength="72" required><button type="button" data-eye="up-pass">Show</button></span></label>'
         + '<button class="btn" type="submit" id="up-btn" data-t="login_btn_up">Create Profile</button><p class="msg" id="up-msg" role="alert"></p></form>'
         + '<p class="lg-links"><a href="#" data-mode="in" data-t="login_to_in">Already have a profile? Login</a></p></div>';
@@ -223,6 +274,7 @@
         }).catch(function (err) { busy(btn, false); say("in-msg", stu.errText(err, "Login failed. Please try again.")); });
       });
 
+      stu.linkDistrict("up-state", "up-city");
       $("up-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var val = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); };

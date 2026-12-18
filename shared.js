@@ -291,7 +291,7 @@
       ["login_category", "Field: category", "Category"],
       ["login_gender", "Field: gender", "Gender"],
       ["login_state", "Field: state", "State"],
-      ["login_city", "Field: city", "City"],
+      ["login_city", "Field: district", "District"],
       ["login_pass", "Field: password (login)", "Password"],
       ["login_pass_new", "Field: password (new profile)", "Set password (at least 6 characters)"],
       ["login_btn_in", "Button: login", "Login"],
