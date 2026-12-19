@@ -220,7 +220,8 @@
       // A scheduled test paper or answer key keeps its button: before the time a click tells when it opens.
       + (t.paper || t.paper_at ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
-      + (t.copy ? btn("copy", T("rc_view_copy"), "main") : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
+      // Once the result is declared the uploaded-copy button goes away: the result page offers the checked copy.
+      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
       + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : t.key || t.key_en || t.key_at ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
