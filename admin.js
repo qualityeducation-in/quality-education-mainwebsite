@@ -947,13 +947,11 @@
     ["model", "Separate model answer for AI checking (PDF, optional). Needed only when the answer keys above should not be used for checking. Students never see this file", "model answer"]];
   function tsPack() { return TS.packs.filter(function (p) { return p.id === TS.pack; })[0]; }
   function tsTest(id) { return TS.tests.filter(function (t) { return t.id === id; })[0]; }
-  // Private files are opened through a short-lived link, in a new tab that is opened right at the click.
+  // Private files open in the viewer page of the website (view.html) in a new tab, so the address bar never shows the storage server.
   function openRasFile(path) {
-    var w = window.open("about:blank", "_blank");
-    sb.storage.from("ras").createSignedUrl(path, 600).then(function (r) {
-      if (r.error || !r.data || !r.data.signedUrl) { if (w) w.close(); return fail(r.error || { message: "The file could not be opened." }); }
-      if (w) w.location.href = r.data.signedUrl; else location.href = r.data.signedUrl;
-    });
+    try { sessionStorage.setItem("qe-view", JSON.stringify({ p: path, who: "a" })); }
+    catch (err) { return fail({ message: "The file could not be opened." }); }
+    if (!window.open("view.html", "_blank")) location.href = "view.html";
   }
   // Returns a message when the file cannot be accepted, else "".
   function rasFileProblem(file, pdfOnly) {

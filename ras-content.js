@@ -321,15 +321,12 @@
   }
 
   // ---------- files ----------
-  // Opens a private file through a link that works for a few minutes.
+  // Opens a private file in the viewer page of the website (view.html), so the address bar never shows the storage server.
   function openFile(path, btn) {
     if (!path) return;
-    if (btn) btn.disabled = true;
-    sb.storage.from("ras").createSignedUrl(path, 900).then(function (r) {
-      if (btn) btn.disabled = false;
-      if (r.error || !r.data || !r.data.signedUrl) return note(stu.errText(r.error, "This file could not be opened. Please try again."));
-      location.href = r.data.signedUrl;
-    }, function (err) { if (btn) btn.disabled = false; note(stu.errText(err, "This file could not be opened. Please try again.")); });
+    try { sessionStorage.setItem("qe-view", JSON.stringify({ p: path, who: "s" })); }
+    catch (err) { return note("This file could not be opened. Please turn off private browsing and try again."); }
+    location.href = "view.html";
   }
   // Answer key: when both the Hindi and the English file exist, the student first chooses the language.
   var keyPop = $("rc-key"), keyTest = null;

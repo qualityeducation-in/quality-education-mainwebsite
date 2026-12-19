@@ -401,3 +401,45 @@
   // [link mein aane wala naam, Website Text ki key jisse section ka naam aata hai]
   Q.DOC_CATS = [["current", "res_main_t"], ["syllabus", "res1"], ["papers", "res2"], ["vacancy", "res3"], ["strategy", "res4"]];
 })();
+
+// Files kept in the storage of the website (PDFs and pictures linked from any page) open in the viewer page view.html,
+// so neither the link nor the address bar shows the storage server.
+(function () {
+  var Q = window.QE;
+  if (!Q || !Q.url || /view\.html$/.test(location.pathname)) return;
+  var base = String(Q.url).replace(/\/+$/, "") + "/storage/v1/object/public/";
+  function fix(a) {
+    var h = a.getAttribute("href");
+    if (!h || h.indexOf(base) !== 0) return;
+    a.setAttribute("data-qe-file", h);
+    a.setAttribute("href", "view.html");
+    a.removeAttribute("download");
+    // Same tab: the viewer reads the file name from this tab, and its Back button returns here.
+    a.removeAttribute("target");
+  }
+  function scan(root) {
+    if (root.nodeType !== 1) return;
+    if (root.tagName === "A") fix(root);
+    var list = root.querySelectorAll ? root.querySelectorAll('a[href^="' + base + '"]') : [];
+    for (var i = 0; i < list.length; i++) fix(list[i]);
+  }
+  function begin() {
+    scan(document.body);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        if (m.type === "attributes") fix(m.target);
+        else for (var i = 0; i < m.addedNodes.length; i++) scan(m.addedNodes[i]);
+      });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+  }
+  if (document.body) begin(); else document.addEventListener("DOMContentLoaded", begin);
+  // The file to show is handed to the viewer just before the link is followed.
+  ["click", "auxclick"].forEach(function (name) {
+    document.addEventListener(name, function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[data-qe-file]") : null;
+      if (!a) return;
+      try { sessionStorage.setItem("qe-view", JSON.stringify({ u: a.getAttribute("data-qe-file") })); }
+      catch (err) { e.preventDefault(); }
+    }, true);
+  });
+})();
