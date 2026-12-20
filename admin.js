@@ -993,12 +993,19 @@
     Promise.all([sb.from("ras_packages").select("*").order("sort"), loadRasMeta()]).then(function (r) {
       if (r[0].error) return fail(r[0].error);
       TS.packs = r[0].data || [];
-      if (!tsPack()) TS.pack = TS.packs.length ? TS.packs[0].id : 0;
-      if (!TS.pack) { TS.tests = []; TS.bad = false; return drawRasTests(); }
-      return sb.from("ras_tests").select("*").eq("package_id", TS.pack).order("sort").then(function (t) {
-        TS.bad = !!t.error; TS.tests = t.data || []; TS.counts = {};
+      // Tests are common: one test can be shown in several packages. TS.pack only filters the list (0 = all tests).
+      if (!tsPack()) TS.pack = 0;
+      return Promise.all([sb.from("ras_tests").select("*").order("sort").order("id"),
+        sb.from("ras_test_packages").select("test_id,package_id").then(function (l) { return l; }, function () { return { error: true }; })]).then(function (both) {
+        var t = both[0], l = both[1];
+        TS.bad = !!t.error; TS.all = t.data || []; TS.counts = {};
+        // TS.links: test id -> package ids. Before update41.sql is run the old single package of a test is used.
+        TS.linkBad = !!(l && l.error); TS.links = {};
+        if (TS.linkBad) TS.all.forEach(function (x) { TS.links[x.id] = x.package_id ? [x.package_id] : []; });
+        else ((l && l.data) || []).forEach(function (x) { (TS.links[x.test_id] = TS.links[x.test_id] || []).push(x.package_id); });
+        TS.tests = TS.pack ? TS.all.filter(function (x) { return (TS.links[x.id] || []).indexOf(TS.pack) > -1; }) : TS.all;
         if (TS.bad || !TS.tests.length) return TS.copiesOf ? loadRasCopies() : drawRasTests();
-        return sb.from("ras_copies").select("*").in("test_id", TS.tests.map(function (x) { return x.id; })).then(function (c) {
+        return sb.from("ras_copies").select("test_id,marks").in("test_id", TS.tests.map(function (x) { return x.id; })).then(function (c) {
           (c.data || []).forEach(function (x) {
             var k = TS.counts[x.test_id] = TS.counts[x.test_id] || { all: 0, done: 0 };
             k.all++; if (x.marks !== null && x.marks !== undefined) k.done++;
@@ -1012,12 +1019,16 @@
     return '<button type="button" class="tgl' + (on ? " on" : "") + '" data-tflip="' + what + '" data-id="' + id + '">' + (on ? yes : no) + "</button>";
   }
   function drawRasTests() {
-    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (p && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add Test</button>' : "") + "</div>";
+    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add Test</button>' : "") + "</div>";
     if (TS.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update21.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
-    if (!p) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. Tests are created inside a package.</p>'; return; }
+    if (!TS.packs.length) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. A test is shown to students through the packages you tick in it.</p>'; return; }
+    var packNames = function (id) {
+      var ids = TS.links[id] || [];
+      return ids.length ? TS.packs.filter(function (x) { return ids.indexOf(x.id) > -1; }).map(function (x) { return '<span class="tpk">' + esc(x.title) + "</span>"; }).join("") : '<span class="tpk none">No package</span>';
+    };
     var rows = TS.tests.map(function (t) {
       var c = TS.counts[t.id] || { all: 0, done: 0 };
-      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
+      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + '</b><div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
         + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + (t.q_text ? '<span class="has">✓ text questions</span>' : "") + (t.key_text ? '<span class="' + (t.key_text_on ? "has" : "") + '">' + (t.key_text_on ? "✓ " : "") + "text answers" + (t.key_text_on ? "" : t.key_text_at ? (new Date(t.key_text_at) <= new Date() ? " (shown since " : " (from ") + esc(fmtDate(t.key_text_at)) + ")" : " (hidden)") + "</span>" : "") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
         + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
@@ -1025,25 +1036,31 @@
         + '<td class="acts"><button class="link" type="button" data-tcopies="' + t.id + '">Copies</button> <button class="link" type="button" data-tedit="' + t.id + '">Edit</button> <button class="link danger" type="button" data-tdel="' + t.id + '">Delete</button></td></tr>';
     }).join("");
     view.innerHTML = head + rasPanel()
-      + '<p class="hint">Tests are created inside a package. A student who has the package sees a <b>Content</b> button on it; the content page shows these tests with Schedule, Test Paper and Upload Paper. '
+      + (TS.linkBad ? '<p class="hint bad"><b>One step is pending.</b> Run update41.sql once in Supabase (SQL Editor), then refresh this page. Until then a test can be shown in one package only.</p>' : "")
+      + '<p class="hint">Tests are common for all packages: create a test once and tick the packages that should show it (Edit > "Show this test in these packages"). The rank list of a test covers the students of all its packages. A student who has a package sees a <b>Content</b> button on it; the content page shows its tests with Schedule, Test Paper and Upload Paper. '
       + "When you <b>close</b> uploads for a test, its Answer Key appears for students. When you turn the <b>result</b> on, students see the rank list and their own checked copy.</p>"
-      + '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Package<select id="ts-pack">' + TS.packs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>"
+      + '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Show tests of<select id="ts-pack"><option value="0">All packages</option>' + TS.packs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>"
       + (TS.edit !== null ? testForm() : "")
       + (rows ? '<div class="scroll"><table><thead><tr><th>Order</th><th>Test</th><th>Last date</th><th>Files</th><th>Answer copies</th><th>Paper upload</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-        : TS.edit === null ? '<p class="hint">No test in this package yet. Use "+ Add Test" at the top.</p>' : "")
-      + '<form class="panel" id="ts-banner-form"><h2>Banner of the content page</h2><div class="fields">'
+        : TS.edit === null ? '<p class="hint">' + (p ? "No test is shown in this package yet. Open a test with Edit and tick this package, or use \"+ Add Test\" at the top." : 'No test yet. Use "+ Add Test" at the top.') + "</p>" : "")
+      // The banner belongs to one package, so it is offered only while the list is filtered to a package.
+      + (!p ? "" : '<form class="panel" id="ts-banner-form"><h2>Banner of the content page</h2><div class="fields">'
       + fieldHtml(["content_banner", "Banner image (shown at the top of this package's content page)", "image", "A wide image, about 1280 × 560, works best. JPG, PNG or WebP. Without a banner, the package photo is shown."], { content_banner: p.content_banner || "" })
-      + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-banner-save">Save Banner</button></div></form>';
+      + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-banner-save">Save Banner</button></div></form>');
   }
   function fmtDay(d) { var x = new Date(String(d).slice(0, 10) + "T00:00:00"); return isNaN(x) ? String(d) : x.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); }
   function testForm() {
-    var t = TS.edit === "new" ? { title: "", upload_last: "", max_marks: 200, sort: (TS.tests.length + 1), upload_on: true, result_on: false, is_active: true } : tsTest(TS.edit);
+    var t = TS.edit === "new" ? { title: "", upload_last: "", max_marks: 200, sort: ((TS.all || TS.tests).length + 1), upload_on: true, result_on: false, is_active: true } : tsTest(TS.edit);
     if (!t) return "";
     return '<form class="panel" id="ts-form"><h2>' + (TS.edit === "new" ? "Add Test" : "Edit Test") + '</h2><div class="fields">'
       + '<label class="full">Test title (e.g. RAS Mains Test 01)<input id="ts-title" maxlength="150" required value="' + esc(t.title) + '"></label>'
       + '<label>Last date for students to upload their paper (shown on the test)<input id="ts-last" type="date" value="' + esc(t.upload_last || "") + '"></label>'
       + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
       + '<label>Display order (lower number first)<input id="ts-sort" type="number" min="0" max="9999" value="' + (t.sort || 0) + '"></label>'
+      + '<div class="full tpick"><b>Show this test in these packages</b><span class="tpick-list">' + TS.packs.map(function (x) {
+          var on = TS.edit === "new" ? x.id === TS.pack : (TS.links[t.id] || []).indexOf(x.id) > -1;
+          return '<label class="check"><input type="checkbox" class="ts-pk" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
+        }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>'
       + '<label class="full">Questions as text (optional). Students read them on the page with a "View Questions" button; no PDF is needed. Write one question per line, for example: Question 1 - ...'
       + '<textarea id="ts-qtext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.q_text || "") + "</textarea></label>"
       + '<label class="full">Answer key as text (optional)<textarea id="ts-ktext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.key_text || "") + "</textarea></label>"
@@ -1074,7 +1091,10 @@
   function saveTest() {
     var btn = $("ts-save"), title = $("ts-title").value.trim();
     if (!title) { $("ts-title").focus(); return flash("Enter the test title.", true); }
-    var row = { package_id: TS.pack, title: title, upload_last: $("ts-last").value || null, max_marks: Math.min(Number($("ts-max").value) || 0, 1000),
+    var pks = Array.prototype.map.call(document.querySelectorAll(".ts-pk:checked"), function (c) { return Number(c.value); });
+    if (!pks.length && !window.confirm("No package is ticked, so students will not see this test. Save it anyway?")) return;
+    // package_id is the old single-package column: it is kept in step for databases where update41.sql is not run yet.
+    var row = { title: title, upload_last: $("ts-last").value || null, max_marks: Math.min(Number($("ts-max").value) || 0, 1000),
       sort: Math.min(Number($("ts-sort").value) || 0, 9999), upload_on: $("ts-upload").checked, result_on: $("ts-result").checked, is_active: $("ts-active").checked };
     // Typed questions and answers are sent only when they are used, so tests keep saving before update30.sql is run.
     var qt = $("ts-qtext").value.replace(/\s+$/, ""), kt = $("ts-ktext").value.replace(/\s+$/, ""), old = TS.edit === "new" ? {} : (tsTest(TS.edit) || {});
@@ -1098,6 +1118,7 @@
       if (pb) return flash(TFILES.filter(function (f) { return f[0] === picked[pi][0]; })[0][1] + ": " + pb, true);
     }
     btn.disabled = true;
+    if (TS.linkBad) { if (pks.length) row.package_id = pks[0]; else if (TS.edit === "new") { btn.disabled = false; return flash("Tick a package for this test.", true); } }
     var stop = function (err) { btn.disabled = false; fail(err); };
     var saved = TS.edit === "new"
       ? sb.from("ras_tests").insert([row]).select().then(function (r) { if (r.error) throw r.error; TS.edit = r.data[0].id; return r.data[0].id; }) // a retry after a failed upload updates this test
@@ -1110,7 +1131,17 @@
       })).then(function () {
         return sb.from("ras_tests").update(paths).eq("id", id).then(function (r) { if (r.error) throw r.error; return id; });
       });
-    }).then(function () { TS.edit = null; flash("Test saved."); loadRasTests(); }).catch(function (err) {
+    }).then(function (id) {
+      // Packages of the test: remove the unticked ones, add the newly ticked ones.
+      if (TS.linkBad) {
+        if (pks.length > 1) flash("The test was saved for the first ticked package only. Run update41.sql in Supabase to show one test in several packages.", true);
+        return id;
+      }
+      var had = TS.links[id] || [], gone = had.filter(function (x) { return pks.indexOf(x) < 0; }), add = pks.filter(function (x) { return had.indexOf(x) < 0; });
+      return Promise.all(gone.map(function (g) { return sb.from("ras_test_packages").delete().eq("test_id", id).eq("package_id", g); }))
+        .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return add.length ? sb.from("ras_test_packages").insert(add.map(function (x) { return { test_id: id, package_id: x }; })) : {}; })
+        .then(function (r) { if (r.error) throw r.error; return id; });
+    }).then(function () { TS.edit = null; if (!(TS.linkBad && pks.length > 1)) flash("Test saved."); loadRasTests(); }).catch(function (err) {
       if (/key_en_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the English answer key: run update26.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/key_text_at/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the scheduled answer key: run update31.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/q_text|key_text/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for text questions: run update30.sql once in Supabase (SQL Editor), then save again.", true); }
@@ -1151,7 +1182,7 @@
     }).join("");
     view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
       + '<p><button class="link" type="button" id="c-back">← All tests of this package</button></p>'
-      + '<div class="panel"><h2>' + esc(t.title) + "</h2><p style=\"color:var(--muted);margin:0 0 12px\">" + esc((tsPack() || {}).title || "") + " · Maximum marks " + (t.max_marks || "not set")
+      + '<div class="panel"><h2>' + esc(t.title) + "</h2><p style=\"color:var(--muted);margin:0 0 12px\">" + esc(TS.packs.filter(function (x) { return (TS.links[t.id] || []).indexOf(x.id) > -1; }).map(function (x) { return x.title; }).join(", ")) + " · Maximum marks " + (t.max_marks || "not set")
       + " · " + TS.copies.length + " copies uploaded, " + done + " checked</p>"
       + '<div class="tools">Paper upload ' + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + " &nbsp; Result " + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden")
       + '<button class="btn sm line" type="button" id="c-csv"' + (TS.copies.length ? "" : " disabled") + '>Download CSV</button> <span id="ai-tools"></span></div></div>'
