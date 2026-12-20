@@ -29,10 +29,29 @@
   function mainTests() { return tests.filter(function (t) { return !isMini(t); }); }
   function miniTests() { return tests.filter(isMini); }
   function backLink(t) { return '<a class="rc-back" href="#' + (isMini(t) ? "mini" : "tests") + '">&#8592; ' + e(T(isMini(t) ? "rc_mini" : "rc_tests")) + "</a>"; }
+  // Preview (ras-content.html?p=<id>&view=1): anyone can see which tests a package has and when; everything else is locked.
+  var preview = false, lockPop = null;
+  var LOCK = '<svg class="rc-lock" viewBox="0 0 24 24" aria-label="Locked" role="img"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>';
+  function buyLink() { return "ras-mains.html?buy=" + encodeURIComponent(pid); }
+  function peekBar() {
+    return preview ? '<div class="rc-peek"><span>' + LOCK + e(T("rc_peek_note")) + '</span><a class="btn sm" href="' + buyLink() + '">' + e(T("rc_lock_buy")) + "</a></div>" : "";
+  }
+  function showLock() {
+    if (!lockPop) {
+      lockPop = document.createElement("dialog");
+      lockPop.className = "ras-pop"; lockPop.setAttribute("aria-labelledby", "rc-lock-title");
+      lockPop.innerHTML = '<button type="button" class="x" aria-label="Close" data-lock-close>✕</button><div class="rc-lock-big">' + LOCK + '</div><h3 id="rc-lock-title">' + e(T("rc_lock_title")) + "</h3>"
+        + '<p class="pk">' + e(pack.title) + "</p><p>" + e(T("rc_lock_text")) + '</p><div class="offer-btns"><a class="btn" href="' + buyLink() + '">' + e(T("rc_lock_buy")) + "</a>"
+        + '<button type="button" class="btn line" data-lock-close>' + e(T("rc_lock_close")) + "</button></div>";
+      document.body.appendChild(lockPop);
+      lockPop.addEventListener("click", function (ev) { if (ev.target === lockPop || ev.target.closest("[data-lock-close]")) lockPop.close(); });
+    }
+    if (lockPop.showModal) lockPop.showModal(); else lockPop.setAttribute("open", "");
+  }
   function homeView() {
     var img = Q.safeLink(pack.banner) || Q.safeLink(pack.image_url);
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
-      + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
+      + '<h1 class="rc-title">' + e(pack.title) + "</h1>" + peekBar()
       + '<div class="rc-tiles">' + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "")
       + '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + mainTests().length + "</small></a>"
       // Mini tests have their own tile, shown when the package has at least one.
@@ -232,16 +251,16 @@
       + (t.paper || t.paper_at ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       // Once the result is declared the uploaded-copy button goes away: the result page offers the checked copy.
-      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : st === "open" ? btn("upload", T("rc_upload"), "main") : "")
+      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : st === "open" && !preview ? btn("upload", T("rc_upload"), "main") : "")
       + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : t.key || t.key_en || t.key_at ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
-    return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
+    return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + (preview ? LOCK : "") + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
   }
   function testsView(mini) {
     var list = mini ? miniTests() : mainTests();
     show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T(mini ? "rc_mini" : "rc_tests")) + "</h1>"
-      + '<p class="rc-note" id="rc-note" hidden></p>'
+      + '<p class="rc-note" id="rc-note" hidden></p>' + peekBar()
       + (list.length ? '<div class="rc-list">' + list.map(testCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_no_tests")) + "</p>"));
   }
   // Typed questions or typed answer key of a test, shown on the page. Line breaks are kept as typed, and a
@@ -384,6 +403,8 @@
     if (b) {
       var id = Number(b.dataset.id), t = tests.filter(function (x) { return x.id === id; })[0];
       if (!t) return;
+      // Preview: every button of a test asks the visitor to buy the package.
+      if (preview) return showLock();
       if (b.dataset.act === "upload") return pickCopy(id);
       if (b.dataset.act === "result") return go("result/" + id);
       if (b.dataset.act === "key") return t.key || t.key_en ? openKey(t, b) : fileWait(t, "key", b);
@@ -414,6 +435,7 @@
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView(false);
     if (h === "mini") return testsView(true);
+    if (preview) return homeView();
     // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
     if (/^dashboard(\/\d+)?$/.test(h)) {
       if (!dashOn) { location.hash = ""; return homeView(); }
@@ -443,9 +465,25 @@
     if (!sb || !pid) return problem(T("rc_not_yours"));
     stu.current().then(function (student) {
       me = student;
-      // Not logged in: the RAS Mains page opens the login popup and then My Packages.
-      if (!me) { location.replace("ras-mains.html#my"); return; }
-      return load().then(function (ok) { if (!ok) return problem(T(expired ? "rc_expired" : "rc_not_yours")); route(); });
+      var wantPreview = /[?&]view=1(&|$)/.test(location.search);
+      var peek = function () {
+        // The preview needs no login. It sends only titles, dates and which buttons exist, never a file or a text.
+        return sb.rpc("ras_preview", { p_package: pid }).then(function (r) {
+          if (r.error || !r.data || !r.data.ok) return problem(T("rc_not_yours"));
+          preview = true; dashOn = false; pack = r.data.package; tests = r.data.tests || [];
+          var back = document.querySelector("header .back");
+          if (back) { back.href = "ras-mains.html"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_peek_back"); }
+          route();
+        });
+      };
+      // Not logged in: the preview opens as it is; the real content sends the visitor to the login on the RAS Mains page.
+      if (!me) { if (wantPreview) return peek(); location.replace("ras-mains.html#my"); return; }
+      // A student who already has the package gets the real content even from a preview link.
+      return load().then(function (ok) {
+        if (ok) return route();
+        if (wantPreview && !expired) return peek();
+        problem(T(expired ? "rc_expired" : "rc_not_yours"));
+      });
     }).catch(function (err) { problem(stu.errText(err, "This page could not be loaded. Please try again.")); });
   }
   // Text of the package pages cannot be selected or copied (form boxes still work as usual).

@@ -1158,3 +1158,16 @@ dialog.acc-pop{width:min(94vw,440px);text-align:left}
 .fb-rate svg.on{fill:#F5A524}
 .fb-card p{margin:0;font-size:.92rem;line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .fb-role{display:block;font-size:.76rem;font-weight:500;line-height:1.3;color:var(--muted)}
+
+/* View Content before buying: third button on the package card, and the locked preview of a package */
+.ras-page .ras-card .c-foot{flex-wrap:wrap}
+.ras-page .c-foot .btns.three{flex:1 1 100%;display:flex;flex-wrap:nowrap;gap:6px}
+.ras-page .c-foot .btns.three .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap;text-decoration:none}
+@media (max-width:360px){.ras-page .c-foot .btns.three .btn{font-size:.78rem;padding-left:4px;padding-right:4px}}
+.rc-lock{width:17px;height:17px;flex:none;fill:none;stroke:#B26A00;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-left:7px}
+.rc-peek{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border:1px solid #F3D9A8;background:#FFF7E8;border-radius:12px;font-size:.88rem;line-height:1.45;color:#7A4A00}
+.rc-peek span{flex:1 1 220px;min-width:0}
+.rc-peek .rc-lock{margin:0 7px 0 0}
+.rc-peek .btn{flex:none;text-decoration:none}
+.rc-lock-big{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 10px;border-radius:50%;background:#FFF1DC}
+.rc-lock-big .rc-lock{width:26px;height:26px;margin:0}

@@ -249,6 +249,9 @@
       // A purchased package needs no offer button.
       var off = document.querySelector('#ras-grid [data-ras-offer="' + b.dataset.rasBuy + '"]');
       if (off) off.remove();
+      // Nor a preview: the Content button opens the real content.
+      var peek = document.querySelector('#ras-grid [data-ras-peek="' + b.dataset.rasBuy + '"]');
+      if (peek) { peek.parentNode.classList.remove("three"); peek.remove(); }
     });
   }
   // "More Offers" popup: a message from the team with a call button and a WhatsApp button. Text and numbers come from the admin.

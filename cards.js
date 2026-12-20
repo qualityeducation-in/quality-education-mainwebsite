@@ -114,7 +114,9 @@
       + (full && x.centres && x.centres.length ? '<button type="button" class="ras-cen" data-ras-centres="' + esc(x.id) + '"><span>' + esc(T("ras_cen_line")) + " <b>"
           + esc(x.centres.map(function (c) { return c.city; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).join(", ")) + "</b></span><small>" + esc(T("ras_cen_view")) + "</small></button>" : "")
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
-      + '<div class="c-foot">' + price + '<span class="btns">'
+      + '<div class="c-foot">' + price + '<span class="btns' + (full && T("ras_peek") ? " three" : "") + '">'
+      // View Content: the tests of the package can be looked at before buying (everything stays locked).
+      + (full && T("ras_peek") ? '<a class="btn sm line ras-peek" data-ras-peek="' + esc(x.id) + '" href="ras-content.html?p=' + encodeURIComponent(x.id) + '&view=1">' + esc(T("ras_peek")) + "</a>" : "")
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"
         : x.expired ? '<span class="ras-over">' + esc(T("ras_closed")) + "</span>"
         // A free package has one button; it uses the same login and "already mine" handling as Buy Now.
