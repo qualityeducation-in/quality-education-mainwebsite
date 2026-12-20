@@ -55,10 +55,37 @@
   // Packages the logged-in student already has (assigned by an admin). Their Buy Now button becomes a "Purchased" label.
   function isOwned(id) { return owned.indexOf(Number(id)) > -1; }
   // "My Packages" shows only the packages of the logged-in student; the normal view shows every package.
+  // My Packages: one compact row per package with the purchase date, the Content button and the days left.
+  var DAY = 86400000;
+  function istDay(v) {
+    // Calendar day in India as a UTC timestamp, from a date ("2026-12-10") or a time.
+    if (!v) return null;
+    var s = /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : new Date(v).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    var p = s.split("-").map(Number);
+    return p.length === 3 && !isNaN(p[0]) ? Date.UTC(p[0], p[1] - 1, p[2]) : null;
+  }
+  function dayText(ms) { return new Date(ms).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }); }
+  function myRow(x) {
+    var e = Q.esc, got = istDay(x.assigned_at), end = istDay(x.valid_till), today = istDay(new Date());
+    var img = Q.safeLink(x.image_url), days = "";
+    if (x.expired) days = '<span class="my-days over">' + e(T("ras_my_expired")) + "</span>";
+    else if (end !== null) {
+      var left = Math.max(0, Math.round((end - today) / DAY)), total = got !== null ? Math.max(left, Math.round((end - got) / DAY)) : 0;
+      days = '<span class="my-days">' + e(T("ras_my_days")) + " " + left + (total ? "/" + total : "") + "</span>";
+    }
+    return '<article class="my-row' + (x.expired ? " over" : "") + '">'
+      + '<span class="my-tag' + (x.free ? " free" : "") + '">' + e(T(x.free ? "ras_my_free" : "ras_my_paid")) + "</span>"
+      + '<span class="my-pic">' + (img ? '<img src="' + e(img) + '" alt="" loading="lazy">' : "") + "</span>"
+      + '<h3 class="my-title">' + e(x.title) + "</h3>"
+      + '<a class="btn sm my-open" href="ras-content.html?p=' + encodeURIComponent(x.id) + '">' + e(T("ras_content")) + "</a>"
+      + '<p class="my-got">' + (got !== null ? e(T("ras_my_bought")) + " " + e(dayText(got)) : "") + "</p>"
+      + days + "</article>";
+  }
   function drawGrid() {
     var list = mine ? myPacks : packs;
     $("ras-head").hidden = mine; $("ras-my-head").hidden = !mine;
-    $("ras-grid").innerHTML = list.map(function (x) { return Q.rasCardHtml(x, true); }).join("")
+    $("ras-grid").classList.toggle("mine", mine && list.length > 0);
+    $("ras-grid").innerHTML = list.map(function (x) { return mine ? myRow(x) : Q.rasCardHtml(x, true); }).join("")
       || '<div class="ras-none"><p>' + Q.esc(T(mine ? "ras_my_empty" : "ras_empty")) + "</p>" + (mine ? '<button type="button" class="btn" id="ras-all">' + Q.esc(T("ras_my_all")) + "</button>" : "") + "</div>";
     document.querySelectorAll("#ras-grid [data-ras-buy]").forEach(function (b) {
       if (!isOwned(b.dataset.rasBuy)) return;
