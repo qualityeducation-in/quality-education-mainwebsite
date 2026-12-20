@@ -228,6 +228,7 @@
       ["ras_closed_text", "Page text while the page is disabled", "The RAS Mains Test Series will be available here soon. Please check again later.", true]]],
     ["RAS Mains package content (tests, copy upload, result)", [
       ["rc_tests", "Tile and heading: tests", "Tests"],
+      ["rc_mini", "Tile and heading: mini tests", "Mini Tests"],
       ["rc_dash", "Tile: dashboard", "Dashboard"],
       ["rc_dash_title", "Dashboard: heading", "My Performance"],
       ["rc_dash_hello", "Dashboard: word before the student's name", "Welcome,"],

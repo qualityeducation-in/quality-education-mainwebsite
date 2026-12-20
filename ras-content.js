@@ -24,12 +24,19 @@
   var ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg>';
 
   // ---------- views ----------
+  // Tests come in two lists: the main tests and the mini tests. Both work the same way.
+  function isMini(t) { return !!t && t.kind === "mini"; }
+  function mainTests() { return tests.filter(function (t) { return !isMini(t); }); }
+  function miniTests() { return tests.filter(isMini); }
+  function backLink(t) { return '<a class="rc-back" href="#' + (isMini(t) ? "mini" : "tests") + '">&#8592; ' + e(T(isMini(t) ? "rc_mini" : "rc_tests")) + "</a>"; }
   function homeView() {
     var img = Q.safeLink(pack.banner) || Q.safeLink(pack.image_url);
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>"
       + '<div class="rc-tiles">' + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "")
-      + '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + tests.length + "</small></a></div>");
+      + '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + mainTests().length + "</small></a>"
+      // Mini tests have their own tile, shown when the package has at least one.
+      + (miniTests().length ? '<a class="rc-tile mini" href="#mini">' + ICON + "<b>" + e(T("rc_mini")) + "</b><small>" + miniTests().length + "</small></a>" : "") + "</div>");
   }
   // ---------------- Dashboard: My Performance, Improvement Plan, Score Trend ----------------
   var DASH_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';
@@ -227,10 +234,11 @@
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
   }
-  function testsView() {
-    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T("rc_tests")) + "</h1>"
+  function testsView(mini) {
+    var list = mini ? miniTests() : mainTests();
+    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T(mini ? "rc_mini" : "rc_tests")) + "</h1>"
       + '<p class="rc-note" id="rc-note" hidden></p>'
-      + (tests.length ? '<div class="rc-list">' + tests.map(testCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_no_tests")) + "</p>"));
+      + (list.length ? '<div class="rc-list">' + list.map(testCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_no_tests")) + "</p>"));
   }
   // Typed questions or typed answer key of a test, shown on the page. Line breaks are kept as typed, and a
   // leading "Question 1 -" / "Answer 1 -" (also Q, Ans, प्रश्न, उत्तर) is shown in bold.
@@ -242,8 +250,8 @@
   }
   function textView(id, isKey) {
     var t = tests.filter(function (x) { return x.id === id; })[0], text = t && (isKey ? t.key_text : t.q_text);
-    if (!text) return go("tests");
-    show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(t.title) + "</h1>"
+    if (!text) return go(isMini(t) ? "mini" : "tests");
+    show(backLink(t) + '<h1 class="rc-title">' + e(t.title) + "</h1>"
       + '<p class="rc-sub">' + e(T(isKey ? "rc_key" : "rc_questions_head")) + "</p>"
       + '<div class="rc-text">' + richText(text) + "</div>"
       + '<p class="rc-textbtns">' + (isKey ? (t.q_text ? '<a class="btn sm line" href="#q/' + id + '">' + e(T("rc_questions")) + "</a>" : "")
@@ -292,20 +300,20 @@
   var DL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
   function resultView(id) {
     var t = tests.filter(function (x) { return x.id === id; })[0];
-    if (!t || !t.result_on) return go("tests");
-    show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(t.title) + '</h1><p class="load-note">Loading…</p>');
+    if (!t || !t.result_on) return go(isMini(t) ? "mini" : "tests");
+    show(backLink(t) + '<h1 class="rc-title">' + e(t.title) + '</h1><p class="load-note">Loading…</p>');
     sb.rpc("ras_test_result", { p_test: id }).then(function (r) {
       var d = r.data;
-      if (r.error || !d || !d.ok) return show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><p class="load-note">' + e(stu.errText(r.error, "The result could not be loaded.")) + "</p>");
+      if (r.error || !d || !d.ok) return show(backLink(t) + '<p class="load-note">' + e(stu.errText(r.error, "The result could not be loaded.")) + "</p>");
       var mine = d.me, max = Number(d.max_marks) || 0, topCopies = d.rows.some(function (x) { return !!x.copy; });
       var box = mine
         ? '<div class="rc-mine"><div><small>' + e(T("rc_my_marks")) + "</small><b>" + marks(mine.marks) + (max ? "<i> / " + max + "</i>" : "") + "</b></div>"
           + "<div><small>" + e(T("rc_my_rank")) + "</small><b>" + mine.rank + "<i> / " + d.rows.length + "</i></b></div></div>"
           + (mine.remark ? '<p class="rc-remark">' + e(mine.remark) + "</p>" : "")
-          + (dashOn ? '<a class="btn rc-godash" href="#dashboard/' + id + '">' + DASH_ICON + "<span>" + e(T("rc_dash_open")) + "</span></a>" : "")
+          + (dashOn && !isMini(t) ? '<a class="btn rc-godash" href="#dashboard/' + id + '">' + DASH_ICON + "<span>" + e(T("rc_dash_open")) + "</span></a>" : "")
           + (mine.checked ? '<button type="button" class="btn rc-copy" data-file="' + e(mine.checked) + '">' + e(T("rc_checked")) + "</button>" : "")
         : '<p class="rc-pending">' + e(T(d.uploaded ? "rc_pending" : "rc_not_uploaded")) + "</p>";
-      show('<a class="rc-back" href="#tests">&#8592; ' + e(T("rc_tests")) + '</a><h1 class="rc-title">' + e(d.title) + "</h1>" + box
+      show(backLink(t) + '<h1 class="rc-title">' + e(d.title) + "</h1>" + box
         + '<p class="rc-note" id="rc-note" hidden></p>'
         + "<h2 class=\"rc-sub\">" + e(T("rc_rank_title")) + "</h2>"
         + (d.rows.length
@@ -400,7 +408,8 @@
     if (!pack) return;
     var h = location.hash.replace(/^#/, "");
     document.title = pack.title + " | " + T("brand_name");
-    if (h === "tests") return testsView();
+    if (h === "tests") return testsView(false);
+    if (h === "mini") return testsView(true);
     // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
     if (/^dashboard(\/\d+)?$/.test(h)) {
       if (!dashOn) { location.hash = ""; return homeView(); }
