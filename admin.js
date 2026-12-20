@@ -1037,6 +1037,15 @@
       });
     });
   }
+  // What students see for uploads right now (same rule as the database): while the switch is Open,
+  // uploads start when the test paper goes live and end after the last date.
+  function upNote(t) {
+    if (!t.upload_on) return "";
+    var today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    if (t.paper_at && new Date(t.paper_at) > new Date()) return '<small class="upnote">starts with the paper</small>';
+    if (t.upload_last && String(t.upload_last).slice(0, 10) < today) return '<small class="upnote end">ended on the last date</small>';
+    return "";
+  }
   function onOff(on, id, what, yes, no) {
     return '<button type="button" class="tgl' + (on ? " on" : "") + '" data-tflip="' + what + '" data-id="' + id + '">' + (on ? yes : no) + "</button>";
   }
@@ -1053,7 +1062,7 @@
       return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + '</b><div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
         + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + (t.q_text ? '<span class="has">✓ text questions</span>' : "") + (t.key_text ? '<span class="' + (t.key_text_on ? "has" : "") + '">' + (t.key_text_on ? "✓ " : "") + "text answers" + (t.key_text_on ? "" : t.key_text_at ? (new Date(t.key_text_at) <= new Date() ? " (shown since " : " (from ") + esc(fmtDate(t.key_text_at)) + ")" : " (hidden)") + "</span>" : "") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
-        + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
+        + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + upNote(t) + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
         + "<td>" + (t.is_active ? '<span class="live">Live</span>' : '<span class="hid">Hidden</span>') + "</td>"
         + '<td class="acts"><button class="link" type="button" data-tcopies="' + t.id + '">Copies</button> <button class="link" type="button" data-tedit="' + t.id + '">Edit</button> <button class="link danger" type="button" data-tdel="' + t.id + '">Delete</button></td></tr>';
     }).join("");

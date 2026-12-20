@@ -315,6 +315,7 @@
       ["rc_result", "Test button: result", "Result"],
       ["rc_last", "Test: text before the last date", "Last date to upload your paper:"],
       ["rc_closed", "Test: text when uploads are closed", "Paper upload is closed for this test."],
+      ["rc_starts", "Test: text before the date and time of a test paper that is not live yet", "Test paper will be live on"],
       ["rc_uploaded", "Test: text before the date of the student's upload", "Your paper was uploaded on"],
       ["rc_soon", "Test: text when nothing is available yet", "Details will be available soon."],
       ["rc_no_tests", "Tests: text when no test has been added", "No test has been added yet."],

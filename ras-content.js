@@ -218,9 +218,13 @@
   }
   function testCard(t) {
     var up = t.copy_at ? '<p class="rc-done">✓ ' + e(T("rc_uploaded")) + " " + e(fmtDate(t.copy_at)) + "</p>" : "";
-    var line = t.upload_on
+    // upload_state: "soon" (the test has not started), "open" or "closed". Older databases send only upload_on.
+    var st = t.upload_state || (t.upload_on ? "open" : "closed");
+    var line = st === "open"
       ? (t.upload_last ? '<p class="rc-last">' + e(T("rc_last")) + " <b>" + e(fmtDate(t.upload_last)) + "</b></p>" : "")
-      : '<p class="rc-last">' + e(T("rc_closed")) + "</p>";
+      : st === "soon"
+        ? (t.paper_at ? '<p class="rc-last">' + e(T("rc_starts")) + " <b>" + e(whenText(t.paper_at)) + "</b></p>" : "")
+        : '<p class="rc-last">' + e(T("rc_closed")) + "</p>";
     var btn = function (act, label, cls) { return '<button type="button" class="rc-btn' + (cls ? " " + cls : "") + '" data-act="' + act + '" data-id="' + t.id + '">' + e(label) + "</button>"; };
     var btns = (t.schedule ? btn("schedule", T("rc_schedule")) : "")
       + (t.q_text ? btn("qtext", T("rc_questions"), "main") : "")
@@ -228,7 +232,7 @@
       + (t.paper || t.paper_at ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       // Once the result is declared the uploaded-copy button goes away: the result page offers the checked copy.
-      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : t.upload_on ? btn("upload", T("rc_upload"), "main") : "")
+      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : st === "open" ? btn("upload", T("rc_upload"), "main") : "")
       + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : t.key || t.key_en || t.key_at ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
     return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + "</h3>" + line + up

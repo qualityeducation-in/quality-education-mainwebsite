@@ -559,3 +559,5 @@ label.check input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 .tpk.none{background:#FDECEC;color:#B42318}
 .tpick{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#FAFBFF}
 .tpick-list{display:grid;gap:8px}
+.upnote{display:block;margin-top:4px;font-size:.72rem;font-weight:600;color:#3346A8;white-space:nowrap}
+.upnote.end{color:#B42318}
