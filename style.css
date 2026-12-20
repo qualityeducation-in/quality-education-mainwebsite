@@ -1089,3 +1089,71 @@ dialog.ras-cen-pop{width:min(94vw,460px);max-height:90vh;max-height:90dvh;overfl
 
 /* Mini tests tile on the package page */
 .rc-tile.mini .i{background:#EAF7EF;color:#15803D}
+
+/* Account menu of a student and the purchase history */
+dialog.acc-pop{width:min(94vw,440px);text-align:left}
+.acc-pop .lg-pop-head{gap:8px;position:sticky;top:-18px;z-index:2;background:#fff;margin:-18px -20px 4px;padding:14px 20px 10px;border-radius:16px 16px 0 0}
+@media (max-width:560px){.acc-pop .lg-pop-head{top:-16px;margin:-16px -14px 4px;padding:14px 14px 10px}}
+.acc-pop .lg-pop-head h3{flex:1}
+.acc-back{flex:none;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;padding:0}
+.acc-pop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.acc-me{display:flex;align-items:center;gap:12px;margin:10px 0 8px;padding:12px;background:var(--bg);border-radius:12px}
+.acc-me .pic{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none}
+.acc-me .pic svg{width:100%;height:100%;stroke:none}
+.acc-me span{display:grid;min-width:0}
+.acc-me small{color:var(--muted)}
+.acc-list{display:grid}
+.acc-item{display:flex;align-items:center;gap:14px;width:100%;padding:13px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;font-weight:600;font-size:.98rem;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer;border-radius:8px}
+.acc-item:last-child{border-bottom:0}
+.acc-item:hover,.acc-item:focus-visible{background:var(--bg);outline:none}
+.acc-item svg{color:#6B7391;width:22px;height:22px}
+.acc-text{white-space:pre-line;font-size:.92rem;line-height:1.6;color:var(--ink);margin:10px 0 4px;overflow-wrap:anywhere}
+.acc-ways{display:grid;gap:10px;margin:14px 0 4px}
+.acc-ways .btn{text-align:center;text-decoration:none}
+.acc-load{color:var(--muted);margin:16px 0;text-align:center}
+.buy{border:1.5px solid #D5DAE6;border-radius:14px;padding:12px;margin:12px 0 0;display:grid;gap:10px}
+.buy-top{display:flex;align-items:center;gap:10px}
+.buy-top span{display:grid}
+.buy-top small{color:var(--muted);font-size:.82rem}
+.buy-ok{width:38px;height:38px;border-radius:11px;background:#22C55E;color:#fff;place-items:center;flex:none}
+.buy-ok svg{stroke-width:3}
+.buy-pack{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.buy-pack .my-pic{width:92px;flex:none}
+.buy-pack div{display:grid;gap:1px;min-width:0}
+.buy-pack b{font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
+.buy-pack small{font-size:.8rem;font-weight:600}
+.buy-pack small.g{color:#15803D}.buy-pack small.r{color:#B91C1C}
+.buy-pay{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.buy-pay span:first-child{display:grid}
+.buy-pay small{color:var(--muted);font-size:.78rem}
+.buy-pay b{font-size:1.15rem;color:#15803D}
+.buy-pay i{font-style:normal;font-size:.78rem;color:var(--muted)}
+.buy-id{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+.buy-id span{display:grid;min-width:0}
+.buy-id small{color:var(--muted);font-size:.78rem}
+.buy-id b{font-size:.88rem;font-weight:600;overflow-wrap:anywhere}
+.buy-copy{flex:none;border:0;background:transparent;color:#6B7391;padding:6px;border-radius:8px;cursor:pointer}
+.buy-copy:hover{background:var(--bg)}
+.buy-copy.done{color:#15803D}
+
+/* Feedback: star picker in the account menu and the published feedback at the end of the RAS Mains page */
+.fb-stars{display:flex;gap:6px;justify-content:center;margin:10px 0 12px}
+.fb-stars label{display:block;cursor:pointer;padding:2px}
+.fb-stars input{position:absolute;opacity:0;width:1px;height:1px;padding:0;border:0}
+.fb-stars svg{display:block;width:38px;height:38px;fill:#E3E7F0;stroke:#C9CED8;stroke-width:1;stroke-linejoin:round}
+.fb-stars label.on svg{fill:#F5A524;stroke:#E08E00}
+.fb-stars input:focus-visible+svg{outline:3px solid var(--sky);outline-offset:2px;border-radius:6px}
+.fb-stars .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fb-box{display:grid;gap:6px;margin:0 0 12px;text-align:left}
+.fb-box textarea{resize:vertical;min-height:110px;line-height:1.5}
+.ras-fb{margin-top:44px}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.fb-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left}
+.fb-who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.fb-who .pic{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden}
+.fb-who .pic svg{display:block;width:100%;height:100%}
+.fb-who b{display:block;font-size:.95rem}
+.fb-rate{display:flex;gap:1px;margin-top:2px}
+.fb-rate svg{width:15px;height:15px;fill:#E3E7F0}
+.fb-rate svg.on{fill:#F5A524}
+.fb-card p{margin:0;font-size:.92rem;line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}

@@ -81,6 +81,158 @@
       + '<p class="my-got">' + (got !== null ? e(T("ras_my_bought")) + " " + e(dayText(got)) : "") + "</p>"
       + days + "</article>";
   }
+
+  // Account menu: opens from the profile picture. Profile, purchase history, contact, help, policies, feedback, logout.
+  var accPop = null;
+  var ACC_ICON = {
+    prof: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.300 3.600-6 8-6s8 2.700 8 6",
+    buy: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
+    call: "M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+    help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 1-1 1.700M12 17h.010",
+    lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
+    doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
+    star: "M12 3.500l2.600 5.300 5.900.900-4.300 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800L3.500 9.700l5.900-.900z",
+    out: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
+    back: "M15 5l-7 7 7 7", copy: "M9 9h10v11H9zM5 15V4h10", ok: "M5 12.500l4.500 4.500L19 7.500"
+  };
+  // Every view of the account menu starts at its top.
+  function accSet(html) { accPop.innerHTML = html; accPop.scrollTop = 0; }
+  function accIcon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ACC_ICON[k] + '"/></svg>'; }
+  function accHead(title, back) {
+    return '<div class="lg-pop-head">' + (back ? '<button type="button" class="acc-back" data-acc="menu" aria-label="Back">' + accIcon("back") + "</button>" : "")
+      + '<h3 id="acc-title">' + Q.esc(title) + '</h3><button type="button" class="x" aria-label="Close" data-acc="close">✕</button></div>';
+  }
+  function accMenu() {
+    var e = Q.esc;
+    var item = function (k, icon, label, link) {
+      return (link ? '<a class="acc-item" href="' + e(link) + '" target="_blank" rel="noopener">' : '<button type="button" class="acc-item" data-acc="' + k + '">')
+        + accIcon(icon) + "<span>" + e(label) + "</span>" + (link ? "</a>" : "</button>");
+    };
+    accPop.innerHTML = accHead(T("acc_title"), false)
+      + '<div class="acc-me"><span class="pic">' + Q.stu.avatar(me.gender) + "</span><span><b>" + e(me.name || "Student") + "</b><small>" + e(me.phone || "") + "</small></span></div>"
+      + '<div class="acc-list" role="list">' + item("profile", "prof", T("prof_title")) + item("buys", "buy", T("acc_buys")) + item("contact", "call", T("acc_contact"))
+      + item("help", "help", T("acc_help")) + item("privacy", "lock", T("acc_privacy")) + item("terms", "doc", T("acc_terms"))
+      + item("feedback", "star", T("acc_feedback")) + item("logout", "out", T("login_out")) + "</div>";
+    accPop.scrollTop = 0;
+  }
+  function accText(title, text) {
+    accSet(accHead(title, true) + '<div class="acc-text">' + Q.esc(text) + "</div>");
+  }
+  function accContact(title, intro) {
+    var s = Q.SET || {}, wa = tenDigits(T("ras_offer_wa_no")) || tenDigits(s.ras_wa) || tenDigits(s.phone), call = tenDigits(T("ras_offer_call_no")) || tenDigits(s.phone) || wa;
+    var mail = String(s.email || "").trim(), e = Q.esc;
+    accPop.innerHTML = accHead(title, true) + (intro ? '<div class="acc-text">' + e(intro) + "</div>" : "")
+      + '<div class="acc-ways">'
+      + (call ? '<a class="btn" href="tel:+91' + e(call) + '">' + e(T("acc_call")) + " " + e(call) + "</a>" : "")
+      + (wa ? '<a class="btn line" target="_blank" rel="noopener" href="https://wa.me/91' + e(wa) + "?text=" + encodeURIComponent("Hello, I need help. Name: " + (me.name || "") + ", Mobile: " + (me.phone || "")) + '">' + e(T("acc_wa")) + "</a>" : "")
+      + (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) ? '<a class="btn line" href="mailto:' + e(mail) + '">' + e(mail) + "</a>" : "")
+      + (!call && !wa ? "<p>" + e(T("acc_no_contact")) + "</p>" : "") + "</div>";
+    accPop.scrollTop = 0;
+  }
+  function accBuys() {
+    var e = Q.esc;
+    accSet(accHead(T("acc_buys"), true) + '<p class="acc-load">Loading…</p>');
+    Q.stu.sb.rpc("student_purchases").then(function (r) {
+      // Before update43.sql is run the list is built from My Packages (without amount and payment details).
+      var list = !r.error && Array.isArray(r.data) ? r.data : myPacks.map(function (p) { return { package_id: p.id, title: p.title, image_url: p.image_url, free: p.free, added_at: p.assigned_at, valid_till: p.valid_till, expired: p.expired }; });
+      var today = istDay(new Date());
+      accPop.innerHTML = accHead(T("acc_buys"), true) + (list.length ? list.map(function (x) {
+        var got = istDay(x.added_at), end = istDay(x.valid_till), img = Q.safeLink(x.image_url), days = "";
+        if (x.expired) days = '<span class="my-days over">' + e(T("ras_my_expired")) + "</span>";
+        else if (end !== null) { var left = Math.max(0, Math.round((end - today) / DAY)), total = got !== null ? Math.max(left, Math.round((end - got) / DAY)) : 0; days = '<span class="my-days">' + e(T("ras_my_days")) + " " + left + (total ? "/" + total : "") + "</span>"; }
+        var how = x.free ? T("acc_how_free") : x.payment_id ? T("acc_how_online") : T("acc_how_team");
+        var line = function (label, val) { return val ? '<div class="buy-id"><span><small>' + e(label) + "</small><b>" + e(val) + '</b></span><button type="button" class="buy-copy" data-acc-copy="' + e(val) + '" aria-label="Copy ' + e(label) + '">' + accIcon("copy") + "</button></div>" : ""; };
+        return '<article class="buy"><div class="buy-top"><span class="buy-ok">' + accIcon("ok") + "</span><span><b>" + e(T("acc_invoice")) + " #" + e(x.invoice || x.package_id) + "</b><small>" + (got !== null ? e(T("acc_added")) + " " + e(dayText(got)) : "") + "</small></span></div>"
+          + '<div class="buy-pack"><span class="my-pic">' + (img ? '<img src="' + e(img) + '" alt="" loading="lazy">' : "RAS Mains") + "</span><div><b>" + e(x.title) + "</b>"
+          + (got !== null ? '<small class="g">' + e(T("acc_added")) + " " + e(dayText(got)) + "</small>" : "")
+          + (end !== null ? '<small class="r">' + e(T("acc_expires")) + " " + e(dayText(end)) + "</small>" : "") + "</div></div>"
+          + '<div class="buy-pay"><span><small>' + e(T("acc_paid")) + "</small><b>" + (x.free ? e(T("ras_my_free")) : x.amount > 0 ? e(Q.inr(x.amount)) : "—") + "</b><i>" + e(how) + "</i></span>" + days + "</div>"
+          + line(T("acc_txn"), x.payment_id) + line(T("acc_order"), x.order_id) + "</article>";
+      }).join("") : '<p class="acc-load">' + e(T("ras_my_empty")) + "</p>");
+      accPop.scrollTop = 0;
+    });
+  }
+  // Feedback: stars and a few lines. The team reads it in the admin panel and decides whether it is shown on this page.
+  var STAR = "M12 3.500l2.600 5.300 5.900.900-4.300 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800L3.500 9.700l5.900-.900z";
+  function starsHtml(n) {
+    var h = "";
+    for (var i = 1; i <= 5; i++) h += '<svg viewBox="0 0 24 24" class="' + (i <= n ? "on" : "") + '" aria-hidden="true"><path d="' + STAR + '"/></svg>';
+    return h;
+  }
+  function accFeedback() {
+    var e = Q.esc;
+    accSet(accHead(T("acc_feedback"), true) + '<p class="acc-load">Loading…</p>');
+    Q.stu.sb.rpc("ras_feedback_mine").then(function (r) { return r.error ? null : r.data; }, function () { return null; }).then(function (old) {
+      var rating = old && old.rating ? Number(old.rating) : 0;
+      var pick = "";
+      for (var i = 1; i <= 5; i++) pick += '<label><input type="radio" name="fb-rate" value="' + i + '"' + (i === rating ? " checked" : "") + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR + '"/></svg><span class="sr">' + i + " star</span></label>";
+      accSet(accHead(T("acc_feedback"), true)
+        + '<p class="acc-text">' + e(T("acc_fb_intro")) + "</p>"
+        + '<div class="fb-stars" id="fb-stars" role="radiogroup" aria-label="' + e(T("acc_fb_rate")) + '">' + pick + "</div>"
+        + '<label class="fb-box"><span>' + e(T("acc_fb_label")) + '</span><textarea id="fb-text" rows="5" maxlength="500">' + e(old && old.body ? old.body : "") + "</textarea></label>"
+        + '<button type="button" class="btn" data-acc="fb-send">' + e(T(old && old.body ? "acc_fb_update" : "acc_fb_send")) + '</button><p class="msg" id="fb-msg" role="status"></p>');
+      var paint = function () {
+        var v = Number((accPop.querySelector('input[name="fb-rate"]:checked') || {}).value || 0);
+        [].forEach.call(accPop.querySelectorAll("#fb-stars label"), function (l, i) { l.classList.toggle("on", i < v); });
+      };
+      accPop.querySelector("#fb-stars").addEventListener("change", paint); paint();
+    });
+  }
+  function fbSend(btn) {
+    var msg = $("fb-msg"), say = function (t, ok) { msg.textContent = t; msg.style.color = ok ? "#0B6B3A" : "#B42318"; };
+    var rate = Number((accPop.querySelector('input[name="fb-rate"]:checked') || {}).value || 0), text = $("fb-text").value.replace(/\s+/g, " ").trim();
+    if (!rate) return say(T("acc_fb_need_rate"));
+    if (text.length < 10) { $("fb-text").focus(); return say(T("acc_fb_need_text")); }
+    btn.disabled = true; say("");
+    Q.stu.sb.rpc("ras_feedback_send", { p_rating: rate, p_body: text }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) return say(/ras_feedback|schema cache|does not exist/i.test(r.error.message || "") ? T("acc_fb_setup") : Q.stu.errText(r.error, "Your feedback could not be sent. Please try again."));
+      say(T("acc_fb_done"), true);
+    }, function (err) { btn.disabled = false; say(Q.stu.errText(err, "Your feedback could not be sent. Please try again.")); });
+  }
+  // Published feedback at the end of the page (only what the team has published).
+  function drawFeedback(list) {
+    var box = $("ras-fb");
+    if (!box) return;
+    list = Array.isArray(list) ? list : [];
+    box.hidden = !list.length;
+    if (!list.length) return;
+    var e = Q.esc;
+    box.innerHTML = '<div class="title"><p>' + e(T("ras_page_eyebrow")) + "</p><h2>" + e(T("ras_fb_title")) + '</h2></div><div class="fb-grid">' + list.map(function (x) {
+      return '<article class="fb-card"><div class="fb-who"><span class="pic">' + Q.stu.avatar(x.gender) + "</span><span><b>" + e(x.name) + '</b><span class="fb-rate" aria-label="' + e(x.rating) + ' out of 5">' + starsHtml(Number(x.rating) || 0) + "</span></span></div><p>" + e(x.body) + "</p></article>";
+    }).join("") + "</div>";
+  }
+  function openAccount() {
+    if (!me) return;
+    if (!accPop) {
+      accPop = document.createElement("dialog");
+      accPop.id = "ras-acc"; accPop.className = "lg-pop acc-pop"; accPop.setAttribute("aria-labelledby", "acc-title");
+      document.body.appendChild(accPop);
+      accPop.addEventListener("click", function (ev) {
+        if (ev.target === accPop) return closePop(accPop);
+        var cp = ev.target.closest("[data-acc-copy]");
+        if (cp) {
+          var done = function () { cp.classList.add("done"); setTimeout(function () { cp.classList.remove("done"); }, 1200); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cp.dataset.accCopy).then(done, function () {});
+          return;
+        }
+        var b = ev.target.closest("[data-acc]"), k = b && b.dataset.acc;
+        if (!k) return;
+        if (k === "close") return closePop(accPop);
+        if (k === "menu") return accMenu();
+        if (k === "profile") { closePop(accPop); return Q.stu.openProfile(function (p) { if (me) { me.name = p.name; me.gender = p.gender; drawAcct(); } }); }
+        if (k === "buys") return accBuys();
+        if (k === "contact") return accContact(T("acc_contact"), T("acc_contact_text"));
+        if (k === "help") return accContact(T("acc_help"), T("acc_help_text"));
+        if (k === "privacy") return accText(T("acc_privacy"), T("acc_privacy_text"));
+        if (k === "terms") return accText(T("acc_terms"), T("acc_terms_text"));
+        if (k === "feedback") return accFeedback();
+        if (k === "fb-send") return fbSend(b);
+        if (k === "logout") { closePop(accPop); return $("ras-out").click(); }
+      });
+    }
+    accMenu(); openPop(accPop);
+  }
   function drawGrid() {
     var list = mine ? myPacks : packs;
     $("ras-head").hidden = mine; $("ras-my-head").hidden = !mine;
@@ -337,7 +489,7 @@
     // Home in the header: from My Packages it goes back to the list of all packages; from that list it opens the main website.
     if (mine && e.target.closest("#ras-home")) { e.preventDefault(); setMine(false); return window.scrollTo({ top: 0 }); }
     if (e.target.closest("#ras-in")) return openLogin(null);
-    if (e.target.closest("#ras-prof")) return Q.stu.openProfile(function (p) { if (me) { me.name = p.name; me.gender = p.gender; drawAcct(); } });
+    if (e.target.closest("#ras-prof")) return openAccount();
     if (e.target.closest("#ras-my")) return setMine(!mine);
     if (e.target.closest("#ras-all")) return setMine(false);
     if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search); drawAcct(); loadOwned(); });
@@ -363,6 +515,7 @@
 
   if (!sb) return closed();
   // The centres are optional: before update39.sql is run this answer is an error and the page works as before.
+  sb.rpc("ras_feedback_public").then(function (f) { if (f && !f.error) drawFeedback(f.data); }, function () {});
   var cenLoad = sb.rpc("ras_centres_public").then(function (c) { return c && !c.error && c.data ? c.data : null; }, function () { return null; });
   Promise.all([sb.rpc("ras_mains_public", key ? { p_key: key } : {}), sb.from("settings").select("*"), Q.stu.current(), cenLoad]).then(function (r) {
     if (!r[1].error) Q.loadSettings(r[1].data);

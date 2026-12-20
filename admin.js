@@ -95,6 +95,17 @@
       ]
     },
     // Paper Download > Codes & Symbols mein dikhta hai, upar alag tab nahi banta.
+    // Feedback sent by students from their account menu (Admin > RAS Mains > Feedback). Only published feedback is shown on the RAS Mains page.
+    rfeedback: {
+      label: "RAS Mains", one: "Feedback", table: "ras_feedback", fixed: {}, hidden: true, order: "created_at", cols: ["name", "rating", "body", "is_active"],
+      activeLabels: ["Published", "Pending"],
+      fields: [
+        ["name", "Student name (shown with the feedback)", "text", 80, true],
+        ["rating", "Stars (1 to 5)", "number"],
+        ["body", "Feedback text", "textarea", 500],
+        ["is_active", "Published: show this feedback at the end of the RAS Mains page", "check"]
+      ]
+    },
     // Offline centres of RAS Mains (Admin > RAS Mains > Centres). Shown on packages whose "Offline centres" switch is on.
     rcentres: {
       label: "RAS Mains", one: "Centre", table: "ras_centres", fixed: {}, hidden: true, cols: ["city", "name", "phone", "sort", "is_active"],
@@ -257,7 +268,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "students", "payment", "centres", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "students", "payment", "centres", "feedback", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -277,7 +288,7 @@
   window.addEventListener("hashchange", function () { if (!$("app").hidden && readView()) { drawTabs(); render(); } });
 
   // Abhi kis list par kaam ho raha hai (Paper Download ke andar Symbols ki apni list hai).
-  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : S.tab === "rasmains" && S.rsub === "centres" ? ENT.rcentres : ENT[S.tab]; }
+  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : S.tab === "rasmains" && S.rsub === "centres" ? ENT.rcentres : S.tab === "rasmains" && S.rsub === "feedback" ? ENT.rfeedback : ENT[S.tab]; }
 
   function render() {
     saveView();
@@ -575,6 +586,7 @@
     })(0, []);
     Promise.all([all, S.tab === "papers" ? loadPaperMeta() : S.tab === "rasmains" ? Promise.all([loadRasMeta(), loadEnroll().catch(function () {})]) : null]).then(function (res) {
       var r = res[0];
+      if (r.error && S.tab === "rasmains" && S.rsub === "feedback") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update43.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error && S.tab === "rasmains" && S.rsub === "centres") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update39.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error && S.tab === "rasmains") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div><p class="hint bad"><b>One step is pending.</b> Run update16.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error) return fail(r.error);
@@ -687,7 +699,8 @@
         + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
         + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
-      + (E === ENT.rcentres ? rasPanel() + '<p class="hint">Add every offline centre here. The centres are shown only on packages whose "Offline centres" switch is on (Packages > Edit): the cities appear on the package card, and before payment the student sees every centre with its address and chooses one. Use "+ Add Centre" at the top.</p>'
+      + (E === ENT.rfeedback ? rasPanel() + '<p class="hint">Feedback sent by students from their account menu (profile picture > Feedback) comes here as <b>Pending</b>. Press <b>Publish</b> to show it at the end of the RAS Mains page; Unpublish takes it off again. You can correct the text with Edit before publishing.</p>'
+        : E === ENT.rcentres ? rasPanel() + '<p class="hint">Add every offline centre here. The centres are shown only on packages whose "Offline centres" switch is on (Packages > Edit): the cities appear on the package card, and before payment the student sees every centre with its address and chooses one. Use "+ Add Centre" at the top.</p>'
         : S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + (isP && S.rows.length > 8 ? '<div class="tools"><input type="search" id="pq" value="' + esc(S.pq) + '" placeholder="Filter by code or symbol (e.g. 57Z)" aria-label="Filter papers"><span class="cnt">' + S.rows.length + " papers in total</span></div>" : "")
@@ -884,9 +897,10 @@
   /* ---------- Paper Download > Page Text: Answer Key page aur top bar ke saare shabd ---------- */
   function paperTextGroup() { return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "paper_title"; }); })[0]; }
   function textField(f, s, pre) {
-    var val = (s["t_" + f[0]] || "").trim() || f[2], long = f[3] || f[2].length > 60;
+    // f[3] as a number is the length limit of a long text (policies, help text).
+    var val = (s["t_" + f[0]] || "").trim() || f[2], long = f[3] || f[2].length > 60, big = typeof f[3] === "number";
     return '<label class="' + (long ? "full" : "") + '">' + esc(cap(f[1].replace(/^Page: /, ""))) + (long
-      ? '<textarea id="' + pre + f[0] + '" rows="' + (f[0] === "paper_stats" ? 3 : 2) + '" maxlength="400">' + esc(val) + "</textarea>"
+      ? '<textarea id="' + pre + f[0] + '" rows="' + (big ? (f[3] > 2000 ? 12 : 4) : f[0] === "paper_stats" ? 3 : 2) + '" maxlength="' + (big ? f[3] : 400) + '">' + esc(val) + "</textarea>"
       : '<input id="' + pre + f[0] + '" maxlength="120" value="' + esc(val) + '">') + "</label>";
   }
   function loadPaperTexts() {
@@ -940,6 +954,7 @@
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="centres" class="' + (S.rsub === "centres" ? "on" : "") + '">Centres</button>'
+      + '<button type="button" data-rsub="feedback" class="' + (S.rsub === "feedback" ? "on" : "") + '">Feedback</button>'
       + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
   }
   function loadRasTexts() {
@@ -953,7 +968,8 @@
       view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel()
         + '<p class="hint">Change any words shown in the RAS Mains section of the home page and on the RAS Mains Test Series page. Leave a box empty and save to bring back its original text.</p>'
         + '<form id="rt-form">' + box("Home page (menu and section)", g.filter(isHome))
-        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f) && !isLogin(f) && !isRc(f); }))
+        + box("RAS Mains Test Series page", g.filter(function (f) { return !isHome(f) && !isPop(f) && !isOff(f) && !isLogin(f) && !isRc(f) && !/^acc_/.test(f[0]); }))
+        + box("Account menu of a student (opens from the profile picture): Purchase History, Contact Us, Help & Support, Privacy Policy, Terms & Service, Feedback", g.filter(function (f) { return /^acc_/.test(f[0]); }))
         + box("Content page of a purchased package (tests, paper upload, result)", g.filter(isRc))
         + box("Message after Buy Now", g.filter(isPop)) + box("Login page (login and create new profile)", g.filter(isLogin)) + box("While the page is disabled", g.filter(isOff))
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
@@ -1946,7 +1962,8 @@
         + '<p class="hint">Edit any text shown on the website from here. Leave a box empty and save to restore its default text. Courses, books, results and contact details are managed from their own tabs.</p>'
         + '<form id="t-form">' + Q.TEXTS.map(function (g) {
           return '<div class="panel"><h2>' + esc(g[0]) + '</h2><div class="fields">' + g[1].map(function (f) {
-            var val = (s["t_" + f[0]] || "").trim() || f[2], long = f[3] || f[2].length > 60;
+            // f[3] as a number is the length limit of a long text (policies, help text).
+    var val = (s["t_" + f[0]] || "").trim() || f[2], long = f[3] || f[2].length > 60, big = typeof f[3] === "number";
             return '<label class="' + (long ? "full" : "") + '">' + esc(f[1]) + (long
               ? '<textarea id="t-' + f[0] + '" rows="2" maxlength="400">' + esc(val) + "</textarea>"
               : '<input id="t-' + f[0] + '" maxlength="120" value="' + esc(val) + '">') + "</label>";
