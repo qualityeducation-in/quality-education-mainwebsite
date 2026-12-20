@@ -184,6 +184,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /'kind' column of 'ras_tests'|column "kind"/.test(error.message || "")) return flash("One step is pending for mini tests: run update42.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /centres_on|ras_centres/.test(error.message || "")) return flash("One step is pending for the offline centres: run update39.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /paper_at|key_at/.test(error.message || "")) return flash("One step is pending for the PDF schedule: run update38.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
@@ -256,7 +257,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "students", "payment", "centres", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "students", "payment", "centres", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -290,7 +291,7 @@
     else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
     else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
     else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
-    else if (S.tab === "rasmains" && S.rsub === "tests") loadRasTests();
+    else if (S.tab === "rasmains" && (S.rsub === "tests" || S.rsub === "mini")) loadRasTests();
     else loadEntity();
   }
 
@@ -935,6 +936,7 @@
             + '<button class="btn sm line" type="button" id="r-key-new">Create Test Link</button></div>')
       + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub === "list" || !S.rsub ? "on" : "") + '">Packages</button>'
       + '<button type="button" data-rsub="tests" class="' + (S.rsub === "tests" ? "on" : "") + '">Tests</button>'
+      + '<button type="button" data-rsub="mini" class="' + (S.rsub === "mini" ? "on" : "") + '">Mini Tests</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="centres" class="' + (S.rsub === "centres" ? "on" : "") + '">Centres</button>'
@@ -957,7 +959,7 @@
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
-  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : S.rsub === "tests" ? loadRasTests() : drawEntity(); }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : S.rsub === "tests" || S.rsub === "mini" ? loadRasTests() : drawEntity(); }
 
   /* ---------- RAS Mains > Tests: tests of each package, answer copies, marks and checked copies ---------- */
   // Tables ras_tests and ras_copies, private storage folder "ras" (SQL: update21.sql).
@@ -989,6 +991,7 @@
   }
   function fileExt(file) { return (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"; }
 
+  function tsWord() { return TS.kind === "mini" ? "Mini Test" : "Test"; }
   function loadRasTests() {
     Promise.all([sb.from("ras_packages").select("*").order("sort"), loadRasMeta()]).then(function (r) {
       if (r[0].error) return fail(r[0].error);
@@ -1003,6 +1006,9 @@
         TS.linkBad = !!(l && l.error); TS.links = {};
         if (TS.linkBad) TS.all.forEach(function (x) { TS.links[x.id] = x.package_id ? [x.package_id] : []; });
         else ((l && l.data) || []).forEach(function (x) { (TS.links[x.test_id] = TS.links[x.test_id] || []).push(x.package_id); });
+        // The Tests tab and the Mini Tests tab share everything; a test belongs to one of them by its kind.
+        TS.kind = S.rsub === "mini" ? "mini" : "test";
+        TS.all = TS.all.filter(function (x) { return (x.kind || "test") === TS.kind; });
         TS.tests = TS.pack ? TS.all.filter(function (x) { return (TS.links[x.id] || []).indexOf(TS.pack) > -1; }) : TS.all;
         if (TS.bad || !TS.tests.length) return TS.copiesOf ? loadRasCopies() : drawRasTests();
         return sb.from("ras_copies").select("test_id,marks").in("test_id", TS.tests.map(function (x) { return x.id; })).then(function (c) {
@@ -1019,7 +1025,7 @@
     return '<button type="button" class="tgl' + (on ? " on" : "") + '" data-tflip="' + what + '" data-id="' + id + '">' + (on ? yes : no) + "</button>";
   }
   function drawRasTests() {
-    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add Test</button>' : "") + "</div>";
+    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add ' + tsWord() + "</button>" : "") + "</div>";
     if (TS.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update21.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
     if (!TS.packs.length) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. A test is shown to students through the packages you tick in it.</p>'; return; }
     var packNames = function (id) {
@@ -1042,7 +1048,7 @@
       + '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Show tests of<select id="ts-pack"><option value="0">All packages</option>' + TS.packs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>"
       + (TS.edit !== null ? testForm() : "")
       + (rows ? '<div class="scroll"><table><thead><tr><th>Order</th><th>Test</th><th>Last date</th><th>Files</th><th>Answer copies</th><th>Paper upload</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-        : TS.edit === null ? '<p class="hint">' + (p ? "No test is shown in this package yet. Open a test with Edit and tick this package, or use \"+ Add Test\" at the top." : 'No test yet. Use "+ Add Test" at the top.') + "</p>" : "")
+        : TS.edit === null ? '<p class="hint">' + (p ? "No test is shown in this package yet. Open a test with Edit and tick this package, or use \"+ Add " + tsWord() + "\" at the top." : "No " + tsWord().toLowerCase() + " yet. Use \"+ Add " + tsWord() + "\" at the top.") + "</p>" : "")
       // The banner belongs to one package, so it is offered only while the list is filtered to a package.
       + (!p ? "" : '<form class="panel" id="ts-banner-form"><h2>Banner of the content page</h2><div class="fields">'
       + fieldHtml(["content_banner", "Banner image (shown at the top of this package's content page)", "image", "A wide image, about 1280 × 560, works best. JPG, PNG or WebP. Without a banner, the package photo is shown."], { content_banner: p.content_banner || "" })
@@ -1052,7 +1058,7 @@
   function testForm() {
     var t = TS.edit === "new" ? { title: "", upload_last: "", max_marks: 200, sort: ((TS.all || TS.tests).length + 1), upload_on: true, result_on: false, is_active: true } : tsTest(TS.edit);
     if (!t) return "";
-    return '<form class="panel" id="ts-form"><h2>' + (TS.edit === "new" ? "Add Test" : "Edit Test") + '</h2><div class="fields">'
+    return '<form class="panel" id="ts-form"><h2>' + (TS.edit === "new" ? "Add " : "Edit ") + tsWord() + '</h2><div class="fields">'
       + '<label class="full">Test title (e.g. RAS Mains Test 01)<input id="ts-title" maxlength="150" required value="' + esc(t.title) + '"></label>'
       + '<label>Last date for students to upload their paper (shown on the test)<input id="ts-last" type="date" value="' + esc(t.upload_last || "") + '"></label>'
       + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
@@ -1094,6 +1100,7 @@
     var pks = Array.prototype.map.call(document.querySelectorAll(".ts-pk:checked"), function (c) { return Number(c.value); });
     if (!pks.length && !window.confirm("No package is ticked, so students will not see this test. Save it anyway?")) return;
     // package_id is the old single-package column: it is kept in step for databases where update41.sql is not run yet.
+    // The kind is sent only for a mini test, so ordinary tests keep saving before update42.sql is run.
     var row = { title: title, upload_last: $("ts-last").value || null, max_marks: Math.min(Number($("ts-max").value) || 0, 1000),
       sort: Math.min(Number($("ts-sort").value) || 0, 9999), upload_on: $("ts-upload").checked, result_on: $("ts-result").checked, is_active: $("ts-active").checked };
     // Typed questions and answers are sent only when they are used, so tests keep saving before update30.sql is run.
@@ -1117,6 +1124,7 @@
       var pb = rasFileProblem(picked[pi][1], picked[pi][0] !== "schedule");
       if (pb) return flash(TFILES.filter(function (f) { return f[0] === picked[pi][0]; })[0][1] + ": " + pb, true);
     }
+    if (TS.kind === "mini") row.kind = "mini";
     btn.disabled = true;
     if (TS.linkBad) { if (pks.length) row.package_id = pks[0]; else if (TS.edit === "new") { btn.disabled = false; return flash("Tick a package for this test.", true); } }
     var stop = function (err) { btn.disabled = false; fail(err); };
@@ -1141,7 +1149,7 @@
       return Promise.all(gone.map(function (g) { return sb.from("ras_test_packages").delete().eq("test_id", id).eq("package_id", g); }))
         .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return add.length ? sb.from("ras_test_packages").insert(add.map(function (x) { return { test_id: id, package_id: x }; })) : {}; })
         .then(function (r) { if (r.error) throw r.error; return id; });
-    }).then(function () { TS.edit = null; if (!(TS.linkBad && pks.length > 1)) flash("Test saved."); loadRasTests(); }).catch(function (err) {
+    }).then(function () { TS.edit = null; if (!(TS.linkBad && pks.length > 1)) flash(tsWord() + " saved."); loadRasTests(); }).catch(function (err) {
       if (/key_en_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the English answer key: run update26.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/key_text_at/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the scheduled answer key: run update31.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/q_text|key_text/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for text questions: run update30.sql once in Supabase (SQL Editor), then save again.", true); }

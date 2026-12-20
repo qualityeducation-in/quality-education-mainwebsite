@@ -1086,3 +1086,6 @@ dialog.ras-cen-pop{width:min(94vw,460px);max-height:90vh;max-height:90dvh;overfl
 .my-days.over{color:#fff;background:#B91C1C}
 .my-row.over .my-pic{filter:grayscale(1);opacity:.7}
 @media (max-width:480px){.my-row{gap:8px 10px;padding:20px 12px 12px 14px}.my-pic{width:96px}.my-title{font-size:.94rem}.my-got{font-size:.82rem}.my-days{font-size:.8rem;padding:5px 9px}}
+
+/* Mini tests tile on the package page */
+.rc-tile.mini .i{background:#EAF7EF;color:#15803D}
