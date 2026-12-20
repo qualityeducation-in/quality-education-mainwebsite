@@ -26,6 +26,7 @@
     // RAS Mains Test Series packages (ras-mains.html and the home page section). SQL: update16.sql
     rasmains: {
       label: "RAS Mains", one: "Package", table: "ras_packages", fixed: {}, cols: ["title", "price", "enrolled", "sort", "is_active"],
+      activeLabels: ["Published", "Unpublished"],
       fields: [
         ["title", "Package name (e.g. RAS Mains Complete Test Series)", "text", 150, true],
         ["tag", "Badge (e.g. Most Popular)", "text", 40],
@@ -46,7 +47,7 @@
         ["pay_name", "Name on that UPI account (optional)", "text", 60],
         ["pay_qr", "QR code for this package only (optional)", "image", "Leave empty to use the common QR code from the Payment tab. If you add a UPI ID or a QR code here, only these are shown for this package."],
         ["sort", "Display order (lower number first)", "number"],
-        ["is_active", "Show on website", "check"]
+        ["is_active", "Published: the package is shown on the RAS Mains page and the home page. When it is unpublished it leaves those pages and cannot be bought, but students who already have it still see it in My Packages and can use its content", "check"]
       ]
     },
     books: {
@@ -2136,7 +2137,8 @@
       t.disabled = true;
       sb.from(PE.table).update({ is_active: now }).eq("id", pid).then(function (r) {
         if (r.error) { t.disabled = false; return fail(r.error); }
-        flash(now ? PE.one + " published. It is now visible on the website." : PE.one + " unpublished. It is no longer visible on the website.");
+        flash(now ? PE.one + " published. It is now visible on the website." : PE.one + " unpublished. It is no longer visible on the website."
+          + (!now && PE.table === "ras_packages" ? " Students who already have it still see it in My Packages." : ""));
         loadEntity();
       });
       return;

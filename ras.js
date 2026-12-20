@@ -75,7 +75,7 @@
     }
     return '<article class="my-row' + (x.expired ? " over" : "") + '">'
       + '<span class="my-tag' + (x.free ? " free" : "") + '">' + e(T(x.free ? "ras_my_free" : "ras_my_paid")) + "</span>"
-      + '<span class="my-pic">' + (img ? '<img src="' + e(img) + '" alt="" loading="lazy">' : "") + "</span>"
+      + '<span class="my-pic">' + (img ? '<img src="' + e(img) + '" alt="" loading="lazy">' : "RAS Mains") + "</span>"
       + '<h3 class="my-title">' + e(x.title) + "</h3>"
       + '<a class="btn sm my-open" href="ras-content.html?p=' + encodeURIComponent(x.id) + '">' + e(T("ras_content")) + "</a>"
       + '<p class="my-got">' + (got !== null ? e(T("ras_my_bought")) + " " + e(dayText(got)) : "") + "</p>"
