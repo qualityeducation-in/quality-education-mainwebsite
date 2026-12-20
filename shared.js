@@ -191,6 +191,7 @@
       ["acc_fb_need_text", "Feedback: message when the text is too short", "Please write at least a few words."],
       ["acc_fb_done", "Feedback: message after sending", "Thank you. Your feedback has been sent to our team."],
       ["acc_fb_setup", "Feedback: shown while the feature is being set up", "Feedback is being set up. Please try again in a little while."],
+      ["ras_fb_role", "RAS Mains page: small line under the student's name in a feedback card", "RAS Mains Student"],
       ["ras_fb_title", "RAS Mains page: heading of the published feedback at the end of the page", "What our students say"],
       ["acc_call", "Account menu: call button (the number is added after it)", "Call"],
       ["acc_wa", "Account menu: WhatsApp button", "Chat on WhatsApp"],

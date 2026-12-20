@@ -199,7 +199,7 @@
     if (!list.length) return;
     var e = Q.esc;
     box.innerHTML = '<div class="title"><p>' + e(T("ras_page_eyebrow")) + "</p><h2>" + e(T("ras_fb_title")) + '</h2></div><div class="fb-grid">' + list.map(function (x) {
-      return '<article class="fb-card"><div class="fb-who"><span class="pic">' + Q.stu.avatar(x.gender) + "</span><span><b>" + e(x.name) + '</b><span class="fb-rate" aria-label="' + e(x.rating) + ' out of 5">' + starsHtml(Number(x.rating) || 0) + "</span></span></div><p>" + e(x.body) + "</p></article>";
+      return '<article class="fb-card"><div class="fb-who"><span class="pic">' + Q.stu.avatar(x.gender) + "</span><span><b>" + e(x.name) + "</b>" + (T("ras_fb_role") ? '<small class="fb-role">' + e(T("ras_fb_role")) + "</small>" : "") + '<span class="fb-rate" aria-label="' + e(x.rating) + ' out of 5">' + starsHtml(Number(x.rating) || 0) + "</span></span></div><p>" + e(x.body) + "</p></article>";
     }).join("") + "</div>";
   }
   function openAccount() {
