@@ -1052,3 +1052,21 @@ body:not(.akp)>footer{position:sticky;top:100vh;top:100dvh}
 /* Package pages: text cannot be selected or copied (form boxes excepted) */
 .rc-page{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rc-page input,.rc-page textarea,.rc-page select{-webkit-user-select:text;user-select:text}
+
+/* Offline centres: line on the package card and the popup with every centre */
+.ras-cen{display:flex;flex-direction:column;gap:1px;width:100%;margin:8px 0 2px;padding:8px 10px 8px 32px;position:relative;text-align:left;font:inherit;font-size:.86rem;line-height:1.4;color:var(--ink);background:#F3F6FF;border:1px solid #D6E0FB;border-radius:10px;cursor:pointer}
+.ras-cen::before{content:"";position:absolute;left:10px;top:9px;width:15px;height:15px;background:var(--sky);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.500a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.500a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat}
+.ras-cen small{font-size:.76rem;font-weight:600;color:var(--sky)}
+.ras-cen:hover,.ras-cen:focus-visible{border-color:var(--sky);outline:none}
+dialog.ras-cen-pop{width:min(94vw,460px);max-height:90vh;max-height:90dvh;overflow-y:auto}
+.cen-list{display:grid;gap:8px;margin:10px 0 4px}
+.cen-item{display:flex;flex-direction:row;font-weight:400;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;text-align:left}
+.cen-item:has(input:checked){border-color:var(--sky);box-shadow:0 0 0 1px var(--sky);background:#F7F9FF}
+.cen-item input{margin:3px 0 0;padding:0;width:17px;height:17px;flex:none;border:0;background:none;accent-color:var(--sky)}
+.cen-body{display:grid;gap:2px;min-width:0;font-size:.88rem;line-height:1.45}
+.cen-body b{font-size:.95rem}
+.cen-city{font-style:normal;font-size:.76rem;font-weight:700;color:var(--sky)}
+.cen-ad{color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.cen-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}
+.cen-links a{font-weight:600;font-size:.84rem;color:var(--sky)}
+.cen-msg{min-height:1.2em;margin:4px 0 0;font-size:.84rem;font-weight:600;color:#B42318}

@@ -110,6 +110,9 @@
       + (meta ? '<div class="c-meta">' + meta + "</div>" : "")
       + (x.valid_days > 0 && !x.expired ? '<p class="ras-valid">' + esc(T("ras_valid_days")) + " " + esc(x.valid_days) + " " + esc(T("ras_days")) + "</p>" : "")
       + (validDay ? '<p class="ras-valid' + (x.expired ? " over" : "") + '">' + esc(T(x.expired ? "ras_expired" : "ras_valid")) + " " + esc(validDay) + "</p>" : "")
+      // Offline packages with centres: the cities, and a click shows every centre with its address.
+      + (full && x.centres && x.centres.length ? '<button type="button" class="ras-cen" data-ras-centres="' + esc(x.id) + '"><span>' + esc(T("ras_cen_line")) + " <b>"
+          + esc(x.centres.map(function (c) { return c.city; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).join(", ")) + "</b></span><small>" + esc(T("ras_cen_view")) + "</small></button>" : "")
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns">'
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"

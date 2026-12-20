@@ -90,7 +90,13 @@
     if (wa) $("ras-offer-wa").href = "https://wa.me/91" + wa + "?text=" + encodeURIComponent("Hello, I want to know the offers on " + x.title + ".");
     openPop(offerPop);
   }
-  function setOwned(list, ids) { myPacks = list; owned = ids.map(Number); drawGrid(); }
+  // Offline centres: CEN.list holds the active centres, CEN.packs the ids of the packages that show them.
+  var CEN = { list: [], packs: [] };
+  function withCentres(list) {
+    (list || []).forEach(function (p) { p.centres = CEN.list.length && CEN.packs.indexOf(Number(p.id)) > -1 ? CEN.list : null; });
+    return list;
+  }
+  function setOwned(list, ids) { myPacks = withCentres(list); owned = ids.map(Number); drawGrid(); }
   function loadOwned() {
     if (!me) { mine = false; setOwned([], []); return Promise.resolve(); }
     var cl = Q.stu.sb;
@@ -236,12 +242,49 @@
       });
     }, function (e) { closePop(freePop); showMsg(T("ras_free_btn"), x.title, Q.stu.errText(e, "This package could not be opened. Please try again.")); });
   }
+  // Offline centres popup: every centre of the package with address, timing, phone and map link.
+  var cenPop = $("ras-cen"), cenPack = null;
+  function openCentres(x) {
+    cenPack = x;
+    var mineAlready = isOwned(x.id), canBuy = !mineAlready && !x.expired;
+    $("ras-cen-pack").textContent = x.title;
+    $("ras-cen-title").textContent = T(canBuy ? "ras_cen_title" : "ras_cen_title_view");
+    $("ras-cen-list").innerHTML = x.centres.map(function (c) {
+      var map = Q.safeLink(c.map_url), ph = String(c.phone || "").replace(/[^0-9+]/g, "");
+      return '<label class="cen-item"><input type="radio" name="ras-cen-pick" value="' + Q.esc(c.id) + '"' + (canBuy ? "" : " hidden") + (x.centres.length === 1 && canBuy ? " checked" : "") + ">"
+        + '<span class="cen-body"><b>' + Q.esc(c.name || c.city) + "</b>" + (c.city && c.name ? '<i class="cen-city">' + Q.esc(c.city) + "</i>" : "")
+        + (c.address ? '<span class="cen-ad">' + Q.esc(c.address) + "</span>" : "")
+        + (c.timing ? '<span class="cen-ad">' + Q.esc(c.timing) + "</span>" : "")
+        + '<span class="cen-links">' + (ph ? '<a href="tel:' + Q.esc(ph) + '">' + Q.esc(c.phone) + "</a>" : "")
+        + (map ? '<a href="' + Q.esc(map) + '" target="_blank" rel="noopener">' + Q.esc(T("ras_cen_map")) + "</a>" : "") + "</span></span></label>";
+    }).join("");
+    $("ras-cen-note").hidden = !canBuy;
+    $("ras-cen-ok").hidden = !canBuy;
+    $("ras-cen-ok").textContent = T(x.free ? "ras_cen_ok_free" : "ras_cen_ok");
+    $("ras-cen-msg").textContent = "";
+    openPop(cenPop);
+  }
+  function centreNext() {
+    var x = cenPack, pick = cenPop.querySelector('input[name="ras-cen-pick"]:checked'), btn = $("ras-cen-ok"), msg = $("ras-cen-msg");
+    if (!x) return;
+    if (!pick) { msg.textContent = T("ras_cen_need"); return; }
+    // Login comes first; after it the same popup opens again.
+    if (!me) { closePop(cenPop); return openLogin(x.id); }
+    btn.disabled = true; msg.textContent = "";
+    Q.stu.sb.rpc("ras_centre_choose", { p_package: x.id, p_centre: Number(pick.value) }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { msg.textContent = Q.stu.errText(r.error, "Your centre could not be saved. Please try again."); return; }
+      x.centreDone = true; closePop(cenPop); buy(x.id);
+    }, function (e) { btn.disabled = false; msg.textContent = Q.stu.errText(e, "Your centre could not be saved. Please try again."); });
+  }
   function buy(id) {
     var x = packs.filter(function (p) { return String(p.id) === String(id); })[0];
     if (!x) return;
     if (x.expired) return;
     if (!me) return openLogin(x.id);
     if (isOwned(x.id)) { if (x.free) location.href = "ras-content.html?p=" + encodeURIComponent(x.id); return; }
+    // Offline package with centres: the student chooses a centre first, then the purchase goes on.
+    if (x.centres && x.centres.length && !x.centreDone) return openCentres(x);
     if (x.free) return openFree(x);
     var link = Q.safeLink(x.buy_url);
     if (link) { location.href = link; return; }
@@ -257,6 +300,10 @@
     if (b) return buy(b.dataset.rasBuy);
     if (e.target.closest("#ras-free-ok")) return freePack && claimFree(freePack);
     if (e.target.closest("[data-free-close]") || e.target === freePop) return closePop(freePop);
+    var cb = e.target.closest("[data-ras-centres]");
+    if (cb) { var cx = packs.concat(myPacks).filter(function (p) { return String(p.id) === String(cb.dataset.rasCentres); })[0]; if (cx && cx.centres) openCentres(cx); return; }
+    if (e.target.closest("#ras-cen-ok")) return centreNext();
+    if (e.target.closest("[data-cen-close]") || e.target === cenPop) return closePop(cenPop);
     var ob = e.target.closest("[data-ras-offer]");
     if (ob) return openOffer(ob.dataset.rasOffer);
     if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
@@ -288,12 +335,15 @@
   });
 
   if (!sb) return closed();
-  Promise.all([sb.rpc("ras_mains_public", key ? { p_key: key } : {}), sb.from("settings").select("*"), Q.stu.current()]).then(function (r) {
+  // The centres are optional: before update39.sql is run this answer is an error and the page works as before.
+  var cenLoad = sb.rpc("ras_centres_public").then(function (c) { return c && !c.error && c.data ? c.data : null; }, function () { return null; });
+  Promise.all([sb.rpc("ras_mains_public", key ? { p_key: key } : {}), sb.from("settings").select("*"), Q.stu.current(), cenLoad]).then(function (r) {
     if (!r[1].error) Q.loadSettings(r[1].data);
     var d = r[0].data;
     if (r[0].error || !d || !d.open) return closed();
     texts();
-    me = r[2]; packs = d.packages || [];
+    if (r[3]) { CEN.list = r[3].centres || []; CEN.packs = (r[3].packages || []).map(Number); }
+    me = r[2]; packs = withCentres(d.packages || []);
     loginForm.setPhone(Q.SET.phone);
     drawGrid(); drawAcct();
     $("ras-load").hidden = true; $("ras-closed").hidden = true; $("ras-open").hidden = false;

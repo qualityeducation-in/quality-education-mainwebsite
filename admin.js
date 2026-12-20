@@ -36,6 +36,7 @@
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
         ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
+        ["centres_on", "Offline centres: show the centres (Centres tab) on this package. The cities appear on the card, and before payment the student must choose a centre", "check"],
         ["top_copies_on", "Top 5 copies: in the rank list of a result, students of this package can download the copies of the top 5 students", "check"],
         ["dash_on", "Dashboard: show the Dashboard button (My Performance, Improvement Plan, Score Trend) to the students of this package", "check"],
         ["valid_days", "Validity in days (required). Every student gets the package for this many days, counted from the day of purchase or assignment. Example: 365", "number"],
@@ -93,6 +94,20 @@
       ]
     },
     // Paper Download > Codes & Symbols mein dikhta hai, upar alag tab nahi banta.
+    // Offline centres of RAS Mains (Admin > RAS Mains > Centres). Shown on packages whose "Offline centres" switch is on.
+    rcentres: {
+      label: "RAS Mains", one: "Centre", table: "ras_centres", fixed: {}, hidden: true, cols: ["city", "name", "phone", "sort", "is_active"],
+      fields: [
+        ["city", "City (shown on the package card, e.g. Jaipur)", "text", 40, true],
+        ["name", "Centre name (e.g. Quality Education, Gopalpura)", "text", 100, true],
+        ["address", "Full address", "textarea", 300],
+        ["timing", "Timing (e.g. 10 am to 6 pm, Monday to Saturday)", "text", 100],
+        ["phone", "Phone number of the centre", "text", 20],
+        ["map_url", "Google Maps link (optional)", "text", 300],
+        ["sort", "Display order (lower number first)", "number"],
+        ["is_active", "Show to students", "check"]
+      ]
+    },
     psymbols: {
       label: "Paper Download", one: "Symbol", table: "paper_symbols", fixed: {}, hidden: true, cols: ["name", "image_url", "sort"],
       imgOpts: { max: 240, keepPng: true },
@@ -168,6 +183,7 @@
     flashTimer = setTimeout(function () { f.hidden = true; }, 4500);
   }
   function fail(error) {
+    if (error && /centres_on|ras_centres/.test(error.message || "")) return flash("One step is pending for the offline centres: run update39.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /paper_at|key_at/.test(error.message || "")) return flash("One step is pending for the PDF schedule: run update38.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /top_copies_on/.test(error.message || "")) return flash("One step is pending for the top 5 copies switch: run update36.sql once in Supabase (SQL Editor), then save again.", true);
@@ -239,7 +255,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "students", "payment", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "students", "payment", "centres", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -259,7 +275,7 @@
   window.addEventListener("hashchange", function () { if (!$("app").hidden && readView()) { drawTabs(); render(); } });
 
   // Abhi kis list par kaam ho raha hai (Paper Download ke andar Symbols ki apni list hai).
-  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : ENT[S.tab]; }
+  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : S.tab === "rasmains" && S.rsub === "centres" ? ENT.rcentres : ENT[S.tab]; }
 
   function render() {
     saveView();
@@ -557,6 +573,7 @@
     })(0, []);
     Promise.all([all, S.tab === "papers" ? loadPaperMeta() : S.tab === "rasmains" ? Promise.all([loadRasMeta(), loadEnroll().catch(function () {})]) : null]).then(function (res) {
       var r = res[0];
+      if (r.error && S.tab === "rasmains" && S.rsub === "centres") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update39.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error && S.tab === "rasmains") { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div><p class="hint bad"><b>One step is pending.</b> Run update16.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
       if (r.error) return fail(r.error);
       S.rows = r.data || [];
@@ -668,7 +685,8 @@
         + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
         + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
-      + (S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
+      + (E === ENT.rcentres ? rasPanel() + '<p class="hint">Add every offline centre here. The centres are shown only on packages whose "Offline centres" switch is on (Packages > Edit): the cities appear on the package card, and before payment the student sees every centre with its address and chooses one. Use "+ Add Centre" at the top.</p>'
+        : S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
       + (isP && S.rows.length > 8 ? '<div class="tools"><input type="search" id="pq" value="' + esc(S.pq) + '" placeholder="Filter by code or symbol (e.g. 57Z)" aria-label="Filter papers"><span class="cnt">' + S.rows.length + " papers in total</span></div>" : "")
       + '<div class="scroll"><table><thead><tr>' + E.cols.map(function (c) { return "<th>" + (COL_LABEL[c] || cap(c)) + "</th>"; }).join("") + "<th></th></tr></thead><tbody>"
@@ -918,6 +936,7 @@
       + '<button type="button" data-rsub="tests" class="' + (S.rsub === "tests" ? "on" : "") + '">Tests</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
+      + '<button type="button" data-rsub="centres" class="' + (S.rsub === "centres" ? "on" : "") + '">Centres</button>'
       + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
   }
   function loadRasTexts() {
@@ -1416,8 +1435,14 @@
       if (!R.stuBad && !R.stu.length && R.stuPage > 0) { R.stuPage = 0; return loadStudents(); }
       if (R.stuBad || !R.stu.length) { R.own = []; return drawStudents(); }
       // Packages (for the Assign list) and the packages already assigned to the students on this page.
-      return sb.from("student_packages").select("*").in("student_id", R.stu.map(function (x) { return x.id; })).then(function (p) {
+      var ids = R.stu.map(function (x) { return x.id; });
+      // The centre chosen by each student (offline packages). A missing table (update39.sql not run) only leaves it out.
+      var cq = sb.from("ras_centre_choices").select("student_id,package_id,centre_name").in("student_id", ids).then(function (c) { return c; }, function () { return { data: [] }; });
+      return Promise.all([sb.from("student_packages").select("*").in("student_id", ids), cq]).then(function (both) {
+        var p = both[0];
         R.ownBad = !!p.error; R.own = p.data || [];
+        R.centre = {};
+        ((both[1] && both[1].data) || []).forEach(function (c) { R.centre[c.student_id + ":" + c.package_id] = c.centre_name; });
         drawStudents();
       });
     });
@@ -1456,6 +1481,7 @@
     var mine = R.own.filter(function (o) { return o.student_id === x.id; });
     return '<div class="ownp">' + mine.map(function (o) {
       return '<span class="ownchip" title="' + esc((o.amount ? "₹" + o.amount + " · " : "") + (o.note || "") + " · " + fmtDate(o.created_at)) + '">' + esc(packTitle(o.package_id)) + (o.expires_on ? ' <small class="own-till">till ' + esc(fmtDay(o.expires_on)) + "</small>" : "")
+        + (R.centre && R.centre[o.student_id + ":" + o.package_id] ? ' <small class="own-till">· ' + esc(R.centre[o.student_id + ":" + o.package_id]) + "</small>" : "")
         + '<button type="button" aria-label="Remove this package" data-own-del="' + o.id + '" data-own-name="' + esc(x.name) + '" data-own-pack="' + esc(packTitle(o.package_id)) + '">×</button></span>';
     }).join("") + '<button class="link" type="button" data-assign="' + esc(x.id) + '">+ Assign</button></div>';
   }
