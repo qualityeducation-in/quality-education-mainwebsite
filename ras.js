@@ -10,8 +10,7 @@
   function texts() {
     Q.applyTexts();
     document.title = T("ras_page_title") + " | " + T("brand_name");
-    var phone = (Q.SET.phone || "").trim();
-    if (phone) document.querySelectorAll("[data-tel]").forEach(function (el) { el.href = "tel:+91" + phone.replace(/\D/g, "").slice(-10); });
+    document.querySelectorAll("[data-tel]").forEach(function (el) { el.href = "tel:+91" + rasPhone(); });
   }
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
@@ -119,7 +118,7 @@
     accSet(accHead(title, true) + '<div class="acc-text">' + Q.esc(text) + "</div>");
   }
   function accContact(title, intro) {
-    var s = Q.SET || {}, wa = tenDigits(T("ras_offer_wa_no")) || tenDigits(s.ras_wa) || tenDigits(s.phone), call = tenDigits(T("ras_offer_call_no")) || tenDigits(s.phone) || wa;
+    var s = Q.SET || {}, wa = rasPhone(), call = rasPhone();
     var mail = String(s.email || "").trim(), e = Q.esc;
     accPop.innerHTML = accHead(title, true) + (intro ? '<div class="acc-text">' + e(intro) + "</div>" : "")
       + '<div class="acc-ways">'
@@ -256,6 +255,8 @@
   }
   // "More Offers" popup: a message from the team with a call button and a WhatsApp button. Text and numbers come from the admin.
   var offerPop = $("ras-offer");
+  // One number for every Call and WhatsApp button of the RAS Mains pages (Page Text: "ras_phone").
+  function rasPhone() { return tenDigits(T("ras_phone")) || "7300080475"; }
   function tenDigits(v) { var d = String(v || "").replace(/\D/g, "").slice(-10); return /^[6-9]\d{9}$/.test(d) ? d : ""; }
   function openOffer(id) {
     var x = packs.concat(myPacks).filter(function (p) { return String(p.id) === String(id); })[0];
@@ -265,7 +266,7 @@
     if (isOwned(x.id)) return;
     // Record the interest for Admin > RAS Mains > Payment. A failure here never blocks the popup.
     try { Q.stu.sb.rpc("ras_offer_click", { p_package: x.id }).then(function () {}, function () {}); } catch (err) {}
-    var s = Q.SET || {}, wa = tenDigits(T("ras_offer_wa_no")) || tenDigits(s.ras_wa) || tenDigits(s.phone), call = tenDigits(T("ras_offer_call_no")) || tenDigits(s.phone) || wa;
+    var s = Q.SET || {}, wa = rasPhone(), call = rasPhone();
     $("ras-offer-pack").textContent = x.title;
     $("ras-offer-call").hidden = !call; if (call) $("ras-offer-call").href = "tel:+91" + call;
     $("ras-offer-wa").hidden = !wa;
@@ -304,7 +305,7 @@
   // A package can have its own UPI ID / QR code; when it has neither, the common ones are used.
   // (A package's own UPI ID is never mixed with the common QR code, or the other way round.)
   function paySet(x) {
-    var s = Q.SET, wa = String(s.ras_wa || "").replace(/\D/g, "").slice(-10);
+    var s = Q.SET, wa = rasPhone();
     var ownUpi = String((x && x.pay_upi) || "").trim(), ownQr = Q.safeLink(x && x.pay_qr), own = !!(ownUpi || ownQr);
     return {
       upi: own ? ownUpi : String(s.ras_upi || "").trim(),
@@ -527,7 +528,7 @@
     texts();
     if (r[3]) { CEN.list = r[3].centres || []; CEN.packs = (r[3].packages || []).map(Number); }
     me = r[2]; packs = withCentres(d.packages || []);
-    loginForm.setPhone(Q.SET.phone);
+    loginForm.setPhone(rasPhone());
     drawGrid(); drawAcct();
     $("ras-load").hidden = true; $("ras-closed").hidden = true; $("ras-open").hidden = false;
     // A link with ?buy=<id> (for example from the login page) continues with that package.

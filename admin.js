@@ -1341,7 +1341,7 @@
         + '<label>UPI ID (e.g. qualityeducation@upi)<input id="pay-upi" maxlength="80" autocomplete="off" value="' + esc(s.ras_upi || "") + '"></label>'
         + '<label>Name on the UPI account (shown in the student\'s UPI app)<input id="pay-name" maxlength="60" value="' + esc(s.ras_upi_name || "") + '"></label>'
         + fieldHtml(["ras_qr", "QR code image", "image", "Upload the QR code from your UPI or bank app. A square image works best. JPG, PNG or WebP."], { ras_qr: s.ras_qr || "" })
-        + '<label class="full">WhatsApp number for payment screenshots (10 digits)<input id="pay-wa" type="tel" inputmode="numeric" maxlength="16" value="' + esc(s.ras_wa || "") + '"></label>'
+        + '<label class="full">WhatsApp number for payment screenshots (not used any more: every Call and WhatsApp button of RAS Mains now uses the "RAS Mains contact number" in Page Text)<input id="pay-wa" type="tel" inputmode="numeric" maxlength="16" value="' + esc(s.ras_wa || "") + '"></label>'
         + '</div><div class="savebar"><button class="btn" type="submit" id="pay-save">Save Payment Details</button></div></form>'
         + '<p class="hint"><b>Different UPI ID or QR code for one package:</b> open the Packages tab, press Edit on that package and fill "UPI ID for this package only" or "QR code for this package only". That package then shows its own details; all other packages keep showing the common ones above.</p>'
         + '<p class="hint">The line shown under the QR code ("After the payment, share the payment screenshot…") and the other words of the popup can be changed in the Page Text tab, in the box "Message after Buy Now".</p>'
