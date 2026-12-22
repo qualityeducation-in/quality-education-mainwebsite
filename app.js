@@ -261,16 +261,23 @@
     if ($("nav-ras")) $("nav-ras").hidden = !on;
     if ($("nav-ras-free")) $("nav-ras-free").hidden = true;
     if (!on || !$("ras-mains") || !Q.rasCardHtml) return;
-    sb.rpc("ras_mains_public").then(function (r) {
-      var all = (r.data && r.data.packages) || [];
-      if (r.error) return;
+    // The packages of the last visit are drawn at once; the fresh list replaces them when it arrives.
+    var draw = function (all) {
       // Free packages have their own menu link and page; the section of the home page shows the paid packages only.
       var hasFree = all.some(function (x) { return x.free; }), rows = all.filter(function (x) { return !x.free; });
       if ($("nav-ras-free")) $("nav-ras-free").hidden = !hasFree || !T("ras_free_nav");
+      $("ras-mains").hidden = !rows.length;
       if (!rows.length) return;
       $("ras-grid").innerHTML = rows.slice(0, Q.LIMIT).map(function (x) { return Q.rasCardHtml(x, false); }).join("");
-      $("ras-mains").hidden = false;
       updateSliders();
+    };
+    var old = keep("qe_home_ras");
+    if (old) draw(old);
+    sb.rpc("ras_mains_public").then(function (r) {
+      if (r.error) return;
+      var all = (r.data && r.data.packages) || [];
+      if (JSON.stringify(all) === JSON.stringify(old)) return;
+      keep("qe_home_ras", all); draw(all);
     }, function () {});
   }
 
@@ -337,7 +344,37 @@
   }
 
   /* ---------- load from Supabase ---------- */
+  // The content of the last visit is kept in the browser and drawn at once, so the page does not first show its
+  // built-in sample look and then jump to the real one. The fresh content replaces it as soon as it arrives.
+  function keep(key, val) {
+    try {
+      if (arguments.length > 1) localStorage.setItem(key, JSON.stringify(val));
+      else return JSON.parse(localStorage.getItem(key) || "null");
+    } catch (e) {}
+    return null;
+  }
+  // On a first visit the page waits, hidden, for its content (index.html sets "qe-wait"); this shows it.
+  function reveal() { document.documentElement.classList.remove("qe-wait"); }
+  var painted = false;
+  function paint(d) {
+    Q.SET = {};
+    Q.loadSettings(d.set);
+    ITEMS = d.items || [];
+    REELS = d.reels || [];
+    renderSettings();
+    renderItems();
+    renderRas();
+    renderReels();
+    renderResults(d.results || []);
+    renderBlog(d.posts || []);
+    if (d.testi) renderTestimonials(d.testi);
+    painted = true;
+    reveal();
+  }
   function failed() {
+    reveal();
+    // The content of the last visit is already on the page: it stays.
+    if (painted) return fromOtherPage();
     var t = "Unable to load the list right now. Please try again in a little while or call us.";
     $("course-grid").innerHTML = note(t);
     $("test-grid").innerHTML = note(t);
@@ -345,6 +382,8 @@
     fromOtherPage();
   }
 
+  var last = keep("qe_home");
+  if (last && last.set && sb) { try { paint(last); } catch (e) { painted = false; reveal(); } }
   if (!sb) {
     failed();
   } else {
@@ -357,16 +396,11 @@
       sb.from("testimonials").select("*").eq("is_active", true).order("created_at", { ascending: false }).limit(12)
     ]).then(function (r) {
       if (r[0].error || r[3].error) return failed();
-      Q.loadSettings(r[3].data);
-      ITEMS = r[0].data || [];
-      REELS = r[1].data || [];
-      renderSettings();
-      renderItems();
-      renderRas();
-      renderReels();
-      renderResults(r[2].data || []);
-      renderBlog(r[4] && !r[4].error ? r[4].data || [] : []); // posts table na ho to section chhupa rehta hai
-      if (r[5] && !r[5].error) renderTestimonials(r[5].data || []); // table na ho to poora section chhupa rehta hai
+      // posts / testimonials: when the table is missing the section stays hidden.
+      var d = { set: r[3].data || [], items: r[0].data || [], reels: r[1].data || [], results: r[2].data || [],
+        posts: r[4] && !r[4].error ? r[4].data || [] : [], testi: r[5] && !r[5].error ? r[5].data || [] : null };
+      // Nothing changed since the last visit: the page is already right, so it is not drawn again.
+      if (!painted || JSON.stringify(d) !== JSON.stringify(last)) { keep("qe_home", d); paint(d); }
       fromOtherPage();
     }).catch(failed);
   }

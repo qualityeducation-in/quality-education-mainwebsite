@@ -8,7 +8,17 @@
 <meta name="description" content="Video courses, test series, books and study material for RAS, LDC, PSI, CET, VDO and other Rajasthan Govt exams.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1269">
+<link rel="stylesheet" href="style.css?v=1270">
+<script>
+// First visit in this browser: keep the page hidden until its real content is ready (at most 6 seconds),
+// instead of showing the built-in sample look for a moment.
+try { if (!localStorage.getItem("qe_home")) { document.documentElement.classList.add("qe-wait"); setTimeout(function () { document.documentElement.classList.remove("qe-wait"); }, 6000); } } catch (e) {}
+</script>
+<style>
+html.qe-wait body{visibility:hidden}
+html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:4px solid #E3E8F5;border-top-color:#F97316;animation:qe-spin .8s linear infinite}
+@keyframes qe-spin{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -253,8 +263,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js?v=1269"></script>
-<script src="cards.js?v=1269"></script>
-<script src="app.js?v=1269"></script>
+<script src="shared.js?v=1270"></script>
+<script src="cards.js?v=1270"></script>
+<script src="app.js?v=1270"></script>
 </body>
 </html>
