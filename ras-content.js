@@ -6,7 +6,7 @@
   var Q = window.QE, T = Q.T, e = Q.esc, stu = Q.stu, sb = stu.sb;
   var $ = function (id) { return document.getElementById(id); };
   var pid = Number(new URLSearchParams(location.search).get("p")) || 0;
-  var me = null, pack = null, tests = [], busyId = null;
+  var me = null, pack = null, tests = [], mats = [], busyId = null;
   var MAX_MB = 25;
   $("year").textContent = new Date().getFullYear();
 
@@ -53,9 +53,54 @@
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>" + peekBar()
       + '<div class="rc-tiles">' + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "")
-      + '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + mainTests().length + "</small></a>"
+      // A package that has study material but no test yet does not show an empty Tests tile.
+      + (mainTests().length || !mats.length ? '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + mainTests().length + "</small></a>" : "")
       // Mini tests have their own tile, shown when the package has at least one.
-      + (miniTests().length ? '<a class="rc-tile mini" href="#mini">' + ICON + "<b>" + e(T("rc_mini")) + "</b><small>" + miniTests().length + "</small></a>" : "") + "</div>");
+      + (miniTests().length ? '<a class="rc-tile mini" href="#mini">' + ICON + "<b>" + e(T("rc_mini")) + "</b><small>" + miniTests().length + "</small></a>" : "")
+      // Study material: one tile per box, shown only when the box has at least one item.
+      + SECS.map(function (k) { var n = matsOf(k).length; return n ? '<a class="rc-tile mat ' + k + '" href="#' + k + '">' + SEC_ICON[k] + "<b>" + e(T("rc_" + k)) + "</b><small>" + n + "</small></a>" : ""; }).join("") + "</div>");
+  }
+  // ---------------- Study material: Notes PDF, Guidance Videos, Previous Year Papers, Other ----------------
+  var SECS = ["notes", "videos", "pyq", "other"];
+  var SEC_ICON = {
+    notes: ICON,
+    videos: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM10 9.500v5l4.500-2.500z"/></svg>',
+    pyq: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 8h4M10 12h4M10 16h2"/></svg>',
+    other: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7l2 2h7v10H4z"/></svg>'
+  };
+  function matsOf(k) { return mats.filter(function (m) { return m.section === k; }); }
+  // The id of a YouTube video from any usual form of its link (watch, youtu.be, shorts, live, embed).
+  function ytId(u) {
+    var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(String(u || ""));
+    return m ? m[1] : "";
+  }
+  function matCard(m) {
+    var btn = m.kind === "pdf" ? (m.file ? '<button type="button" class="rc-btn main" data-mat="' + m.id + '">' + e(T("rc_mat_pdf")) + "</button>" : "")
+      : m.kind === "youtube" ? (ytId(m.url) ? '<button type="button" class="rc-btn main" data-mat="' + m.id + '">' + e(T("rc_mat_video")) + "</button>" : "")
+      : (Q.safeLink(m.url) ? '<a class="rc-btn main" href="' + e(Q.safeLink(m.url)) + '" target="_blank" rel="noopener">' + e(T("rc_mat_link")) + "</a>" : "");
+    return '<article class="rc-test rc-mat"><span class="rc-ico">' + (SEC_ICON[m.kind === "youtube" ? "videos" : m.section] || ICON) + '</span><div class="rc-body"><h3>' + e(m.title) + "</h3>"
+      + (m.note ? '<p class="rc-last">' + e(m.note) + "</p>" : "")
+      + '<div class="rc-btns">' + (btn || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + '</div><div class="rc-video" id="rc-video-' + m.id + '" hidden></div></div></article>';
+  }
+  function matsView(k) {
+    var list = matsOf(k);
+    show('<a class="rc-back" href="#">&#8592; ' + e(pack.title) + "</a><h1 class=\"rc-title\">" + e(T("rc_" + k)) + "</h1>"
+      + '<p class="rc-note" id="rc-note" hidden></p>'
+      + (list.length ? '<div class="rc-list">' + list.map(matCard).join("") + "</div>" : '<p class="load-note">' + e(T("rc_mat_none")) + "</p>"));
+  }
+  // A PDF opens in the viewer of the website; a video plays on the page, under its title.
+  function matOpen(id, btn) {
+    var m = mats.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!m) return;
+    if (m.kind === "pdf") return openFile(m.file, btn);
+    var box = $("rc-video-" + m.id), v = ytId(m.url);
+    if (!box || !v) return;
+    if (!box.hidden) { box.hidden = true; box.innerHTML = ""; btn.textContent = T("rc_mat_video"); return; }
+    // Only one video plays at a time.
+    document.querySelectorAll(".rc-video").forEach(function (o) { if (o !== box && !o.hidden) { o.hidden = true; o.innerHTML = ""; } });
+    document.querySelectorAll("[data-mat]").forEach(function (o) { var x = mats.filter(function (y) { return String(y.id) === o.dataset.mat; })[0]; if (x && x.kind === "youtube") o.textContent = T("rc_mat_video"); });
+    box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&rel=0" title="' + e(m.title) + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    box.hidden = false; btn.textContent = T("rc_mat_close");
   }
   // ---------------- Dashboard: My Performance, Improvement Plan, Score Trend ----------------
   var DASH_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>';
@@ -399,6 +444,8 @@
   }
 
   document.addEventListener("click", function (ev) {
+    var mb = ev.target.closest("[data-mat]");
+    if (mb) return matOpen(mb.dataset.mat, mb);
     var b = ev.target.closest("[data-act]");
     if (b) {
       var id = Number(b.dataset.id), t = tests.filter(function (x) { return x.id === id; })[0];
@@ -436,6 +483,7 @@
     if (h === "tests") return testsView(false);
     if (h === "mini") return testsView(true);
     if (preview) return homeView();
+    if (SECS.indexOf(h) > -1) return matsOf(h).length ? matsView(h) : homeView();
     // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
     if (/^dashboard(\/\d+)?$/.test(h)) {
       if (!dashOn) { location.hash = ""; return homeView(); }
@@ -449,10 +497,20 @@
   window.addEventListener("hashchange", route);
 
   // dashOn: the admin has switched the dashboard on for this package (off when the answer is missing).
-  var expired = false, dashOn = false;
+  var expired = false, dashOn = false, isFree = false;
+  // The free package is opened from the Free Content button, so its Back link goes to the RAS Mains page, not to My Packages.
+  function freeBack() {
+    var back = document.querySelector("header .back");
+    if (!isFree || !back) return;
+    back.href = "ras-mains.html"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_free_back");
+  }
   function load() {
-    return Promise.all([sb.rpc("ras_my_content", { p_package: pid }), sb.rpc("ras_dash_on", { p_package: pid })]).then(function (both) {
+    // Study material is optional: before update46.sql is run this answer is an error and the page works as before.
+    var none = { free: false, items: [] };
+    var matLoad = sb.rpc("ras_my_materials", { p_package: pid }).then(function (m) { return m && !m.error && m.data && Array.isArray(m.data.items) ? m.data : none; }, function () { return none; });
+    return Promise.all([sb.rpc("ras_my_content", { p_package: pid }), sb.rpc("ras_dash_on", { p_package: pid }), matLoad]).then(function (both) {
       var r = both[0];
+      mats = both[2].items; isFree = both[2].free === true;
       dashOn = !both[1].error && both[1].data === true;
       if (r.error) throw r.error;
       if (!r.data || !r.data.ok) { pack = null; expired = !!(r.data && r.data.expired); return false; }
@@ -480,7 +538,7 @@
       if (!me) { if (wantPreview) return peek(); location.replace("ras-mains.html#my"); return; }
       // A student who already has the package gets the real content even from a preview link.
       return load().then(function (ok) {
-        if (ok) return route();
+        if (ok) { freeBack(); return route(); }
         if (wantPreview && !expired) return peek();
         problem(T(expired ? "rc_expired" : "rc_not_yours"));
       });

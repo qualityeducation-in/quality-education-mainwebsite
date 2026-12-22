@@ -15,7 +15,7 @@
   function closed() { texts(); $("ras-load").hidden = true; $("ras-open").hidden = true; $("ras-closed").hidden = false; }
 
   var me = null, packs = [], owned = [], myPacks = [], mine = false, wantMine = location.hash === "#my";
-  var pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null, wantOffer = false;
+  var pop = $("ras-pop"), loginPop = $("ras-login"), wanted = null, wantOffer = false, wantFree = false;
   function openPop(d) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   function closePop(d) { if (d.close) d.close(); else d.removeAttribute("open"); }
 
@@ -25,7 +25,8 @@
     onDone: function (student) {
       me = student; drawAcct(); closePop(loginPop);
       var id = wanted, offer = wantOffer; wanted = null; wantOffer = false;
-      loadOwned().then(function () { if (wantMine) setMine(true); else if (id != null) { if (offer) openOffer(id); else buy(id); } });
+      var free = wantFree; wantFree = false;
+      loadOwned().then(function () { if (free) goFree(); else if (wantMine) setMine(true); else if (id != null) { if (offer) openOffer(id); else buy(id); } });
     }
   });
   function openLogin(id, mode, offer) { wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
@@ -44,11 +45,37 @@
     box.innerHTML = me
       ? '<button type="button" class="prof" id="ras-prof" title="' + Q.esc(T("prof_title") || "My Profile") + '" aria-label="' + Q.esc(T("prof_title") || "My Profile") + '"><span class="pic">' + Q.stu.avatar(me.gender) + "</span>"
         + '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + "</b></span></button>"
-        + '<span class="acts"><button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
+        + '<span class="acts">' + freeBtn() + '<button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
         + '<button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button></span>"
-      : '<span class="who"></span><button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
+      : '<span class="who"></span>' + freeBtn() + '<button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
     box.classList.toggle("guest", !me);
     box.hidden = false;
+  }
+  // Free Content: the free package is not shown as a card. It has its own button beside My Packages.
+  function freeOne() {
+    return packs.filter(function (p) { return p.free; })[0] || myPacks.filter(function (p) { return p.free && !p.expired; })[0] || null;
+  }
+  function freeBtn() {
+    return freeOne() ? '<button type="button" class="btn sm free-btn" id="ras-free-btn">' + Q.esc(T("ras_free_content")) + "</button>" : "";
+  }
+  function goFree() {
+    var x = freeOne();
+    if (!x) return;
+    // Not logged in: login first, then continue to the free content.
+    if (!me) { wantFree = true; return openLogin(null); }
+    var url = "ras-content.html?p=" + encodeURIComponent(x.id);
+    if (isOwned(x.id)) { location.href = url; return; }
+    var b = $("ras-free-btn"); if (b) b.disabled = true;
+    // First visit: the free package is added to the student's account, then its page opens.
+    Q.stu.sb.rpc("ras_claim_free", { p_package: x.id }).then(function (r) {
+      if (b) b.disabled = false;
+      if (r.error) {
+        var m = r.error.message || "";
+        return showMsg(T("ras_free_content"), x.title, /PACKAGE_EXPIRED/.test(m) ? T("ras_expired_msg")
+          : /function|schema cache/i.test(m) ? "Free content is being set up. Please try again in a little while." : Q.stu.errText(r.error, "Free content could not be opened. Please try again."));
+      }
+      location.href = url;
+    }, function (e) { if (b) b.disabled = false; showMsg(T("ras_free_content"), x.title, Q.stu.errText(e, "Free content could not be opened. Please try again.")); });
   }
 
   // Packages the logged-in student already has (assigned by an admin). Their Buy Now button becomes a "Purchased" label.
@@ -233,7 +260,8 @@
     accMenu(); openPop(accPop);
   }
   function drawGrid() {
-    var list = mine ? myPacks : packs;
+    // The free package is opened from the Free Content button, so it is not listed with the paid packages.
+    var list = (mine ? myPacks : packs).filter(function (x) { return !x.free; });
     $("ras-head").hidden = mine; $("ras-my-head").hidden = !mine;
     $("ras-grid").classList.toggle("mine", mine && list.length > 0);
     $("ras-grid").innerHTML = list.map(function (x) { return mine ? myRow(x) : Q.rasCardHtml(x, true); }).join("")
@@ -492,6 +520,7 @@
     if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
     // Home in the header: from My Packages it goes back to the list of all packages; from that list it opens the main website.
     if (mine && e.target.closest("#ras-home")) { e.preventDefault(); setMine(false); return window.scrollTo({ top: 0 }); }
+    if (e.target.closest("#ras-free-btn")) return goFree();
     if (e.target.closest("#ras-in")) return openLogin(null);
     if (e.target.closest("#ras-prof")) return openAccount();
     if (e.target.closest("#ras-my")) return setMine(!mine);
@@ -514,7 +543,7 @@
       }
       return;
     }
-    if (e.target.closest("[data-login-close]")) { wanted = null; wantOffer = false; wantMine = false; closePop(loginPop); }
+    if (e.target.closest("[data-login-close]")) { wanted = null; wantOffer = false; wantMine = false; wantFree = false; closePop(loginPop); }
   });
 
   if (!sb) return closed();

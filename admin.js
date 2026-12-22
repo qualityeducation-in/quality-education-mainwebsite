@@ -25,7 +25,8 @@
     tests: { label: "Test Series", one: "Test Series", table: "items", fixed: { kind: "test" }, fields: itemFields, cols: ["title", "exam", "price", "is_active"] },
     // RAS Mains Test Series packages (ras-mains.html and the home page section). SQL: update16.sql
     rasmains: {
-      label: "RAS Mains", one: "Package", table: "ras_packages", fixed: {}, cols: ["title", "price", "enrolled", "sort", "is_active"],
+      // Paid packages only: the free package has its own tab (RAS Mains > Free Content).
+      label: "RAS Mains", one: "Package", table: "ras_packages", fixed: { is_free: false }, cols: ["title", "price", "enrolled", "sort", "is_active"],
       activeLabels: ["Published", "Unpublished"],
       fields: [
         ["title", "Package name (e.g. RAS Mains Complete Test Series)", "text", 150, true],
@@ -36,7 +37,6 @@
         ["image_url", "Thumbnail photo", "image"],
         ["price", 'Price (₹). Leave empty to show "Enquire for price"', "number"],
         ["mrp", "MRP (₹). Shown struck through next to the price (optional)", "number"],
-        ["is_free", "Free package: no payment. The card shows \"Free\" and a Free Content button; a logged-in student gets the package at once. Price, MRP, Buy Now link and UPI are ignored", "check"],
         ["centres_on", "Offline centres: show the centres (Centres tab) on this package. The cities appear on the card, and before payment the student must choose a centre", "check"],
         ["top_copies_on", "Top 5 copies: in the rank list of a result, students of this package can download the copies of the top 5 students", "check"],
         ["dash_on", "Dashboard: show the Dashboard button (My Performance, Improvement Plan, Score Trend) to the students of this package", "check"],
@@ -95,6 +95,19 @@
       ]
     },
     // Paper Download > Codes & Symbols mein dikhta hai, upar alag tab nahi banta.
+    // The free package behind the Free Content button of the website (RAS Mains > Free Content > Free Package).
+    rfree: {
+      label: "RAS Mains", one: "Free Package", table: "ras_packages", fixed: { is_free: true }, hidden: true, cols: ["title", "enrolled", "sort", "is_active"],
+      activeLabels: ["Published", "Unpublished"],
+      fields: [
+        ["title", "Name of the free content (shown as the heading of its page)", "text", 150, true],
+        ["descr", "Short description (optional)", "textarea", 500],
+        ["image_url", "Picture (optional, shown in My Packages)", "image"],
+        ["valid_days", "Validity in days (required). Every student keeps the free content for this many days from the day of the first click. Example: 365", "number"],
+        ["sort", "Display order (lower number first)", "number"],
+        ["is_active", "Published: the Free Content button on the RAS Mains page opens this. When it is unpublished, new students cannot open it; students who already have it keep it in My Packages", "check"]
+      ]
+    },
     // Feedback sent by students from their account menu (Admin > RAS Mains > Feedback). Only published feedback is shown on the RAS Mains page.
     rfeedback: {
       label: "RAS Mains", one: "Feedback", table: "ras_feedback", fixed: {}, hidden: true, order: "created_at", cols: ["name", "rating", "body", "is_active"],
@@ -268,7 +281,7 @@
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
-  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "students", "payment", "centres", "feedback", "texts"];
+  var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "free", "students", "payment", "centres", "feedback", "texts"];
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
@@ -288,7 +301,7 @@
   window.addEventListener("hashchange", function () { if (!$("app").hidden && readView()) { drawTabs(); render(); } });
 
   // Abhi kis list par kaam ho raha hai (Paper Download ke andar Symbols ki apni list hai).
-  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : S.tab === "rasmains" && S.rsub === "centres" ? ENT.rcentres : S.tab === "rasmains" && S.rsub === "feedback" ? ENT.rfeedback : ENT[S.tab]; }
+  function EN() { return S.tab === "papers" && S.psub === "symbols" ? ENT.psymbols : S.tab === "rasmains" && S.rsub === "centres" ? ENT.rcentres : S.tab === "rasmains" && S.rsub === "feedback" ? ENT.rfeedback : S.tab === "rasmains" && S.rsub === "free" ? ENT.rfree : ENT[S.tab]; }
 
   function render() {
     saveView();
@@ -303,6 +316,8 @@
     else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
     else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
     else if (S.tab === "rasmains" && (S.rsub === "tests" || S.rsub === "mini")) loadRasTests();
+    else if (S.tab === "rasmains" && S.rsub === "free" && (fsub() === "tests" || fsub() === "mini")) loadRasTests();
+    else if (S.tab === "rasmains" && S.rsub === "free" && fsub() === "material") loadMaterials();
     else loadEntity();
   }
 
@@ -699,7 +714,8 @@
         + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
         + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
-      + (E === ENT.rfeedback ? rasPanel() + '<p class="hint">Feedback sent by students from their account menu (profile picture > Feedback) comes here as <b>Pending</b>. Press <b>Publish</b> to show it at the end of the RAS Mains page; Unpublish takes it off again. You can correct the text with Edit before publishing.</p>'
+      + (E === ENT.rfree ? rasPanel() + '<p class="hint">This is the free package behind the <b>Free Content</b> button of the RAS Mains page. Students open it with one click after login; it is not shown among the paid packages. Fill its Study Material, Tests and Mini Tests in the tabs above. Keep one free package published: with more than one, the button opens the first in the display order.</p>'
+        : E === ENT.rfeedback ? rasPanel() + '<p class="hint">Feedback sent by students from their account menu (profile picture > Feedback) comes here as <b>Pending</b>. Press <b>Publish</b> to show it at the end of the RAS Mains page; Unpublish takes it off again. You can correct the text with Edit before publishing.</p>'
         : E === ENT.rcentres ? rasPanel() + '<p class="hint">Add every offline centre here. The centres are shown only on packages whose "Offline centres" switch is on (Packages > Edit): the cities appear on the package card, and before payment the student sees every centre with its address and chooses one. Use "+ Add Centre" at the top.</p>'
         : S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
       + (E.hint ? '<p class="hint">' + esc(E.hint) + "</p>" : "") + form
@@ -951,11 +967,22 @@
       + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub === "list" || !S.rsub ? "on" : "") + '">Packages</button>'
       + '<button type="button" data-rsub="tests" class="' + (S.rsub === "tests" ? "on" : "") + '">Tests</button>'
       + '<button type="button" data-rsub="mini" class="' + (S.rsub === "mini" ? "on" : "") + '">Mini Tests</button>'
+      + '<button type="button" data-rsub="free" class="' + (S.rsub === "free" ? "on" : "") + '">Free Content</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="centres" class="' + (S.rsub === "centres" ? "on" : "") + '">Centres</button>'
       + '<button type="button" data-rsub="feedback" class="' + (S.rsub === "feedback" ? "on" : "") + '">Feedback</button>'
-      + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
+      + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>' + freeNav();
+  }
+  // Free Content has its own inner tabs: everything of the free package is kept apart from the paid packages.
+  try { S.fsub = sessionStorage.getItem("qe_ras_fsub") || "material"; } catch (err) { S.fsub = "material"; }
+  var FSUBS = [["material", "Study Material"], ["tests", "Tests"], ["mini", "Mini Tests"], ["setup", "Free Package"]];
+  function fsub() { return FSUBS.some(function (f) { return f[0] === S.fsub; }) ? S.fsub : "material"; }
+  function freeNav() {
+    if (S.rsub !== "free") return "";
+    return '<div class="subnav inner"><span class="sn-lab">Free Content</span>' + FSUBS.map(function (f) {
+      return '<button type="button" data-fsub="' + f[0] + '" class="' + (fsub() === f[0] ? "on" : "") + '">' + f[1] + "</button>";
+    }).join("") + "</div>";
   }
   function loadRasTexts() {
     Promise.all([sb.from("settings").select("*"), loadRasMeta()]).then(function (r) {
@@ -975,10 +1002,107 @@
         + '<div class="savebar"><button class="btn" type="submit">Save Page Text</button> <a href="' + esc(rasLink()) + '" target="_blank" rel="noopener" style="margin-left:14px;font-weight:700">View page ↗</a></div></form>';
     });
   }
-  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : S.rsub === "tests" || S.rsub === "mini" ? loadRasTests() : drawEntity(); }
+  function redrawRas() { S.rsub === "texts" ? loadRasTexts() : S.rsub === "students" ? loadStudents() : S.rsub === "payment" ? loadRasPayment() : S.rsub === "tests" || S.rsub === "mini" ? loadRasTests() : S.rsub === "free" && fsub() !== "setup" ? render() : drawEntity(); }
 
   /* ---------- RAS Mains > Tests: tests of each package, answer copies, marks and checked copies ---------- */
   // Tables ras_tests and ras_copies, private storage folder "ras" (SQL: update21.sql).
+  // Study material of Free Content (notes, videos, previous year papers, other).
+  var MT = { list: [], links: {}, edit: null, bad: false, freeId: 0 };
+  var MSEC = [["notes", "Notes PDF"], ["videos", "Guidance Videos"], ["pyq", "Previous Year Papers"], ["other", "Other"]];
+  var MKIND = [["pdf", "PDF file"], ["youtube", "YouTube video link"], ["link", "Other link"]];
+  function loadMaterials() {
+    Promise.all([sb.from("ras_packages").select("id,title,is_free,sort").eq("is_free", true).order("sort").order("id"), loadRasMeta(),
+      sb.from("ras_materials").select("*").order("sort").order("id"), sb.from("ras_material_packages").select("material_id,package_id")]).then(function (r) {
+      if (r[0].error) return fail(r[0].error);
+      MT.freeId = (r[0].data || []).length ? r[0].data[0].id : 0;
+      MT.bad = !!(r[2].error || r[3].error);
+      MT.links = {};
+      (r[3].data || []).forEach(function (x) { (MT.links[x.material_id] = MT.links[x.material_id] || []).push(x.package_id); });
+      MT.list = (r[2].data || []).filter(function (x) { return (MT.links[x.id] || []).indexOf(MT.freeId) > -1; });
+      drawMaterials();
+    });
+  }
+  function drawMaterials() {
+    var head = '<div class="head"><h1>RAS Mains</h1>' + (!MT.bad && MT.freeId && MT.edit === null ? '<button class="btn" type="button" id="mt-new">+ Add Study Material</button>' : "") + "</div>";
+    if (MT.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update46.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
+    if (!MT.freeId) { view.innerHTML = head + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
+    var name = function (list, k) { var f = list.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
+    var order = MSEC.map(function (x) { return x[0]; });
+    var rows = MT.list.slice().sort(function (a, b) { return order.indexOf(a.section) - order.indexOf(b.section) || (a.sort || 0) - (b.sort || 0) || a.id - b.id; }).map(function (x) {
+      var open = x.kind === "pdf" ? (x.file_path ? '<button class="link" type="button" data-tfile="' + esc(x.file_path) + '">View PDF</button>' : '<span class="off">no file</span>')
+        : (Q.safeLink(x.url) ? '<a class="link" target="_blank" rel="noopener" href="' + esc(Q.safeLink(x.url)) + '">Open link</a>' : '<span class="off">no link</span>');
+      return "<tr><td>" + (x.sort || 0) + '</td><td><span class="tpk">' + esc(name(MSEC, x.section)) + "</span></td><td><b>" + esc(x.title) + "</b>" + (x.note ? '<div class="mt-note">' + esc(x.note) + "</div>" : "")
+        + "</td><td>" + esc(name(MKIND, x.kind)) + "</td><td>" + open + '</td><td><span class="' + (x.is_active ? "live" : "off") + '">' + (x.is_active ? "Published" : "Hidden") + "</span></td>"
+        + '<td class="acts"><button class="link" type="button" data-mt-edit="' + x.id + '">Edit</button><button class="link del" type="button" data-mt-del="' + x.id + '">Delete</button></td></tr>';
+    }).join("");
+    view.innerHTML = head + rasPanel()
+      + '<p class="hint">Study material of Free Content. Each item goes into one of four boxes on the student page: Notes PDF, Guidance Videos, Previous Year Papers or Other. A box appears for students only when it has at least one published item. PDF files open inside the website; YouTube links play on the page.</p>'
+      + (MT.edit !== null ? materialForm() : "")
+      + (rows ? '<div class="tablewrap"><table><thead><tr><th>Order</th><th>Box</th><th>Title</th><th>Type</th><th>File / link</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        : MT.edit === null ? '<p class="hint">Nothing added yet. Use "+ Add Study Material" at the top.</p>' : "");
+    materialKindShow();
+  }
+  function materialForm() {
+    var x = MT.edit === "new" ? { section: "notes", kind: "pdf", is_active: true, sort: MT.list.length + 1 } : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
+    var opts = function (list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>"; }).join(""); };
+    return '<form class="panel" id="mt-form" autocomplete="off"><h2>' + (MT.edit === "new" ? "Add" : "Edit") + ' Study Material</h2><div class="fields">'
+      + '<label class="full">Title (shown to students)<input id="mt-title" maxlength="150" required value="' + esc(x.title || "") + '"></label>'
+      + '<label>Box on the student page<select id="mt-section">' + opts(MSEC, x.section) + "</select></label>"
+      + '<label>Type<select id="mt-kind">' + opts(MKIND, x.kind) + "</select></label>"
+      + '<label class="full" id="mt-file-box">PDF file' + (x.file_path ? ' <span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(x.file_path) + '">View</button> (choose a file only to replace it)' : "")
+      + '<input id="mt-file" type="file" accept="application/pdf,.pdf"></label>'
+      + '<label class="full" id="mt-url-box">Link (for a video: the YouTube link, for example https://youtu.be/...)<input id="mt-url" maxlength="500" inputmode="url" value="' + esc(x.url || "") + '"></label>'
+      + '<label class="full">Short note under the title (optional)<input id="mt-note" maxlength="200" value="' + esc(x.note || "") + '"></label>'
+      + '<label>Display order (lower number first)<input id="mt-sort" type="number" min="0" max="9999" value="' + (x.sort || 0) + '"></label>'
+      + '<label class="check"><input id="mt-active" type="checkbox"' + (x.is_active ? " checked" : "") + "> Published: show this item to students</label>"
+      + '</div><div class="savebar plain"><button class="btn" type="submit" id="mt-save">Save</button><button class="btn line" type="button" id="mt-cancel">Cancel</button></div></form>';
+  }
+  function materialKindShow() {
+    if (!$("mt-kind")) return;
+    var pdf = $("mt-kind").value === "pdf";
+    $("mt-file-box").hidden = !pdf; $("mt-url-box").hidden = pdf;
+  }
+  function saveMaterial() {
+    var old = MT.edit === "new" ? {} : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
+    var kind = $("mt-kind").value, title = $("mt-title").value.replace(/\s+/g, " ").trim(), url = $("mt-url").value.trim(), file = $("mt-file").files[0], btn = $("mt-save");
+    if (title.length < 2) { $("mt-title").focus(); return flash("Enter the title.", true); }
+    if (kind === "pdf" && !file && !old.file_path) return flash("Choose the PDF file.", true);
+    if (kind !== "pdf") {
+      if (!/^https:\/\/\S+$/i.test(url)) { $("mt-url").focus(); return flash("Enter the full link, starting with https://", true); }
+      if (kind === "youtube" && !/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/.test(url)) { $("mt-url").focus(); return flash("For a video, paste the link of one YouTube video (for example https://youtu.be/... or https://www.youtube.com/watch?v=...).", true); }
+    }
+    var row = { title: title, section: $("mt-section").value, kind: kind, note: $("mt-note").value.replace(/\s+/g, " ").trim(), url: kind === "pdf" ? "" : url,
+      sort: Math.max(0, Math.min(9999, Number($("mt-sort").value) || 0)), is_active: $("mt-active").checked };
+    if (kind !== "pdf") row.file_path = "";
+    btn.disabled = true;
+    var stop = function (err) { btn.disabled = false; fail(err); };
+    var saved = MT.edit === "new"
+      ? sb.from("ras_materials").insert([row]).select().then(function (r) { if (r.error) throw r.error; MT.edit = r.data[0].id; return r.data[0].id; }) // a retry after a failed upload updates this item
+      : sb.from("ras_materials").update(row).eq("id", old.id).then(function (r) { if (r.error) throw r.error; return old.id; });
+    saved.then(function (id) {
+      // The PDF is kept in the private storage, in the folder of its item.
+      if (kind !== "pdf" || !file) return id;
+      return rasUpload(file, "materials/" + id + "/" + Date.now() + ".pdf", true).then(function (path) {
+        return sb.from("ras_materials").update({ file_path: path }).eq("id", id).then(function (r) {
+          if (r.error) throw r.error;
+          if (old.file_path) sb.storage.from("ras").remove([old.file_path]);
+          return id;
+        });
+      });
+    }).then(function (id) {
+      if ((MT.links[id] || []).indexOf(MT.freeId) > -1) return;
+      return sb.from("ras_material_packages").insert([{ material_id: id, package_id: MT.freeId }]).then(function (r) { if (r.error) throw r.error; });
+    }).then(function () { MT.edit = null; flash("Study material saved."); loadMaterials(); }).catch(stop);
+  }
+  function delMaterial(id) {
+    var x = MT.list.filter(function (m) { return m.id === id; })[0];
+    if (!x || !window.confirm('Delete "' + x.title + '"? Students will no longer see it.')) return;
+    sb.from("ras_materials").delete().eq("id", id).then(function (r) {
+      if (r.error) return fail(r.error);
+      if (x.file_path) sb.storage.from("ras").remove([x.file_path]);
+      flash("Deleted."); loadMaterials();
+    });
+  }
   var TS = { pack: Number(sessionStorage.getItem("qe_ras_tp")) || 0, packs: [], tests: [], counts: {}, edit: null, bad: false, copiesOf: null, copies: [], stu: {} };
   // [column prefix, label, short name in the list]. The answer key has a Hindi file and an English file.
   var TFILES = [["schedule", "Schedule (PDF or image)", "schedule"], ["paper", "Test paper (PDF)", "paper"], ["key", "Answer key - Hindi (PDF)", "key Hindi"], ["key_en", "Answer key - English (PDF)", "key English"],
@@ -1023,9 +1147,20 @@
         if (TS.linkBad) TS.all.forEach(function (x) { TS.links[x.id] = x.package_id ? [x.package_id] : []; });
         else ((l && l.data) || []).forEach(function (x) { (TS.links[x.test_id] = TS.links[x.test_id] || []).push(x.package_id); });
         // The Tests tab and the Mini Tests tab share everything; a test belongs to one of them by its kind.
-        TS.kind = S.rsub === "mini" ? "mini" : "test";
+        // Free Content keeps its own tests: they are listed only in its tab, and the Tests tabs list only the others.
+        TS.free = S.rsub === "free";
+        var freeIds = TS.packs.filter(function (p) { return p.is_free; }).map(function (p) { return p.id; });
+        TS.freeId = freeIds.length ? freeIds[0] : 0;
+        TS.kind = (TS.free ? fsub() : S.rsub) === "mini" ? "mini" : "test";
         TS.all = TS.all.filter(function (x) { return (x.kind || "test") === TS.kind; });
-        TS.tests = TS.pack ? TS.all.filter(function (x) { return (TS.links[x.id] || []).indexOf(TS.pack) > -1; }) : TS.all;
+        if (TS.free) {
+          TS.pack = TS.freeId;
+          TS.all = TS.all.filter(function (x) { return (TS.links[x.id] || []).some(function (id) { return freeIds.indexOf(id) > -1; }); });
+        } else {
+          if (freeIds.indexOf(TS.pack) > -1) TS.pack = 0;
+          TS.all = TS.all.filter(function (x) { var ids = TS.links[x.id] || []; return !ids.length || ids.some(function (id) { return freeIds.indexOf(id) < 0; }); });
+        }
+        TS.tests = TS.pack && !TS.free ? TS.all.filter(function (x) { return (TS.links[x.id] || []).indexOf(TS.pack) > -1; }) : TS.all;
         if (TS.bad || !TS.tests.length) return TS.copiesOf ? loadRasCopies() : drawRasTests();
         return sb.from("ras_copies").select("test_id,marks").in("test_id", TS.tests.map(function (x) { return x.id; })).then(function (c) {
           (c.data || []).forEach(function (x) {
@@ -1052,6 +1187,7 @@
   function drawRasTests() {
     var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add ' + tsWord() + "</button>" : "") + "</div>";
     if (TS.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update21.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
+    if (TS.free && !TS.freeId) { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
     if (!TS.packs.length) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. A test is shown to students through the packages you tick in it.</p>'; return; }
     var packNames = function (id) {
       var ids = TS.links[id] || [];
@@ -1070,7 +1206,7 @@
       + (TS.linkBad ? '<p class="hint bad"><b>One step is pending.</b> Run update41.sql once in Supabase (SQL Editor), then refresh this page. Until then a test can be shown in one package only.</p>' : "")
       + '<p class="hint">Tests are common for all packages: create a test once and tick the packages that should show it (Edit > "Show this test in these packages"). The rank list of a test covers the students of all its packages. A student who has a package sees a <b>Content</b> button on it; the content page shows its tests with Schedule, Test Paper and Upload Paper. '
       + "When you <b>close</b> uploads for a test, its Answer Key appears for students. When you turn the <b>result</b> on, students see the rank list and their own checked copy.</p>"
-      + '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Show tests of<select id="ts-pack"><option value="0">All packages</option>' + TS.packs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>"
+      + (TS.free ? "" : '<div class="tools"><label style="display:flex;align-items:center;gap:8px;font-weight:600">Show tests of<select id="ts-pack"><option value="0">All packages</option>' + TS.packs.filter(function (x) { return !x.is_free; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === TS.pack ? " selected" : "") + ">" + esc(x.title) + "</option>"; }).join("") + "</select></label></div>")
       + (TS.edit !== null ? testForm() : "")
       + (rows ? '<div class="scroll"><table><thead><tr><th>Order</th><th>Test</th><th>Last date</th><th>Files</th><th>Answer copies</th><th>Paper upload</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
         : TS.edit === null ? '<p class="hint">' + (p ? "No test is shown in this package yet. Open a test with Edit and tick this package, or use \"+ Add " + tsWord() + "\" at the top." : "No " + tsWord().toLowerCase() + " yet. Use \"+ Add " + tsWord() + "\" at the top.") + "</p>" : "")
@@ -1088,10 +1224,12 @@
       + '<label>Last date for students to upload their paper (shown on the test)<input id="ts-last" type="date" value="' + esc(t.upload_last || "") + '"></label>'
       + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
       + '<label>Display order (lower number first)<input id="ts-sort" type="number" min="0" max="9999" value="' + (t.sort || 0) + '"></label>'
-      + '<div class="full tpick"><b>Show this test in these packages</b><span class="tpick-list">' + TS.packs.map(function (x) {
+      // In Free Content the test belongs to the free package: no package switches, only hidden ticks that keep its links.
+      + (TS.free ? '<span hidden>' + TS.packs.filter(function (x) { return x.id === TS.freeId || (TS.edit !== "new" && (TS.links[t.id] || []).indexOf(x.id) > -1); }).map(function (x) { return '<input type="checkbox" class="ts-pk" value="' + x.id + '" checked>'; }).join("") + "</span>" : "")
+      + (TS.free ? "" : '<div class="full tpick"><b>Show this test in these packages</b><span class="tpick-list">' + TS.packs.filter(function (x) { return !x.is_free; }).map(function (x) {
           var on = TS.edit === "new" ? x.id === TS.pack : (TS.links[t.id] || []).indexOf(x.id) > -1;
           return '<label class="check"><input type="checkbox" class="ts-pk" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
-        }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>'
+        }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>')
       + '<label class="full">Questions as text (optional). Students read them on the page with a "View Questions" button; no PDF is needed. Write one question per line, for example: Question 1 - ...'
       + '<textarea id="ts-qtext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.q_text || "") + "</textarea></label>"
       + '<label class="full">Answer key as text (optional)<textarea id="ts-ktext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.key_text || "") + "</textarea></label>"
@@ -2010,6 +2148,7 @@
   });
   view.addEventListener("change", function (e) {
     if (e.target.id === "stu-pack") { R.stuPack = e.target.value; R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
+    if (e.target.id === "mt-kind") return materialKindShow();
     if (e.target.id === "ts-pack") { TS.pack = Number(e.target.value); sessionStorage.setItem("qe_ras_tp", String(TS.pack)); TS.edit = null; TS.copiesOf = null; return loadRasTests(); }
     var t = e.target;
     if (t.id === "fs") { S.fs = t.value; $("enq-body").innerHTML = enqRows(); }
@@ -2108,7 +2247,11 @@
         R.key = rk; flash(rk ? "Test link ready. Copy it and send it to the people who should see the page." : "Test link turned off."); redrawRas();
       });
     }
-    if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; TS.edit = null; TS.copiesOf = null; return render(); }
+    if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; TS.edit = null; TS.copiesOf = null; MT.edit = null; return render(); }
+    if (t.dataset.fsub) { S.fsub = t.dataset.fsub; try { sessionStorage.setItem("qe_ras_fsub", S.fsub); } catch (err) {} S.edit = null; TS.edit = null; TS.copiesOf = null; MT.edit = null; return render(); }
+    if (t.id === "mt-new" || t.id === "mt-cancel") { MT.edit = t.id === "mt-new" ? "new" : null; drawMaterials(); if (MT.edit) $("mt-title").focus(); return; }
+    if (t.dataset.mtEdit) { MT.edit = Number(t.dataset.mtEdit); drawMaterials(); return $("mt-title").focus(); }
+    if (t.dataset.mtDel) return delMaterial(Number(t.dataset.mtDel));
     if (t.id === "ts-new" || t.id === "ts-cancel") { TS.edit = t.id === "ts-new" ? "new" : null; drawRasTests(); if (TS.edit) $("ts-title").focus(); return; }
     if (t.dataset.tedit) { TS.edit = Number(t.dataset.tedit); drawRasTests(); $("ts-form").scrollIntoView({ block: "start" }); return; }
     if (t.dataset.tfile) return openRasFile(t.dataset.tfile);
@@ -2288,6 +2431,7 @@
     if (e.target.id === "pay-form") return saveRasPayment();
     if (e.target.id === "rz-form") return saveRazorpay();
     if (e.target.id === "ts-form") return saveTest();
+    if (e.target.id === "mt-form") return saveMaterial();
     if (e.target.id === "ts-banner-form") {
       var bf = $("e-content_banner-file").files[0], bb = $("ts-banner-save");
       bb.disabled = true;

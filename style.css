@@ -1176,3 +1176,18 @@ dialog.acc-pop{width:min(94vw,440px);text-align:left}
 .pbar.rbar{background:linear-gradient(90deg,#4A0D1C,#B4232F 50%,#4A0D1C);background-size:200% 100%;border-bottom-color:#FFD24A}
 .pbar.rbar i{background:#FFD24A;color:#4A0D1C}
 .pbar.rbar b{background:linear-gradient(135deg,#0A1640,#1B3A9B);color:#fff}
+/* Free Content button and study material boxes */
+.btn.sm.free-btn{background:#15803D;border-color:#15803D;color:#fff;box-shadow:0 6px 14px rgba(21,128,61,.22)}
+.btn.sm.free-btn:hover{background:#166534;border-color:#166534}
+.ras-acct.guest{gap:8px}
+.ras-acct.guest .who:empty + .free-btn{margin-left:auto}
+.ras-acct.guest .free-btn + .btn{margin-left:0}
+@media (max-width:520px){.ras-acct .acts{gap:6px}.ras-acct .acts .btn{padding:9px 4px;font-size:.8rem;white-space:nowrap}}
+.rc-tile.mat.notes .i{background:#FDECEC;color:#B91C1C}
+.rc-tile.mat.videos .i{background:#FEE9E7;color:#DC2626}
+.rc-tile.mat.pyq .i{background:#F1EBFF;color:#6D28D9}
+.rc-tile.mat.other .i{background:#E6F6F8;color:#0E7490}
+.rc-mat a.rc-btn{text-decoration:none;display:inline-flex;align-items:center}
+.rc-video{margin-top:12px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.rc-video[hidden]{display:none}
+.rc-video iframe{width:100%;height:100%;border:0;display:block}

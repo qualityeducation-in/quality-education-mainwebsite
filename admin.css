@@ -561,3 +561,9 @@ label.check input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 .tpick-list{display:grid;gap:8px}
 .upnote{display:block;margin-top:4px;font-size:.72rem;font-weight:600;color:#3346A8;white-space:nowrap}
 .upnote.end{color:#B42318}
+
+/* Free Content: inner tabs under the RAS Mains tabs, and notes in the study material list */
+.subnav.inner{margin-top:-6px;padding:8px 10px;border:1px dashed #C9D2EE;border-radius:14px;background:#F7F9FF;align-items:center}
+.subnav.inner .sn-lab{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#3346A8;margin-right:6px}
+.mt-note{font-size:.8rem;color:var(--muted);margin-top:2px}
+#mt-form label[hidden]{display:none}
