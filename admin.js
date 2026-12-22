@@ -1007,18 +1007,20 @@
   /* ---------- RAS Mains > Tests: tests of each package, answer copies, marks and checked copies ---------- */
   // Tables ras_tests and ras_copies, private storage folder "ras" (SQL: update21.sql).
   // Study material of Free Content (notes, videos, previous year papers, other).
-  var MT = { list: [], links: {}, edit: null, bad: false, freeId: 0 };
+  var MT = { list: [], links: {}, edit: null, bad: false, freeId: 0, frees: [] };
   var MSEC = [["notes", "Notes PDF"], ["videos", "Guidance Videos"], ["pyq", "Previous Year Papers"], ["other", "Other"]];
   var MKIND = [["pdf", "PDF file"], ["youtube", "YouTube video link"], ["link", "Other link"]];
   function loadMaterials() {
     Promise.all([sb.from("ras_packages").select("id,title,is_free,sort").eq("is_free", true).order("sort").order("id"), loadRasMeta(),
       sb.from("ras_materials").select("*").order("sort").order("id"), sb.from("ras_material_packages").select("material_id,package_id")]).then(function (r) {
       if (r[0].error) return fail(r[0].error);
-      MT.freeId = (r[0].data || []).length ? r[0].data[0].id : 0;
+      MT.frees = r[0].data || [];
+      MT.freeId = MT.frees.length ? MT.frees[0].id : 0;
       MT.bad = !!(r[2].error || r[3].error);
       MT.links = {};
       (r[3].data || []).forEach(function (x) { (MT.links[x.material_id] = MT.links[x.material_id] || []).push(x.package_id); });
-      MT.list = (r[2].data || []).filter(function (x) { return (MT.links[x.id] || []).indexOf(MT.freeId) > -1; });
+      var freeIds = MT.frees.map(function (p) { return p.id; });
+      MT.list = (r[2].data || []).filter(function (x) { return (MT.links[x.id] || []).some(function (id) { return freeIds.indexOf(id) > -1; }); });
       drawMaterials();
     });
   }
@@ -1032,6 +1034,7 @@
       var open = x.kind === "pdf" ? (x.file_path ? '<button class="link" type="button" data-tfile="' + esc(x.file_path) + '">View PDF</button>' : '<span class="off">no file</span>')
         : (Q.safeLink(x.url) ? '<a class="link" target="_blank" rel="noopener" href="' + esc(Q.safeLink(x.url)) + '">Open link</a>' : '<span class="off">no link</span>');
       return "<tr><td>" + (x.sort || 0) + '</td><td><span class="tpk">' + esc(name(MSEC, x.section)) + "</span></td><td><b>" + esc(x.title) + "</b>" + (x.note ? '<div class="mt-note">' + esc(x.note) + "</div>" : "")
+        + (MT.frees.length > 1 ? '<div class="tpks">' + MT.frees.filter(function (p) { return (MT.links[x.id] || []).indexOf(p.id) > -1; }).map(function (p) { return '<span class="tpk">' + esc(p.title) + "</span>"; }).join("") + "</div>" : "")
         + "</td><td>" + esc(name(MKIND, x.kind)) + "</td><td>" + open + '</td><td><span class="' + (x.is_active ? "live" : "off") + '">' + (x.is_active ? "Published" : "Hidden") + "</span></td>"
         + '<td class="acts"><button class="link" type="button" data-mt-edit="' + x.id + '">Edit</button><button class="link del" type="button" data-mt-del="' + x.id + '">Delete</button></td></tr>';
     }).join("");
@@ -1053,6 +1056,10 @@
       + '<input id="mt-file" type="file" accept="application/pdf,.pdf"></label>'
       + '<label class="full" id="mt-url-box">Link (for a video: the YouTube link, for example https://youtu.be/...)<input id="mt-url" maxlength="500" inputmode="url" value="' + esc(x.url || "") + '"></label>'
       + '<label class="full">Short note under the title (optional)<input id="mt-note" maxlength="200" value="' + esc(x.note || "") + '"></label>'
+      + '<div class="full tpick"><b>Show this item in these free packages</b><span class="tpick-list">' + MT.frees.map(function (p) {
+          var on = MT.edit === "new" ? MT.frees.length === 1 : (MT.links[x.id] || []).indexOf(p.id) > -1;
+          return '<label class="check"><input type="checkbox" class="mt-pk" value="' + p.id + '"' + (on ? " checked" : "") + "> " + esc(p.title) + "</label>";
+        }).join("") + '</span><small class="help">Students who joined a ticked free package see this item. Tick at least one.</small></div>'
       + '<label>Display order (lower number first)<input id="mt-sort" type="number" min="0" max="9999" value="' + (x.sort || 0) + '"></label>'
       + '<label class="check"><input id="mt-active" type="checkbox"' + (x.is_active ? " checked" : "") + "> Published: show this item to students</label>"
       + '</div><div class="savebar plain"><button class="btn" type="submit" id="mt-save">Save</button><button class="btn line" type="button" id="mt-cancel">Cancel</button></div></form>';
@@ -1066,6 +1073,8 @@
     var old = MT.edit === "new" ? {} : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
     var kind = $("mt-kind").value, title = $("mt-title").value.replace(/\s+/g, " ").trim(), url = $("mt-url").value.trim(), file = $("mt-file").files[0], btn = $("mt-save");
     if (title.length < 2) { $("mt-title").focus(); return flash("Enter the title.", true); }
+    var mpks = Array.prototype.map.call(document.querySelectorAll(".mt-pk:checked"), function (c) { return Number(c.value); });
+    if (!mpks.length) return flash("Tick at least one free package for this item.", true);
     if (kind === "pdf" && !file && !old.file_path) return flash("Choose the PDF file.", true);
     if (kind !== "pdf") {
       if (!/^https:\/\/\S+$/i.test(url)) { $("mt-url").focus(); return flash("Enter the full link, starting with https://", true); }
@@ -1090,8 +1099,12 @@
         });
       });
     }).then(function (id) {
-      if ((MT.links[id] || []).indexOf(MT.freeId) > -1) return;
-      return sb.from("ras_material_packages").insert([{ material_id: id, package_id: MT.freeId }]).then(function (r) { if (r.error) throw r.error; });
+      // Bring the package links in step with the ticks: remove the unticked free packages, add the newly ticked ones.
+      var had = MT.links[id] || [], freeIds = MT.frees.map(function (p) { return p.id; });
+      var gone = had.filter(function (p) { return freeIds.indexOf(p) > -1 && mpks.indexOf(p) < 0; }), add = mpks.filter(function (p) { return had.indexOf(p) < 0; });
+      return Promise.all(gone.map(function (g) { return sb.from("ras_material_packages").delete().eq("material_id", id).eq("package_id", g); }))
+        .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return add.length ? sb.from("ras_material_packages").insert(add.map(function (p) { return { material_id: id, package_id: p }; })) : {}; })
+        .then(function (r) { if (r && r.error) throw r.error; });
     }).then(function () { MT.edit = null; flash("Study material saved."); loadMaterials(); }).catch(stop);
   }
   function delMaterial(id) {
@@ -1225,11 +1238,21 @@
       + '<label>Maximum marks<input id="ts-max" type="number" min="0" max="1000" value="' + (t.max_marks || 0) + '"></label>'
       + '<label>Display order (lower number first)<input id="ts-sort" type="number" min="0" max="9999" value="' + (t.sort || 0) + '"></label>'
       // In Free Content the test belongs to the free package: no package switches, only hidden ticks that keep its links.
-      + (TS.free ? '<span hidden>' + TS.packs.filter(function (x) { return x.id === TS.freeId || (TS.edit !== "new" && (TS.links[t.id] || []).indexOf(x.id) > -1); }).map(function (x) { return '<input type="checkbox" class="ts-pk" value="' + x.id + '" checked>'; }).join("") + "</span>" : "")
+      // Free Content: the free packages are offered as ticks. A link to a paid package (made in the main Tests tab) is kept as it is.
+      + (TS.free ? '<span hidden>' + TS.packs.filter(function (x) { return !x.is_free && TS.edit !== "new" && (TS.links[t.id] || []).indexOf(x.id) > -1; }).map(function (x) { return '<input type="checkbox" class="ts-pk" value="' + x.id + '" checked>'; }).join("") + "</span>"
+        + '<div class="full tpick"><b>Show this ' + tsWord() + ' in these free packages</b><span class="tpick-list">' + TS.packs.filter(function (x) { return x.is_free; }).map(function (x, i, all) {
+          var on = TS.edit === "new" ? all.length === 1 : (TS.links[t.id] || []).indexOf(x.id) > -1;
+          return '<label class="check"><input type="checkbox" class="ts-pk ts-pk-free" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
+        }).join("") + '</span><small class="help">Students who joined a ticked free package see this ' + tsWord() + ". Tick at least one.</small></div>" : "")
       + (TS.free ? "" : '<div class="full tpick"><b>Show this test in these packages</b><span class="tpick-list">' + TS.packs.filter(function (x) { return !x.is_free; }).map(function (x) {
           var on = TS.edit === "new" ? x.id === TS.pack : (TS.links[t.id] || []).indexOf(x.id) > -1;
           return '<label class="check"><input type="checkbox" class="ts-pk" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
-        }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>')
+        }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>'
+        // A test can also be shared with Free Content: the free packages are offered in their own group.
+        + (TS.packs.some(function (x) { return x.is_free; }) ? '<div class="full tpick"><b>Also show in Free Content (optional)</b><span class="tpick-list">' + TS.packs.filter(function (x) { return x.is_free; }).map(function (x) {
+          var on = TS.edit !== "new" && (TS.links[t.id] || []).indexOf(x.id) > -1;
+          return '<label class="check"><input type="checkbox" class="ts-pk" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
+        }).join("") + '</span><small class="help">Tick a free package to give this ' + tsWord() + " to its students too. Leave empty for a paid-only " + tsWord() + ".</small></div>" : ""))
       + '<label class="full">Questions as text (optional). Students read them on the page with a "View Questions" button; no PDF is needed. Write one question per line, for example: Question 1 - ...'
       + '<textarea id="ts-qtext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.q_text || "") + "</textarea></label>"
       + '<label class="full">Answer key as text (optional)<textarea id="ts-ktext" rows="8" maxlength="60000" spellcheck="false">' + esc(t.key_text || "") + "</textarea></label>"
@@ -1261,6 +1284,7 @@
     var btn = $("ts-save"), title = $("ts-title").value.trim();
     if (!title) { $("ts-title").focus(); return flash("Enter the test title.", true); }
     var pks = Array.prototype.map.call(document.querySelectorAll(".ts-pk:checked"), function (c) { return Number(c.value); });
+    if (TS.free && !document.querySelector(".ts-pk-free:checked")) return flash("Tick at least one free package for this " + tsWord() + ".", true);
     if (!pks.length && !window.confirm("No package is ticked, so students will not see this test. Save it anyway?")) return;
     // package_id is the old single-package column: it is kept in step for databases where update41.sql is not run yet.
     // The kind is sent only for a mini test, so ordinary tests keep saving before update42.sql is run.
