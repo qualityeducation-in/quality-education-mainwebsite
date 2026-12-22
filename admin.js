@@ -317,7 +317,7 @@
     else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
     else if (S.tab === "rasmains" && (S.rsub === "tests" || S.rsub === "mini")) loadRasTests();
     else if (S.tab === "rasmains" && S.rsub === "free" && (fsub() === "tests" || fsub() === "mini")) loadRasTests();
-    else if (S.tab === "rasmains" && S.rsub === "free" && fsub() === "material") loadMaterials();
+    else if (S.tab === "rasmains" && S.rsub === "free" && (fsub() === "material" || fsub() === "schedule")) loadMaterials();
     else loadEntity();
   }
 
@@ -976,7 +976,7 @@
   }
   // Free Content has its own inner tabs: everything of the free package is kept apart from the paid packages.
   try { S.fsub = sessionStorage.getItem("qe_ras_fsub") || "material"; } catch (err) { S.fsub = "material"; }
-  var FSUBS = [["material", "Study Material"], ["tests", "Tests"], ["mini", "Mini Tests"], ["setup", "Free Package"]];
+  var FSUBS = [["material", "Study Material"], ["schedule", "Schedule"], ["tests", "Tests"], ["mini", "Mini Tests"], ["setup", "Free Package"]];
   function fsub() { return FSUBS.some(function (f) { return f[0] === S.fsub; }) ? S.fsub : "material"; }
   function freeNav() {
     if (S.rsub !== "free") return "";
@@ -1020,12 +1020,14 @@
       MT.links = {};
       (r[3].data || []).forEach(function (x) { (MT.links[x.material_id] = MT.links[x.material_id] || []).push(x.package_id); });
       var freeIds = MT.frees.map(function (p) { return p.id; });
-      MT.list = (r[2].data || []).filter(function (x) { return (MT.links[x.id] || []).some(function (id) { return freeIds.indexOf(id) > -1; }); });
+      // The Schedule tab holds the items of the "schedule" box; Study Material holds the other four boxes.
+      MT.sched = fsub() === "schedule";
+      MT.list = (r[2].data || []).filter(function (x) { return (x.section === "schedule") === MT.sched && (MT.links[x.id] || []).some(function (id) { return freeIds.indexOf(id) > -1; }); });
       drawMaterials();
     });
   }
   function drawMaterials() {
-    var head = '<div class="head"><h1>RAS Mains</h1>' + (!MT.bad && MT.freeId && MT.edit === null ? '<button class="btn" type="button" id="mt-new">+ Add Study Material</button>' : "") + "</div>";
+    var head = '<div class="head"><h1>RAS Mains</h1>' + (!MT.bad && MT.freeId && MT.edit === null ? '<button class="btn" type="button" id="mt-new">' + (MT.sched ? "+ Add Schedule" : "+ Add Study Material") + "</button>" : "") + "</div>";
     if (MT.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update46.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
     if (!MT.freeId) { view.innerHTML = head + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
     var name = function (list, k) { var f = list.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
@@ -1033,24 +1035,25 @@
     var rows = MT.list.slice().sort(function (a, b) { return order.indexOf(a.section) - order.indexOf(b.section) || (a.sort || 0) - (b.sort || 0) || a.id - b.id; }).map(function (x) {
       var open = x.kind === "pdf" ? (x.file_path ? '<button class="link" type="button" data-tfile="' + esc(x.file_path) + '">View PDF</button>' : '<span class="off">no file</span>')
         : (Q.safeLink(x.url) ? '<a class="link" target="_blank" rel="noopener" href="' + esc(Q.safeLink(x.url)) + '">Open link</a>' : '<span class="off">no link</span>');
-      return "<tr><td>" + (x.sort || 0) + '</td><td><span class="tpk">' + esc(name(MSEC, x.section)) + "</span></td><td><b>" + esc(x.title) + "</b>" + (x.note ? '<div class="mt-note">' + esc(x.note) + "</div>" : "")
+      return "<tr><td>" + (x.sort || 0) + "</td>" + (MT.sched ? "" : '<td><span class="tpk">' + esc(name(MSEC, x.section)) + "</span></td>") + "<td><b>" + esc(x.title) + "</b>" + (x.note ? '<div class="mt-note">' + esc(x.note) + "</div>" : "")
         + (MT.frees.length > 1 ? '<div class="tpks">' + MT.frees.filter(function (p) { return (MT.links[x.id] || []).indexOf(p.id) > -1; }).map(function (p) { return '<span class="tpk">' + esc(p.title) + "</span>"; }).join("") + "</div>" : "")
         + "</td><td>" + esc(name(MKIND, x.kind)) + "</td><td>" + open + '</td><td><span class="' + (x.is_active ? "live" : "off") + '">' + (x.is_active ? "Published" : "Hidden") + "</span></td>"
         + '<td class="acts"><button class="link" type="button" data-mt-edit="' + x.id + '">Edit</button><button class="link del" type="button" data-mt-del="' + x.id + '">Delete</button></td></tr>';
     }).join("");
     view.innerHTML = head + rasPanel()
-      + '<p class="hint">Study material of Free Content. Each item goes into one of four boxes on the student page: Notes PDF, Guidance Videos, Previous Year Papers or Other. A box appears for students only when it has at least one published item. PDF files open inside the website; YouTube links play on the page.</p>'
+      + (MT.sched ? '<p class="hint">Schedule of Free Content (for example the test schedule PDF). Students see a <b>Schedule</b> box before the Tests box. With one PDF the box opens it directly; with more items it shows a list.</p>'
+        : '<p class="hint">Study material of Free Content. Each item goes into one of four boxes on the student page: Notes PDF, Guidance Videos, Previous Year Papers or Other. A box appears for students only when it has at least one published item. PDF files open inside the website; YouTube links play on the page.</p>')
       + (MT.edit !== null ? materialForm() : "")
-      + (rows ? '<div class="tablewrap"><table><thead><tr><th>Order</th><th>Box</th><th>Title</th><th>Type</th><th>File / link</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-        : MT.edit === null ? '<p class="hint">Nothing added yet. Use "+ Add Study Material" at the top.</p>' : "");
+      + (rows ? '<div class="tablewrap"><table><thead><tr><th>Order</th>' + (MT.sched ? "" : "<th>Box</th>") + '<th>Title</th><th>Type</th><th>File / link</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        : MT.edit === null ? '<p class="hint">Nothing added yet. Use "' + (MT.sched ? "+ Add Schedule" : "+ Add Study Material") + '" at the top.</p>' : "");
     materialKindShow();
   }
   function materialForm() {
-    var x = MT.edit === "new" ? { section: "notes", kind: "pdf", is_active: true, sort: MT.list.length + 1 } : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
+    var x = MT.edit === "new" ? { section: MT.sched ? "schedule" : "notes", kind: "pdf", is_active: true, sort: MT.list.length + 1 } : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
     var opts = function (list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>"; }).join(""); };
-    return '<form class="panel" id="mt-form" autocomplete="off"><h2>' + (MT.edit === "new" ? "Add" : "Edit") + ' Study Material</h2><div class="fields">'
+    return '<form class="panel" id="mt-form" autocomplete="off"><h2>' + (MT.edit === "new" ? "Add" : "Edit") + (MT.sched ? " Schedule" : " Study Material") + '</h2><div class="fields">'
       + '<label class="full">Title (shown to students)<input id="mt-title" maxlength="150" required value="' + esc(x.title || "") + '"></label>'
-      + '<label>Box on the student page<select id="mt-section">' + opts(MSEC, x.section) + "</select></label>"
+      + (MT.sched ? '<input type="hidden" id="mt-section" value="schedule">' : '<label>Box on the student page<select id="mt-section">' + opts(MSEC, x.section) + "</select></label>")
       + '<label>Type<select id="mt-kind">' + opts(MKIND, x.kind) + "</select></label>"
       + '<label class="full" id="mt-file-box">PDF file' + (x.file_path ? ' <span class="live">uploaded</span> <button class="link" type="button" data-tfile="' + esc(x.file_path) + '">View</button> (choose a file only to replace it)' : "")
       + '<input id="mt-file" type="file" accept="application/pdf,.pdf"></label>'
@@ -1084,7 +1087,8 @@
       sort: Math.max(0, Math.min(9999, Number($("mt-sort").value) || 0)), is_active: $("mt-active").checked };
     if (kind !== "pdf") row.file_path = "";
     btn.disabled = true;
-    var stop = function (err) { btn.disabled = false; fail(err); };
+    // Before update47.sql is run the database does not know the "schedule" box yet.
+    var stop = function (err) { btn.disabled = false; if (MT.sched && /check constraint|section_check/i.test((err && err.message) || "")) return flash("One step is pending: run update47.sql once in Supabase (SQL Editor), then save again.", true); fail(err); };
     var saved = MT.edit === "new"
       ? sb.from("ras_materials").insert([row]).select().then(function (r) { if (r.error) throw r.error; MT.edit = r.data[0].id; return r.data[0].id; }) // a retry after a failed upload updates this item
       : sb.from("ras_materials").update(row).eq("id", old.id).then(function (r) { if (r.error) throw r.error; return old.id; });
@@ -1105,7 +1109,7 @@
       return Promise.all(gone.map(function (g) { return sb.from("ras_material_packages").delete().eq("material_id", id).eq("package_id", g); }))
         .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return add.length ? sb.from("ras_material_packages").insert(add.map(function (p) { return { material_id: id, package_id: p }; })) : {}; })
         .then(function (r) { if (r && r.error) throw r.error; });
-    }).then(function () { MT.edit = null; flash("Study material saved."); loadMaterials(); }).catch(stop);
+    }).then(function () { MT.edit = null; flash(MT.sched ? "Schedule saved." : "Study material saved."); loadMaterials(); }).catch(stop);
   }
   function delMaterial(id) {
     var x = MT.list.filter(function (m) { return m.id === id; })[0];

@@ -53,6 +53,8 @@
     show((img ? '<div class="rc-banner"><img src="' + e(img) + '" alt="' + e(pack.title) + '"></div>' : '<div class="rc-banner none"><span>' + e(pack.title) + "</span></div>")
       + '<h1 class="rc-title">' + e(pack.title) + "</h1>" + peekBar()
       + '<div class="rc-tiles">' + (dashOn ? '<a class="rc-tile dash" href="#dashboard">' + DASH_ICON + "<b>" + e(T("rc_dash")) + "</b></a>" : "")
+      // Schedule comes before the tests. A single PDF opens straight from the tile; otherwise the tile opens the list.
+      + schedTile()
       // A package that has study material but no test yet does not show an empty Tests tile.
       + (mainTests().length || !mats.length ? '<a class="rc-tile" href="#tests">' + ICON + "<b>" + e(T("rc_tests")) + "</b><small>" + mainTests().length + "</small></a>" : "")
       // Mini tests have their own tile, shown when the package has at least one.
@@ -68,6 +70,15 @@
     pyq: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 8h4M10 12h4M10 16h2"/></svg>',
     other: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7l2 2h7v10H4z"/></svg>'
   };
+  var CAL_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v5M15 3v5"/></svg>';
+  function schedTile() {
+    var list = matsOf("schedule");
+    if (!list.length) return "";
+    var inner = CAL_ICON + "<b>" + e(T("rc_schedule")) + "</b>";
+    return list.length === 1 && list[0].kind === "pdf" && list[0].file
+      ? '<button type="button" class="rc-tile mat schedule" data-mat="' + list[0].id + '">' + inner + "</button>"
+      : '<a class="rc-tile mat schedule" href="#schedule">' + inner + "<small>" + list.length + "</small></a>";
+  }
   function matsOf(k) { return mats.filter(function (m) { return m.section === k; }); }
   // The id of a YouTube video from any usual form of its link (watch, youtu.be, shorts, live, embed).
   function ytId(u) {
@@ -78,7 +89,7 @@
     var btn = m.kind === "pdf" ? (m.file ? '<button type="button" class="rc-btn main" data-mat="' + m.id + '">' + e(T("rc_mat_pdf")) + "</button>" : "")
       : m.kind === "youtube" ? (ytId(m.url) ? '<button type="button" class="rc-btn main" data-mat="' + m.id + '">' + e(T("rc_mat_video")) + "</button>" : "")
       : (Q.safeLink(m.url) ? '<a class="rc-btn main" href="' + e(Q.safeLink(m.url)) + '" target="_blank" rel="noopener">' + e(T("rc_mat_link")) + "</a>" : "");
-    return '<article class="rc-test rc-mat"><span class="rc-ico">' + (SEC_ICON[m.kind === "youtube" ? "videos" : m.section] || ICON) + '</span><div class="rc-body"><h3>' + e(m.title) + "</h3>"
+    return '<article class="rc-test rc-mat"><span class="rc-ico">' + (m.section === "schedule" && m.kind !== "youtube" ? CAL_ICON : SEC_ICON[m.kind === "youtube" ? "videos" : m.section] || ICON) + '</span><div class="rc-body"><h3>' + e(m.title) + "</h3>"
       + (m.note ? '<p class="rc-last">' + e(m.note) + "</p>" : "")
       + '<div class="rc-btns">' + (btn || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + '</div><div class="rc-video" id="rc-video-' + m.id + '" hidden></div></div></article>';
   }
@@ -483,7 +494,7 @@
     if (h === "tests") return testsView(false);
     if (h === "mini") return testsView(true);
     if (preview) return homeView();
-    if (SECS.indexOf(h) > -1) return matsOf(h).length ? matsView(h) : homeView();
+    if (h === "schedule" || SECS.indexOf(h) > -1) return matsOf(h).length ? matsView(h) : homeView();
     // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
     if (/^dashboard(\/\d+)?$/.test(h)) {
       if (!dashOn) { location.hash = ""; return homeView(); }
