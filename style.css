@@ -1194,3 +1194,14 @@ dialog.acc-pop{width:min(94vw,440px);text-align:left}
 .rc-video iframe{width:100%;height:100%;border:0;display:block}
 button.rc-tile{font:inherit;cursor:pointer;text-align:left;width:100%}
 .rc-tile.mat.schedule .i{background:#E8EEFF;color:#1d4ed8}
+/* Main menu with many links: tighten step by step so that it never runs off the screen */
+@media (max-width:1880px) and (min-width:961px){nav>a,.connect>button{padding:8px 6px;font-size:.86rem}.navbar{gap:10px}.brand small{display:none}}
+@media (max-width:1600px) and (min-width:961px){.navbar .hdr-cta{display:none}nav>a,.connect>button{padding:8px 5px;font-size:.83rem}}
+@media (max-width:1270px) and (min-width:961px){
+  #menu-btn{display:block}
+  nav{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch;padding:10px 20px 16px}
+  nav.open{display:flex}
+  nav>a,.connect>button{text-align:left;width:100%;padding:8px 9px;font-size:.92rem}
+  .connect-dd{position:static;box-shadow:none;border:0;display:block;padding:0 0 0 10px}
+}
+.brand strong{white-space:nowrap}

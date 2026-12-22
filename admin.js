@@ -324,7 +324,7 @@
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
     else if (S.tab === "papers" && S.psub === "texts") loadPaperTexts();
     else if (S.tab === "rasmains" && S.rsub === "texts") loadRasTexts();
-    else if (S.tab === "rasmains" && S.rsub === "students") loadStudents();
+    else if (S.tab === "rasmains" && (S.rsub === "students" || (S.rsub === "free" && fsub() === "students"))) loadStudents();
     else if (S.tab === "rasmains" && S.rsub === "payment") loadRasPayment();
     else if (S.tab === "rasmains" && (S.rsub === "tests" || S.rsub === "mini")) loadRasTests();
     else if (S.tab === "rasmains" && S.rsub === "free" && (fsub() === "tests" || fsub() === "mini")) loadRasTests();
@@ -988,7 +988,7 @@
   }
   // Free Content has its own inner tabs: everything of the free package is kept apart from the paid packages.
   try { S.fsub = sessionStorage.getItem("qe_ras_fsub") || "material"; } catch (err) { S.fsub = "material"; }
-  var FSUBS = [["material", "Study Material"], ["schedule", "Schedule"], ["tests", "Tests"], ["mini", "Mini Tests"], ["setup", "Free Package"]];
+  var FSUBS = [["material", "Study Material"], ["schedule", "Schedule"], ["tests", "Tests"], ["mini", "Mini Tests"], ["students", "Students"], ["setup", "Free Package"]];
   function fsub() { return FSUBS.some(function (f) { return f[0] === S.fsub; }) ? S.fsub : "material"; }
   function freeNav() {
     if (S.rsub !== "free") return "";
@@ -1655,8 +1655,11 @@
   // Students who created a profile on the website (table: students, SQL: update17.sql). 100 per page, newest first.
   function stuQuery(sel, opts) {
     // With a package chosen in the filter, only the students who have that package are listed.
-    var q = sb.from("students").select(R.stuPack ? sel + ",student_packages!inner(package_id,created_at)" : sel, opts), t = R.stuQ.trim().replace(/[%,()]/g, " ").trim();
+    // RAS Mains Free Content > Students lists only the students who joined a free package (all of them, or the chosen one).
+    var join = R.stuPack || R.stuFree;
+    var q = sb.from("students").select(join ? sel + ",student_packages!inner(package_id,created_at)" : sel, opts), t = R.stuQ.trim().replace(/[%,()]/g, " ").trim();
     if (R.stuPack) q = q.eq("student_packages.package_id", Number(R.stuPack));
+    else if (R.stuFree) q = q.in("student_packages.package_id", stuPacks().map(function (p) { return p.id; }));
     if (t) q = q.or("name.ilike.%" + t + "%,phone.ilike.%" + t + "%,city.ilike.%" + t + "%,email.ilike.%" + t + "%,father.ilike.%" + t + "%");
     return q.order("created_at", { ascending: false });
   }
@@ -1670,9 +1673,19 @@
       });
     });
   }
+  // The students of the paid packages (RAS Mains > Students) and of the free packages (RAS Mains Free Content > Students)
+  // are kept apart: each list shows, filters, assigns and counts only its own kind of package.
+  function stuPacks() { return (R.packs || []).filter(function (p) { return !!p.is_free === !!R.stuFree; }); }
   function loadStudents() {
+    var freeNow = S.rsub === "free";
+    if (!!R.stuFree !== freeNow) { R.stuFree = freeNow; R.stuQ = ""; R.stuPage = 0; R.stuNew = false; R.stuEdit = null; R.assign = null; }
     var from = R.stuPage * STU_PER;
-    Promise.all([stuQuery("*", { count: "exact" }).range(from, from + STU_PER - 1), loadRasMeta(), loadEnroll()]).then(function (r) {
+    loadEnroll().then(function () {
+      // A package filter left over from the other list does not apply here.
+      if (R.stuPack && !stuPacks().some(function (p) { return String(p.id) === String(R.stuPack); })) R.stuPack = "";
+      if (R.stuFree && !stuPacks().length) return [{ data: [], count: 0 }];
+      return Promise.all([stuQuery("*", { count: "exact" }).range(from, from + STU_PER - 1), loadRasMeta()]);
+    }).then(function (r) {
       R.stuBad = !!r[0].error;
       R.stu = r[0].data || []; R.stuCount = r[0].count || 0;
       if (!R.stuBad && !R.stu.length && R.stuPage > 0) { R.stuPage = 0; return loadStudents(); }
@@ -1694,34 +1707,38 @@
     var pages = Math.max(1, Math.ceil(R.stuCount / STU_PER)), from = R.stuPage * STU_PER;
     var body = R.stuBad
       ? '<p class="hint bad"><b>One step is pending.</b> Run update17.sql once in Supabase (SQL Editor), then refresh this page.</p>'
-      : '<p class="hint">Students who created a profile on the website. If a student forgets the password, use "Set Password" and tell the student the new password.</p>'
-        + (R.packs.length ? '<div class="enroll">' + R.packs.map(function (k) {
-            return '<button type="button" class="enr' + (String(R.stuPack) === String(k.id) ? " on" : "") + '" data-enr="' + k.id + '"><b>' + (R.enroll[k.id] == null ? "—" : R.enroll[k.id]) + "</b><span>" + esc(k.title) + (k.is_free ? " · Free" : "") + "</span></button>";
+      : (R.stuFree ? '<p class="hint">Students who joined a free package (they pressed "Add to My Packages" on the Free RAS Mains Content page). Paid packages and their students are in RAS Mains > Students.</p>'
+          : '<p class="hint">Students who created a profile on the website. If a student forgets the password, use "Set Password" and tell the student the new password. Students of the free packages are listed in RAS Mains Free Content > Students.</p>')
+        + (stuPacks().length ? '<div class="enroll">' + stuPacks().map(function (k) {
+            return '<button type="button" class="enr' + (String(R.stuPack) === String(k.id) ? " on" : "") + '" data-enr="' + k.id + '"><b>' + (R.enroll[k.id] == null ? "—" : R.enroll[k.id]) + "</b><span>" + esc(k.title) + "</span></button>";
           }).join("") + "</div>" : "")
         + '<form class="tools" id="stu-search"><input id="stu-q" type="search" style="min-width:300px" placeholder="Search by name, father name, mobile, mail id or city" value="' + esc(R.stuQ) + '" aria-label="Search students">'
-        + '<select id="stu-pack" aria-label="Package" style="max-width:320px"><option value="">All students</option>' + R.packs.map(function (k) {
-            return '<option value="' + k.id + '"' + (String(R.stuPack) === String(k.id) ? " selected" : "") + ">" + esc(k.title) + (k.is_free ? " (Free)" : "") + (R.enroll[k.id] == null ? "" : " · " + R.enroll[k.id] + " enrolled") + "</option>";
+        + '<select id="stu-pack" aria-label="Package" style="max-width:320px"><option value="">' + (R.stuFree ? "All free packages" : "All students") + "</option>" + stuPacks().map(function (k) {
+            return '<option value="' + k.id + '"' + (String(R.stuPack) === String(k.id) ? " selected" : "") + ">" + esc(k.title) + (R.enroll[k.id] == null ? "" : " · " + R.enroll[k.id] + " enrolled") + "</option>";
           }).join("") + "</select>"
         + '<button class="btn sm" type="submit">Search</button>' + (R.stuQ || R.stuPack ? '<button class="btn sm line" type="button" id="stu-clear">Clear</button>' : "")
         + '<button class="btn sm line" type="button" id="stu-csv"' + (R.stuCount ? "" : " disabled") + ">Download CSV</button></form>"
         + '<p class="cnt" style="color:var(--muted);margin:0 0 10px">' + (R.stuCount ? "Showing " + (from + 1) + "–" + (from + R.stu.length) + " of " + R.stuCount + (R.stuQ || R.stuPack ? " matching" : "") + " students" + (R.stuPack ? " enrolled in " + esc(packTitle(Number(R.stuPack))) : "") : R.stuQ ? "No student matches this search." : "No student has created a profile yet.") + "</p>"
-        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>Joined</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>District</th><th>Packages</th><th></th></tr></thead><tbody>'
+        + (R.stu.length ? '<div class="scroll"><table><thead><tr><th>' + (R.stuFree ? "Joined free package" : "Joined") + '</th><th>Name</th><th>Father Name</th><th>Mobile</th><th>Mail ID</th><th>Category</th><th>Gender</th><th>State</th><th>District</th><th>Packages</th><th></th></tr></thead><tbody>'
           + R.stu.map(function (x) {
-            return "<tr><td>" + esc(fmtDate(x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
+            // Free list: the day the student added the free package (the latest one when there are several).
+            var sp = R.stuFree ? (x.student_packages || []).map(function (o) { return o.created_at; }).sort().pop() : "";
+            return "<tr><td>" + esc(fmtDate(sp || x.created_at)) + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.father || "—") + '</td><td><a href="tel:+91' + esc(x.phone) + '">' + esc(x.phone) + "</a></td><td>"
               + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + "</a>" : "—") + "</td><td>" + esc(x.category || "—") + "</td><td>" + esc(x.gender || "—") + "</td><td>" + esc(x.state || "—") + "</td><td>" + esc(x.city || "—")
               + "</td><td>" + ownHtml(x)
               + '</td><td class="acts"><button class="link" type="button" data-stu-edit="' + esc(x.id) + '">Edit</button> <button class="link" type="button" data-stu-pass="' + esc(x.phone) + '" data-stu-name="' + esc(x.name) + '">Set Password</button></td></tr>';
           }).join("") + "</tbody></table></div>" : "")
         + (pages > 1 ? '<div class="pager"><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage - 1) + '"' + (R.stuPage ? "" : " disabled") + ">‹ Previous</button><span>Page " + (R.stuPage + 1) + " of " + pages
           + '</span><button class="btn sm line" type="button" data-stu-page="' + (R.stuPage + 1) + '"' + (R.stuPage < pages - 1 ? "" : " disabled") + ">Next ›</button></div>" : "");
-    view.innerHTML = '<div class="head"><h1>RAS Mains</h1>' + (R.stuBad || R.stuNew ? "" : '<button class="btn" type="button" id="stu-new">+ Add Student</button>') + "</div>"
+    view.innerHTML = '<div class="head"><h1>' + (R.stuFree ? "RAS Mains Free Content" : "RAS Mains") + "</h1>" + (R.stuBad || R.stuNew || R.stuFree ? "" : '<button class="btn" type="button" id="stu-new">+ Add Student</button>') + "</div>"
       + rasPanel() + (R.stuNew && !R.stuBad ? studentForm() : "") + (R.stuEdit && !R.stuBad ? studentEditForm() : "") + (R.assign && !R.stuBad ? assignForm() : "") + body;
   }
   // Packages of one student as small labels (each with a remove button), plus the Assign link.
   function packTitle(id) { var p = R.packs.filter(function (x) { return x.id === id; })[0]; return p ? p.title : "Package " + id; }
   function ownHtml(x) {
     if (R.ownBad) return '<span class="none">Run update18.sql</span>';
-    var mine = R.own.filter(function (o) { return o.student_id === x.id; });
+    var ids = stuPacks().map(function (p) { return p.id; });
+    var mine = R.own.filter(function (o) { return o.student_id === x.id && ids.indexOf(o.package_id) > -1; });
     return '<div class="ownp">' + mine.map(function (o) {
       return '<span class="ownchip" title="' + esc((o.amount ? "₹" + o.amount + " · " : "") + (o.note || "") + " · " + fmtDate(o.created_at)) + '">' + esc(packTitle(o.package_id)) + (o.expires_on ? ' <small class="own-till">till ' + esc(fmtDay(o.expires_on)) + "</small>" : "")
         + (R.centre && R.centre[o.student_id + ":" + o.package_id] ? ' <small class="own-till">· ' + esc(R.centre[o.student_id + ":" + o.package_id]) + "</small>" : "")
@@ -1732,7 +1749,7 @@
     var x = R.stu.filter(function (st) { return st.id === R.assign; })[0];
     if (!x) return "";
     var has = R.own.filter(function (o) { return o.student_id === x.id; }).map(function (o) { return o.package_id; });
-    var free = R.packs.filter(function (p) { return has.indexOf(p.id) < 0; });
+    var free = stuPacks().filter(function (p) { return has.indexOf(p.id) < 0; });
     return '<form class="panel" id="assign-form"><h2>Assign a package to ' + esc(x.name) + " (" + esc(x.phone) + ")</h2>"
       + (free.length
         ? '<div class="fields"><label class="full">Package<select id="as-pack" required>' + (free.length > 1 ? '<option value="">Select a package</option>' : "")
@@ -1740,7 +1757,7 @@
           + '<label>Amount received (₹), for your record<input id="as-amount" type="number" min="0" max="1000000" inputmode="numeric" placeholder="e.g. 5000"></label>'
           + '<label>Note, for your record (e.g. UPI, UTR number, cash, offline)<input id="as-note" maxlength="200"></label></div>'
           + '<div class="savebar"><button class="btn" type="submit" id="as-save">Assign Package</button> <button class="btn line" type="button" id="assign-cancel">Cancel</button></div>'
-        : '<p class="hint">' + (R.packs.length ? "This student already has every package." : "No package has been added yet. Add one in the Packages tab first.") + '</p><div class="savebar"><button class="btn line" type="button" id="assign-cancel">Close</button></div>')
+        : '<p class="hint">' + (stuPacks().length ? "This student already has every package." : "No package has been added yet. Add one in the Packages tab first.") + '</p><div class="savebar"><button class="btn line" type="button" id="assign-cancel">Close</button></div>')
       + "</form>";
   }
   function assignPackage() {
@@ -1841,7 +1858,7 @@
         btn.disabled = false;
         // With a package filter the file has that package and the day each student got it.
         var pk = R.stuPack ? packTitle(Number(R.stuPack)) : "";
-        csvFile(pk ? "students-enrolled" : "students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "District"].concat(pk ? ["Package", "Enrolled on"] : [])].concat(all.map(function (x) {
+        csvFile(R.stuFree ? "free-content-students" : pk ? "students-enrolled" : "students", [["Joined", "Name", "Father's Name", "Mobile", "Mail ID", "Category", "Gender", "State", "District"].concat(pk ? ["Package", "Enrolled on"] : [])].concat(all.map(function (x) {
           var sp = (x.student_packages || [])[0] || {};
           return [fmtDate(x.created_at), x.name, x.father, x.phone, x.email, x.category, x.gender, x.state, x.city].concat(pk ? [pk, sp.created_at ? fmtDate(sp.created_at) : ""] : []);
         })));
@@ -2329,7 +2346,12 @@
     }
     if (t.dataset.stuPage) { R.stuPage = Math.max(0, Number(t.dataset.stuPage)); return loadStudents(); }
     if (t.id === "stu-clear") { R.stuQ = ""; R.stuPack = ""; R.stuPage = 0; return loadStudents(); }
-    if (t.dataset.enrGo) { R.stuPack = t.dataset.enrGo; R.stuQ = ""; R.stuPage = 0; S.rsub = "students"; S.edit = null; return render(); }
+    if (t.dataset.enrGo) {
+      // The enrolled count of a free package opens the students list of RAS Mains Free Content.
+      R.stuPack = t.dataset.enrGo; R.stuQ = ""; R.stuPage = 0; S.edit = null;
+      if (S.rsub === "free") { S.fsub = "students"; try { sessionStorage.setItem("qe_ras_fsub", "students"); } catch (err) {} R.stuFree = true; } else S.rsub = "students";
+      return render();
+    }
     if (t.dataset.enr) { R.stuPack = String(R.stuPack) === t.dataset.enr ? "" : t.dataset.enr; R.stuPage = 0; return loadStudents(); }
     if (t.dataset.assign || t.id === "assign-cancel") {
       R.assign = t.dataset.assign || null; R.stuNew = false; R.stuEdit = null; drawStudents();

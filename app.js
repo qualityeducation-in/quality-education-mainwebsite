@@ -259,10 +259,15 @@
   function renderRas() {
     var on = (Q.SET.ras_on || "") === "1";
     if ($("nav-ras")) $("nav-ras").hidden = !on;
+    if ($("nav-ras-free")) $("nav-ras-free").hidden = true;
     if (!on || !$("ras-mains") || !Q.rasCardHtml) return;
     sb.rpc("ras_mains_public").then(function (r) {
-      var rows = (r.data && r.data.packages) || [];
-      if (r.error || !rows.length) return;
+      var all = (r.data && r.data.packages) || [];
+      if (r.error) return;
+      // Free packages have their own menu link and page; the section of the home page shows the paid packages only.
+      var hasFree = all.some(function (x) { return x.free; }), rows = all.filter(function (x) { return !x.free; });
+      if ($("nav-ras-free")) $("nav-ras-free").hidden = !hasFree || !T("ras_free_nav");
+      if (!rows.length) return;
       $("ras-grid").innerHTML = rows.slice(0, Q.LIMIT).map(function (x) { return Q.rasCardHtml(x, false); }).join("");
       $("ras-mains").hidden = false;
       updateSliders();

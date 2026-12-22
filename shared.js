@@ -157,6 +157,7 @@
       ["testi_form_sub","Feedback form description","Your feedback appears on the website after our team reviews it.", true]]],
     ["RAS Mains Test Series (home page section and page)", [
       ["ras_nav", "Menu: RAS Mains", "RAS Mains"],
+      ["ras_free_nav", "Menu: free RAS Mains content (shown when a free package is published)", "Free RAS Mains Content"],
       ["ras_eyebrow", "Home page section: small heading", "Answer Writing Practice"],
       ["ras_title", "Home page section: main heading", "RAS Mains Test Series"],
       ["ras_view", "Home page section: button on each package", "View Details"],
@@ -250,7 +251,7 @@
       ["ras_my_sub", "My Packages: text under the heading", "The test series you have purchased are listed here.", true],
       ["ras_my_empty", "My Packages: text when the student has no package", "You do not have any package yet."],
       ["ras_my_all", "My Packages: button to go back to all packages", "All Packages"],
-      ["ras_free_content", "Button beside My Packages and heading: free content", "Free Content"],
+      ["ras_free_content", "Free content page: heading", "Free RAS Mains Content"],
       ["ras_free_sub", "Free Content: text under the heading", "Add the free package to your account, then open its content.", true],
       ["ras_empty", "Page: text when no package has been added", "Packages will be available here soon."],
       ["ras_pay_title", "Payment popup: heading", "Complete your payment"],

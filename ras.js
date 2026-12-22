@@ -49,21 +49,26 @@
     box.innerHTML = me
       ? '<button type="button" class="prof" id="ras-prof" title="' + Q.esc(T("prof_title") || "My Profile") + '" aria-label="' + Q.esc(T("prof_title") || "My Profile") + '"><span class="pic">' + Q.stu.avatar(me.gender) + "</span>"
         + '<span class="who"><small>' + Q.esc(T("login_as")) + "</small><b>" + Q.esc(me.name || "Student") + " · " + Q.esc(me.phone) + "</b></span></button>"
-        + '<span class="acts">' + freeBtn() + '<button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
+        + '<span class="acts"><button type="button" class="btn sm' + (mine ? " line" : "") + '" id="ras-my">' + Q.esc(T(mine ? "ras_my_all" : "ras_my")) + "</button>"
         + '<button type="button" class="btn sm line" id="ras-out">' + Q.esc(T("login_out")) + "</button></span>"
-      : '<span class="who"></span>' + freeBtn() + '<button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
+      : '<span class="who"></span><button type="button" class="btn sm line" id="ras-in">' + Q.esc(T("login_link")) + "</button>";
     box.classList.toggle("guest", !me);
     box.hidden = false;
   }
-  // Free Content: free packages are not mixed with the paid cards. The Free Content button shows them on their own;
-  // the student adds one with its button (so the team sees who joined) and then opens its content.
+  // Free content is a page of its own (menu link "Free RAS Mains Content", address ras-mains.html#free): it shows only the
+  // free packages, and the paid page shows only the paid ones. My Packages follows the page it is opened from.
+  // The student adds a free package with its button (so the team sees who joined) and then opens its content.
   function freeList() { return packs.filter(function (p) { return p.free; }); }
-  function freeBtn() {
-    return freeList().length ? '<button type="button" class="btn sm free-btn' + (freeView ? " line" : "") + '" id="ras-free-btn">' + Q.esc(T(freeView ? "ras_my_all" : "ras_free_content")) + "</button>" : "";
-  }
+  // The address can change to or from "#free" while the page is open (menu link, back button).
+  window.addEventListener("hashchange", function () {
+    if (!packs.length) return;
+    if (location.hash === "#free" && !freeView) setFree(true);
+    else if (location.hash === "" && freeView) setFree(false);
+  });
   function setFree(on) {
     freeView = !!on && freeList().length > 0; mine = false; wantMine = false;
     history.replaceState(null, "", location.pathname + location.search + (freeView ? "#free" : ""));
+    document.title = T(freeView ? "ras_free_content" : "ras_page_title") + " | " + T("brand_name");
     drawAcct(); drawGrid();
     if (freeView) window.scrollTo({ top: 0 });
   }
@@ -251,7 +256,7 @@
   }
   function drawGrid() {
     // Three views: all paid packages, Free Content (free packages only) and My Packages (everything the student has).
-    var list = mine ? myPacks : freeView ? freeList() : packs.filter(function (x) { return !x.free; });
+    var list = mine ? myPacks.filter(function (x) { return !!x.free === freeView; }) : freeView ? freeList() : packs.filter(function (x) { return !x.free; });
     $("ras-head").hidden = mine || freeView; $("ras-my-head").hidden = !mine; $("ras-free-head").hidden = !freeView || mine;
     $("ras-grid").classList.toggle("mine", mine && list.length > 0);
     $("ras-grid").innerHTML = list.map(function (x) { return mine ? myRow(x) : Q.rasCardHtml(x, true); }).join("")
@@ -311,8 +316,8 @@
     }).catch(function () { setOwned([], []); });
   }
   function setMine(on) {
-    mine = !!on && !!me; wantMine = false; freeView = false;
-    history.replaceState(null, "", location.pathname + location.search + (mine ? "#my" : ""));
+    mine = !!on && !!me; wantMine = false;
+    history.replaceState(null, "", location.pathname + location.search + (freeView ? "#free" : mine ? "#my" : ""));
     drawAcct(); drawGrid();
     if (mine) window.scrollTo({ top: 0 });
   }
@@ -508,8 +513,7 @@
     if (ob) return openOffer(ob.dataset.rasOffer);
     if (e.target.closest("[data-offer-close]") || e.target === offerPop) return closePop(offerPop);
     // Home in the header: from My Packages it goes back to the list of all packages; from that list it opens the main website.
-    if ((mine || freeView) && e.target.closest("#ras-home")) { e.preventDefault(); if (mine) setMine(false); else setFree(false); return window.scrollTo({ top: 0 }); }
-    if (e.target.closest("#ras-free-btn")) return setFree(!freeView);
+    if (mine && e.target.closest("#ras-home")) { e.preventDefault(); setMine(false); return window.scrollTo({ top: 0 }); }
     var pv = e.target.closest("[data-ras-peek]");
     if (pv && !me) { e.preventDefault(); openLogin(null); wantPeek = pv.dataset.rasPeek; return; }
     if (e.target.closest("#ras-in")) return openLogin(null);
