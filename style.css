@@ -1171,3 +1171,8 @@ dialog.acc-pop{width:min(94vw,440px);text-align:left}
 .rc-peek .btn{flex:none;text-decoration:none}
 .rc-lock-big{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 10px;border-radius:50%;background:#FFF1DC}
 .rc-lock-big .rc-lock{width:26px;height:26px;margin:0}
+
+/* Home page: blinking strip for RAS Mains (same strip as the CET answer key, in its own colour) */
+.pbar.rbar{background:linear-gradient(90deg,#4A0D1C,#B4232F 50%,#4A0D1C);background-size:200% 100%;border-bottom-color:#FFD24A}
+.pbar.rbar i{background:#FFD24A;color:#4A0D1C}
+.pbar.rbar b{background:linear-gradient(135deg,#0A1640,#1B3A9B);color:#fff}

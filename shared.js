@@ -162,6 +162,8 @@
       ["ras_view", "Home page section: button on each package", "View Details"],
       ["ras_all", "Home page section: link to the page", "View All Packages"],
       ["ras_page_eyebrow", "Page: small heading", "RAS Mains"],
+      ["ras_bar", "Home page: blinking strip at the top for RAS Mains (shown while RAS Mains is enabled). Type only - to hide the strip", "RAS Mains Test Series 2026: Online और Offline दोनों में एडमिशन शुरू"],
+      ["ras_bar_btn", "Home page: button of the RAS Mains strip", "पैकेज देखें"],
       ["ras_page_title", "Page: main heading", "RAS Mains Test Series"],
       ["ras_page_sub", "Page: text under the heading", "Choose the package that suits your preparation. Every package comes with its own set of tests.", true],
       ["ras_buy", "Page: buy button on each package", "Buy Now"],
