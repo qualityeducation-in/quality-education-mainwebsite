@@ -250,7 +250,8 @@
       ["ras_my_sub", "My Packages: text under the heading", "The test series you have purchased are listed here.", true],
       ["ras_my_empty", "My Packages: text when the student has no package", "You do not have any package yet."],
       ["ras_my_all", "My Packages: button to go back to all packages", "All Packages"],
-      ["ras_free_content", "Button beside My Packages: opens the free content", "Free Content"],
+      ["ras_free_content", "Button beside My Packages and heading: free content", "Free Content"],
+      ["ras_free_sub", "Free Content: text under the heading", "Add the free package to your account, then open its content.", true],
       ["ras_empty", "Page: text when no package has been added", "Packages will be available here soon."],
       ["ras_pay_title", "Payment popup: heading", "Complete your payment"],
       ["ras_pay_amount", "Payment popup: label before the amount", "Amount to pay"],
@@ -272,7 +273,7 @@
     ["RAS Mains package content (tests, copy upload, result)", [
       ["rc_tests", "Tile and heading: tests", "Tests"],
       ["rc_mini", "Tile and heading: mini tests", "Mini Tests"],
-      ["rc_free_back", "Free content page: back link in the header", "RAS Mains"],
+      ["rc_free_back", "Free content page: back link in the header", "Free Content"],
       ["rc_notes", "Tile and heading: notes (study material)", "Notes PDF"],
       ["rc_videos", "Tile and heading: videos (study material)", "Guidance Videos"],
       ["rc_pyq", "Tile and heading: previous year papers (study material)", "Previous Year Papers"],

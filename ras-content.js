@@ -498,11 +498,11 @@
 
   // dashOn: the admin has switched the dashboard on for this package (off when the answer is missing).
   var expired = false, dashOn = false, isFree = false;
-  // The free package is opened from the Free Content button, so its Back link goes to the RAS Mains page, not to My Packages.
+  // The free package is opened from the Free Content list, so its Back link goes back to that list.
   function freeBack() {
     var back = document.querySelector("header .back");
     if (!isFree || !back) return;
-    back.href = "ras-mains.html"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_free_back");
+    back.href = "ras-mains.html#free"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_free_back");
   }
   function load() {
     // Study material is optional: before update46.sql is run this answer is an error and the page works as before.

@@ -1179,6 +1179,7 @@ dialog.acc-pop{width:min(94vw,440px);text-align:left}
 /* Free Content button and study material boxes */
 .btn.sm.free-btn{background:#15803D;border-color:#15803D;color:#fff;box-shadow:0 6px 14px rgba(21,128,61,.22)}
 .btn.sm.free-btn:hover{background:#166534;border-color:#166534}
+.btn.sm.free-btn.line{background:#fff;color:#15803D;box-shadow:none}
 .ras-acct.guest{gap:8px}
 .ras-acct.guest .who:empty + .free-btn{margin-left:auto}
 .ras-acct.guest .free-btn + .btn{margin-left:0}
