@@ -25,10 +25,15 @@
     onDone: function (student) {
       me = student; drawAcct(); closePop(loginPop);
       var id = wanted, offer = wantOffer; wanted = null; wantOffer = false;
+      // Login was asked by a View Content button: continue to that package's preview.
+      if (wantPeek != null) { var pk = wantPeek; wantPeek = null; location.href = peekUrl(pk); return; }
       loadOwned().then(function () { if (wantMine) setMine(true); else if (id != null) { if (offer) openOffer(id); else buy(id); } });
     }
   });
-  function openLogin(id, mode, offer) { wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
+  // View Content needs a login first, so that the team knows who looked at a package.
+  var wantPeek = null;
+  function peekUrl(id) { return "ras-content.html?p=" + encodeURIComponent(id) + "&view=1"; }
+  function openLogin(id, mode, offer) { wantPeek = null; wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
   // The gender for the profile picture is read once per login from the saved profile.
@@ -505,6 +510,8 @@
     // Home in the header: from My Packages it goes back to the list of all packages; from that list it opens the main website.
     if ((mine || freeView) && e.target.closest("#ras-home")) { e.preventDefault(); if (mine) setMine(false); else setFree(false); return window.scrollTo({ top: 0 }); }
     if (e.target.closest("#ras-free-btn")) return setFree(!freeView);
+    var pv = e.target.closest("[data-ras-peek]");
+    if (pv && !me) { e.preventDefault(); openLogin(null); wantPeek = pv.dataset.rasPeek; return; }
     if (e.target.closest("#ras-in")) return openLogin(null);
     if (e.target.closest("#ras-prof")) return openAccount();
     if (e.target.closest("#ras-my")) return setMine(!mine);
@@ -527,7 +534,7 @@
       }
       return;
     }
-    if (e.target.closest("[data-login-close]")) { wanted = null; wantOffer = false; wantMine = false; closePop(loginPop); }
+    if (e.target.closest("[data-login-close]")) { wanted = null; wantOffer = false; wantMine = false; wantPeek = null; closePop(loginPop); }
   });
 
   if (!sb) return closed();
@@ -545,9 +552,9 @@
     drawGrid(); drawAcct();
     $("ras-load").hidden = true; $("ras-closed").hidden = true; $("ras-open").hidden = false;
     // A link with ?buy=<id> (for example from the login page) continues with that package.
-    var qs = new URLSearchParams(location.search), want = qs.get("buy");
-    if (want) {
-      qs.delete("buy");
+    var qs = new URLSearchParams(location.search), want = qs.get("buy"), peekId = qs.get("peek");
+    if (want || peekId) {
+      qs.delete("buy"); qs.delete("peek");
       history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : ""));
     }
     // A link ending in #my opens My Packages (after login when needed).
@@ -555,6 +562,8 @@
       if (wantFreeView) { wantFreeView = false; setFree(true); }
       if (wantMine) { if (me) setMine(true); else openLogin(null); }
       else if (want) buy(want);
+      // A preview link opened without login comes back here as ?peek=<id>: login first, then the preview opens.
+      else if (peekId && /^\d+$/.test(peekId)) { if (me) location.replace(peekUrl(peekId)); else { openLogin(null); wantPeek = peekId; } }
     });
   }).catch(closed);
 })();

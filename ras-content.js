@@ -525,7 +525,7 @@
       me = student;
       var wantPreview = /[?&]view=1(&|$)/.test(location.search);
       var peek = function () {
-        // The preview needs no login. It sends only titles, dates and which buttons exist, never a file or a text.
+        // The preview sends only titles, dates and which buttons exist, never a file or a text.
         return sb.rpc("ras_preview", { p_package: pid }).then(function (r) {
           if (r.error || !r.data || !r.data.ok) return problem(T("rc_not_yours"));
           preview = true; dashOn = false; pack = r.data.package; tests = r.data.tests || [];
@@ -534,8 +534,8 @@
           route();
         });
       };
-      // Not logged in: the preview opens as it is; the real content sends the visitor to the login on the RAS Mains page.
-      if (!me) { if (wantPreview) return peek(); location.replace("ras-mains.html#my"); return; }
+      // Not logged in: both the preview and the real content send the visitor to the login on the RAS Mains page.
+      if (!me) { location.replace(wantPreview ? "ras-mains.html?peek=" + encodeURIComponent(pid) : "ras-mains.html#my"); return; }
       // A student who already has the package gets the real content even from a preview link.
       return load().then(function (ok) {
         if (ok) { freeBack(); return route(); }
