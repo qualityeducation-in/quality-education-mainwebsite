@@ -97,7 +97,7 @@
     // Paper Download > Codes & Symbols mein dikhta hai, upar alag tab nahi banta.
     // The free package behind the Free Content button of the website (RAS Mains > Free Content > Free Package).
     rfree: {
-      label: "RAS Mains", one: "Free Package", table: "ras_packages", fixed: { is_free: true }, hidden: true, cols: ["title", "enrolled", "sort", "is_active"],
+      label: "RAS Mains Free Content", one: "Free Package", table: "ras_packages", fixed: { is_free: true }, hidden: true, cols: ["title", "enrolled", "sort", "is_active"],
       activeLabels: ["Published", "Unpublished"],
       fields: [
         ["title", "Name of the free content (shown as the heading of its page)", "text", 150, true],
@@ -270,13 +270,22 @@
     var newCount = S.enq.filter(function (x) { return x.status === "new"; }).length;
     var tabs = [["enquiries", "Enquiries" + (newCount ? " <b>" + newCount + "</b>" : "")]]
       .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["norm", "Normalization"], ["texts", "Website Text"], ["settings", "Settings"]]);
+    // "RAS Mains Free Content" has its own place in the side bar, right under RAS Mains. Inside, it is the RAS Mains
+    // tab with the part "free", so everything of the free packages stays apart from the paid ones.
+    var at = tabs.map(function (t) { return t[0]; }).indexOf("rasmains");
+    if (at > -1) tabs.splice(at + 1, 0, ["rasfree", "RAS Mains Free Content"]);
+    var free = S.tab === "rasmains" && S.rsub === "free";
     $("tabs").innerHTML = tabs.map(function (t) {
-      return '<button type="button" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
+      var on = t[0] === "rasfree" ? free : t[0] === "rasmains" ? S.tab === "rasmains" && !free : S.tab === t[0];
+      return '<button type="button" data-tab="' + t[0] + '" class="' + (on ? "on" : "") + '">' + t[1] + "</button>";
     }).join("");
   }
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("[data-tab]"); if (!b) return;
-    S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.rsub = "list"; S.bulkNote = ""; drawTabs(); render();
+    S.tab = b.dataset.tab; S.edit = null; S.psub = "list"; S.rsub = "list"; S.bulkNote = "";
+    if (S.tab === "rasfree") { S.tab = "rasmains"; S.rsub = "free"; }
+    TS.edit = null; TS.copiesOf = null; MT.edit = null;
+    drawTabs(); render();
   });
 
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
@@ -285,6 +294,8 @@
   function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
+    // "#rasfree" is the side bar entry RAS Mains Free Content.
+    if (p[0] === "rasfree") p = ["rasmains", "free"];
     if (!validTab(p[0])) return false;
     S.tab = p[0]; S.edit = null;
     S.psub = S.tab === "papers" && PSUBS.indexOf(p[1]) > -1 ? p[1] : "list";
@@ -294,7 +305,7 @@
   }
   function saveView() {
     var sub = S.tab === "papers" ? S.psub : S.tab === "norm" ? N.sub : S.tab === "rasmains" ? (S.rsub || "list") : "list";
-    var hash = "#" + S.tab + (sub !== "list" ? "/" + sub : "");
+    var hash = S.tab === "rasmains" && sub === "free" ? "#rasfree" : "#" + S.tab + (sub !== "list" ? "/" + sub : "");
     if (location.hash !== hash) { try { history.replaceState(null, "", hash); } catch (e) { location.hash = hash; } }
   }
   // Pata haath se badla jaye (ya bookmark khola jaye) to bhi wahi tab khulta hai.
@@ -714,7 +725,7 @@
         + '<code class="eg">D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM</code>'
         + '<textarea id="pc-list" rows="8" spellcheck="false" placeholder="D347 | 1 Dec 2026 | Shift 1 | 10:00 AM – 12:30 PM">' + esc(S.codeLines.join("\n")) + '</textarea></label><p style="margin:14px 0 0"><button class="btn sm" type="submit">Save Codes</button></p></form>'
         + '<h2 class="subh">Symbols</h2><p class="hint">Add every symbol that is printed on the question papers. Give it a name and, if you can, upload its picture so students can recognise it. Use "+ Add Symbol" at the top.</p>' : "")
-      + (E === ENT.rfree ? rasPanel() + '<p class="hint">This is the free package behind the <b>Free Content</b> button of the RAS Mains page. Students open it with one click after login; it is not shown among the paid packages. Fill its Study Material, Tests and Mini Tests in the tabs above. Keep one free package published: with more than one, the button opens the first in the display order.</p>'
+      + (E === ENT.rfree ? rasPanel() + '<p class="hint">This is the free package behind the <b>Free Content</b> button of the RAS Mains page. Students open it with one click after login; it is not shown among the paid packages. Fill its Study Material, Tests and Mini Tests in the tabs above. Every published free package is shown there as a card.</p>'
         : E === ENT.rfeedback ? rasPanel() + '<p class="hint">Feedback sent by students from their account menu (profile picture > Feedback) comes here as <b>Pending</b>. Press <b>Publish</b> to show it at the end of the RAS Mains page; Unpublish takes it off again. You can correct the text with Edit before publishing.</p>'
         : E === ENT.rcentres ? rasPanel() + '<p class="hint">Add every offline centre here. The centres are shown only on packages whose "Offline centres" switch is on (Packages > Edit): the cities appear on the package card, and before payment the student sees every centre with its address and chooses one. Use "+ Add Centre" at the top.</p>'
         : S.tab === "rasmains" ? rasPanel() + '<p class="hint">Every package added here appears as a card on the RAS Mains Test Series page, and in the RAS Mains section of the home page. On the home page a click anywhere on a card opens the page with all packages. Use "+ Add Package" at the top.</p>' : "")
@@ -950,6 +961,8 @@
     });
   }
   function rasPanel() {
+    // RAS Mains Free Content (side bar) shows only its own tabs.
+    if (S.rsub === "free") return freeNav();
     return '<div class="panel ppanel"><div class="pstat ' + (R.on ? "on" : "off") + '"><div><b>RAS Mains Test Series is ' + (R.on ? "ENABLED" : "DISABLED") + "</b><span>"
       + (R.on ? "The page is open for everyone. The home page shows the RAS Mains section and the menu link."
         : "The page is closed and nothing is shown on the home page. You can still open the page while you are logged in here, to test it.") + "</span></div>"
@@ -967,12 +980,11 @@
       + '</div><div class="subnav"><button type="button" data-rsub="list" class="' + (S.rsub === "list" || !S.rsub ? "on" : "") + '">Packages</button>'
       + '<button type="button" data-rsub="tests" class="' + (S.rsub === "tests" ? "on" : "") + '">Tests</button>'
       + '<button type="button" data-rsub="mini" class="' + (S.rsub === "mini" ? "on" : "") + '">Mini Tests</button>'
-      + '<button type="button" data-rsub="free" class="' + (S.rsub === "free" ? "on" : "") + '">Free Content</button>'
       + '<button type="button" data-rsub="students" class="' + (S.rsub === "students" ? "on" : "") + '">Students</button>'
       + '<button type="button" data-rsub="payment" class="' + (S.rsub === "payment" ? "on" : "") + '">Payment</button>'
       + '<button type="button" data-rsub="centres" class="' + (S.rsub === "centres" ? "on" : "") + '">Centres</button>'
       + '<button type="button" data-rsub="feedback" class="' + (S.rsub === "feedback" ? "on" : "") + '">Feedback</button>'
-      + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>' + freeNav();
+      + '<button type="button" data-rsub="texts" class="' + (S.rsub === "texts" ? "on" : "") + '">Page Text</button></div>';
   }
   // Free Content has its own inner tabs: everything of the free package is kept apart from the paid packages.
   try { S.fsub = sessionStorage.getItem("qe_ras_fsub") || "material"; } catch (err) { S.fsub = "material"; }
@@ -980,7 +992,7 @@
   function fsub() { return FSUBS.some(function (f) { return f[0] === S.fsub; }) ? S.fsub : "material"; }
   function freeNav() {
     if (S.rsub !== "free") return "";
-    return '<div class="subnav inner"><span class="sn-lab">Free Content</span>' + FSUBS.map(function (f) {
+    return '<div class="subnav">' + FSUBS.map(function (f) {
       return '<button type="button" data-fsub="' + f[0] + '" class="' + (fsub() === f[0] ? "on" : "") + '">' + f[1] + "</button>";
     }).join("") + "</div>";
   }
@@ -1027,7 +1039,7 @@
     });
   }
   function drawMaterials() {
-    var head = '<div class="head"><h1>RAS Mains</h1>' + (!MT.bad && MT.freeId && MT.edit === null ? '<button class="btn" type="button" id="mt-new">' + (MT.sched ? "+ Add Schedule" : "+ Add Study Material") + "</button>" : "") + "</div>";
+    var head = '<div class="head"><h1>RAS Mains Free Content</h1>' + (!MT.bad && MT.freeId && MT.edit === null ? '<button class="btn" type="button" id="mt-new">' + (MT.sched ? "+ Add Schedule" : "+ Add Study Material") + "</button>" : "") + "</div>";
     if (MT.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update46.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
     if (!MT.freeId) { view.innerHTML = head + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
     var name = function (list, k) { var f = list.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; };
@@ -1202,9 +1214,9 @@
     return '<button type="button" class="tgl' + (on ? " on" : "") + '" data-tflip="' + what + '" data-id="' + id + '">' + (on ? yes : no) + "</button>";
   }
   function drawRasTests() {
-    var p = tsPack(), head = '<div class="head"><h1>RAS Mains</h1>' + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add ' + tsWord() + "</button>" : "") + "</div>";
+    var p = tsPack(), head = '<div class="head"><h1>' + (TS.free ? "RAS Mains Free Content" : "RAS Mains") + "</h1>" + (TS.packs.length && !TS.bad && TS.edit === null ? '<button class="btn" type="button" id="ts-new">+ Add ' + tsWord() + "</button>" : "") + "</div>";
     if (TS.bad) { view.innerHTML = head + rasPanel() + '<p class="hint bad"><b>One step is pending.</b> Run update21.sql once in Supabase (SQL Editor), then refresh this page.</p>'; return; }
-    if (TS.free && !TS.freeId) { view.innerHTML = '<div class="head"><h1>RAS Mains</h1></div>' + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
+    if (TS.free && !TS.freeId) { view.innerHTML = '<div class="head"><h1>RAS Mains Free Content</h1></div>' + rasPanel() + '<p class="hint">Create the free package first: open the <b>Free Package</b> tab above and press "+ Add Free Package".</p>'; return; }
     if (!TS.packs.length) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. A test is shown to students through the packages you tick in it.</p>'; return; }
     var packNames = function (id) {
       var ids = TS.links[id] || [];
