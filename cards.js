@@ -11,7 +11,70 @@
   Q.loadSettings = function (rows) {
     (rows || []).forEach(function (row) { Q.SET[row.k] = row.v; });
     Q.setExams(Q.SET.exams);
+    AD.pixel((Q.SET.meta_pixel || "").trim());
   };
+
+  // ---------------- Ads: Meta Pixel and the own count of visitors who come from an ad link ----------------
+  // Meta Pixel: the id is typed in Admin > Settings; while it is empty nothing of Meta is loaded.
+  // Visit count: a link with utm_source (…/ras-mains?utm_source=meta&utm_campaign=ras-mains), or with the click id that
+  // Meta or Google add to an ad link, is counted once per visitor, campaign and day (Admin > Ad Report). SQL: update48.sql
+  var AD = Q.ad = { on: false, wait: [] };
+  function adGet(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function adSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  AD.pixel = function (id) {
+    if (AD.on || !/^[0-9]{8,20}$/.test(id)) return;
+    AD.on = true;
+    /* eslint-disable */
+    !function (f, b, e, v, n, t, s) {
+      if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
+      t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+    }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+    /* eslint-enable */
+    window.fbq("init", id);
+    window.fbq("track", "PageView");
+    AD.wait.forEach(function (w) { window.fbq("track", w[0], w[1]); });
+    AD.wait = [];
+  };
+  // A standard Meta event (CompleteRegistration, InitiateCheckout, Purchase, Lead). Without a pixel it does nothing.
+  AD.track = function (name, data) {
+    if (AD.on && window.fbq) window.fbq("track", name, data || {});
+    else if (AD.wait.length < 20) AD.wait.push([name, data || {}]);
+  };
+  // The random id of this browser, used only to count a visitor once. It holds no personal data.
+  AD.vid = function () {
+    var v = adGet("qe_vid");
+    if (!/^[A-Za-z0-9]{12,40}$/.test(v)) {
+      v = "";
+      for (var i = 0; i < 20; i++) v += "abcdefghijklmnopqrstuvwxyz0123456789".charAt(Math.floor(Math.random() * 36));
+      adSet("qe_vid", v);
+    }
+    return v;
+  };
+  // After a login or a new profile: the ad visits of this browser are tied to the student, so the report can count
+  // profiles and purchases that came from an ad.
+  AD.claim = function () {
+    if (adGet("qe_ad") !== "1" || !Q.stu || !Q.stu.sb) return;
+    Q.stu.sb.rpc("ad_claim", { p_vid: AD.vid() }).then(function (r) { if (!r.error) adSet("qe_ad", ""); }, function () {});
+  };
+  (function () {
+    var qs;
+    try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+    var src = (qs.get("utm_source") || "").trim().toLowerCase(), med = (qs.get("utm_medium") || "").trim(), camp = (qs.get("utm_campaign") || "").trim();
+    // An ad link without utm words still carries the click id of the ad platform.
+    if (!src && qs.get("fbclid")) { src = "meta"; med = med || "click-id"; }
+    if (!src && qs.get("gclid")) { src = "google"; med = med || "click-id"; }
+    if (!/^[a-z0-9_.-]{1,40}$/.test(src)) return;
+    var page = (location.pathname.split("/").pop() || "home").replace(/\.html$/, "") || "home";
+    // Runs after the other scripts of the page, so that a logged-in student is known.
+    setTimeout(function () {
+      var client = (Q.stu && Q.stu.sb) || Q.sb;
+      if (!client) return;
+      adSet("qe_ad", "1");
+      client.rpc("ad_visit", { p_vid: AD.vid(), p_source: src, p_medium: med.slice(0, 40), p_campaign: camp.slice(0, 80), p_page: page.slice(0, 40) })
+        .then(function () {}, function () {});
+    }, 0);
+  })();
 
   // Website ka text: admin mein badla ho to wo, warna default (shared.js ki list se).
   var T = Q.T = function (key) { return (Q.SET["t_" + key] || "").trim() || Q.TEXT[key] || ""; };

@@ -241,7 +241,7 @@
         var first = mode === "in" ? $("in-phone") : $("up-name");
         if (window.matchMedia("(min-width:700px)").matches) first.focus();
       }
-      function done(user) { opts.onDone(stu.fromUser(user)); }
+      function done(user) { if (Q.ad) Q.ad.claim(); opts.onDone(stu.fromUser(user)); }
       // Make sure the profile row exists (it is created at sign-up; this repairs it if that call was interrupted).
       function ensureProfile(user) {
         var md = (user && user.user_metadata) || {};
@@ -289,7 +289,7 @@
         var finish = function (user) {
           return stu.saveProfile(p).then(function (r) {
             if (r.error) return fail(r.error, "Your login was created, but the profile details could not be saved. Please press the button again.");
-            busy(btn, false); $("up-pass").value = ""; done(user);
+            busy(btn, false); $("up-pass").value = ""; if (Q.ad) Q.ad.track("CompleteRegistration", { content_name: "Student profile" }); done(user);
           });
         };
         sb.auth.signUp({ email: stu.email(p.phone), password: pass, options: { data: p } }).then(function (r) {

@@ -181,6 +181,8 @@
   var SETTINGS = [
     ["Exam List", [
       ["exams", "One exam per line. This list is used for the Exam field of courses, the filter buttons on the website, the scrolling strip in the hero and the enquiry form. \"Other\" is added at the end automatically.", true]]],
+    ["Meta Pixel (Facebook / Instagram ads)", [
+      ["meta_pixel", "Meta Pixel ID: only the number (15 or 16 digits) from Meta Events Manager. Leave empty to switch the pixel off. With it, Ads Manager can show page views, new profiles and purchases that came from your ads."]]],
     ["Notice and Contact", [
       ["notice_text", "Notice bar text (leave empty to hide the bar)"], ["phone", "Phone / WhatsApp number"],
       ["email", "Support email"], ["address", "Offices"]]],
@@ -269,7 +271,7 @@
   function drawTabs() {
     var newCount = S.enq.filter(function (x) { return x.status === "new"; }).length;
     var tabs = [["enquiries", "Enquiries" + (newCount ? " <b>" + newCount + "</b>" : "")]]
-      .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["norm", "Normalization"], ["texts", "Website Text"], ["settings", "Settings"]]);
+      .concat(Object.keys(ENT).filter(function (k) { return !ENT[k].hidden; }).map(function (k) { return [k, ENT[k].label + (k === "testimonials" && S.pending ? " <b>" + S.pending + "</b>" : "")]; }), [["norm", "Normalization"], ["ads", "Ad Report"], ["texts", "Website Text"], ["settings", "Settings"]]);
     // "RAS Mains Free Content" has its own place in the side bar, right under RAS Mains. Inside, it is the RAS Mains
     // tab with the part "free", so everything of the free packages stays apart from the paid ones.
     var at = tabs.map(function (t) { return t[0]; }).indexOf("rasmains");
@@ -291,7 +293,7 @@
   /* Khula hua tab pate (address) ke aakhir mein yaad rehta hai, jaise admin.html#norm/analysis.
      Isliye page reload karne par wahi tab aur wahi hissa dobara khulta hai, Enquiries par nahi lautta. */
   var PSUBS = ["list", "symbols", "texts", "leads"], NSUBS = ["list", "analysis", "texts"], RSUBS = ["list", "tests", "mini", "free", "students", "payment", "centres", "feedback", "texts"];
-  function validTab(k) { return k === "enquiries" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
+  function validTab(k) { return k === "enquiries" || k === "ads" || k === "norm" || k === "texts" || k === "settings" || (ENT[k] && !ENT[k].hidden); }
   function readView() {
     var p = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
     // "#rasfree" is the side bar entry RAS Mains Free Content.
@@ -319,6 +321,7 @@
     view.innerHTML = '<p class="loading">Loading…</p>';
     if (S.tab === "enquiries") loadEnquiries();
     else if (S.tab === "settings") loadSettings();
+    else if (S.tab === "ads") loadAds();
     else if (S.tab === "texts") loadTexts();
     else if (S.tab === "norm") loadNorm();
     else if (S.tab === "papers" && S.psub === "leads") loadLeads();
@@ -852,6 +855,44 @@
   }
 
   /* ---------- settings ---------- */
+  /* ---------- Ad Report: visitors who came from an ad link, and how many of them joined and bought. SQL: update48.sql ---------- */
+  var AD = { days: 30, rows: [], bad: false, link: { page: "ras-mains", source: "meta", campaign: "ras-mains" } };
+  var AD_PAGES = [["ras-mains", "RAS Mains Test Series"], ["ras-mains#free", "Free RAS Mains Content"], ["", "Home page"], ["paper", "Answer Key page"]];
+  function adLink() {
+    var base = siteBase(), p = AD.link.page.split("#"), camp = AD.link.campaign.trim().replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "");
+    return base + p[0] + "?utm_source=" + encodeURIComponent(AD.link.source) + "&utm_medium=ad" + (camp ? "&utm_campaign=" + encodeURIComponent(camp) : "") + (p[1] ? "#" + p[1] : "");
+  }
+  function loadAds() {
+    sb.rpc("ad_report", { p_days: AD.days }).then(function (r) {
+      AD.bad = !!r.error; AD.rows = r.error ? [] : r.data || [];
+      if (r.error && !/function|schema cache/i.test(r.error.message || "")) return fail(r.error);
+      drawAds();
+    }, fail);
+  }
+  function drawAds() {
+    var sum = function (k) { return AD.rows.reduce(function (n, x) { return n + (Number(x[k]) || 0); }, 0); };
+    var opt = function (list, val) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); };
+    var maker = '<div class="panel"><h2>Make an ad link</h2><div class="fields">'
+      + '<label>Page that the ad opens<select id="ad-page">' + opt(AD_PAGES, AD.link.page) + "</select></label>"
+      + '<label>Where the ad runs<select id="ad-source">' + opt([["meta", "Meta (Facebook / Instagram)"], ["google", "Google"], ["youtube", "YouTube"], ["whatsapp", "WhatsApp"], ["telegram", "Telegram"]], AD.link.source) + "</select></label>"
+      + '<label>Name of this ad (your own short name, English letters)<input id="ad-camp" maxlength="60" value="' + esc(AD.link.campaign) + '"></label>'
+      + '<label class="full">Use this link in the ad<input id="ad-link" readonly value="' + esc(adLink()) + '"></label>'
+      + '<div class="full"><button class="btn sm line" type="button" id="ad-copy" data-copy="' + esc(adLink()) + '">Copy Link</button></div>'
+      + '</div><p class="hint">Give every ad its own name, so that each one gets its own row below. The page opens exactly as usual; the words after "?" only tell the report where the visitor came from.</p></div>';
+    var body = AD.bad ? '<p class="hint">One step is pending: run <b>update48.sql</b> once in Supabase (SQL Editor). After that this report starts counting.</p>'
+      : '<div class="enroll">'
+        + [["visits", "Visits from ads"], ["visitors", "Visitors"], ["signups", "New profiles"], ["buyers", "Buyers"]].map(function (k) { return '<div class="enr"><b>' + sum(k[0]) + "</b><span>" + k[1] + "</span></div>"; }).join("")
+        + '<div class="enr"><b>' + esc(Q.inr(sum("revenue"))) + "</b><span>Paid online</span></div></div>"
+        + (AD.rows.length ? '<div class="table-wrap"><table><thead><tr><th>Source</th><th>Ad name</th><th>Visits</th><th>Visitors</th><th>New profiles</th><th>Buyers</th><th>Paid online</th><th>Last visit</th></tr></thead><tbody>'
+          + AD.rows.map(function (x) {
+            return "<tr><td>" + esc(x.source) + "</td><td><b>" + esc(x.campaign || "(no name)") + "</b></td><td>" + x.visits + "</td><td>" + x.visitors + "</td><td>" + x.signups + "</td><td>" + x.buyers
+              + "</td><td>" + esc(Q.inr(x.revenue || 0)) + "</td><td>" + esc(fmtDate(x.last_at)) + "</td></tr>";
+          }).join("") + "</tbody></table></div>"
+          : '<p class="hint">No visitor has come from an ad link in this period yet.</p>')
+        + '<p class="hint"><b>Visits</b>: the page was opened from the ad link (one visitor counts once a day). <b>Visitors</b>: different phones or browsers. <b>New profiles</b>: visitors who then created a profile. <b>Buyers</b> and <b>Paid online</b>: visitors who then paid online for a package. A click that never loaded the page is not counted here, so these numbers are a little lower than "Link clicks" in Meta Ads Manager.</p>';
+    view.innerHTML = '<div class="head"><h1>Ad Report</h1>' + (AD.bad ? "" : '<select id="ad-days" aria-label="Period">' + opt([["1", "Today and yesterday"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["0", "All time"]], String(AD.days)) + "</select>") + "</div>" + maker + body;
+  }
+
   function loadSettings() {
     sb.from("settings").select("*").then(function (r) {
       if (r.error) return fail(r.error);
@@ -2181,6 +2222,7 @@
     if (e.key === "Enter" && e.target.id === "e-exam-name") { e.preventDefault(); addExam(); }
   });
   view.addEventListener("input", function (e) {
+    if (e.target.id === "ad-camp") { AD.link.campaign = e.target.value; $("ad-link").value = adLink(); $("ad-copy").dataset.copy = adLink(); return; }
     if (/^po-(from|to|q|pack|amt|status)$/.test(e.target.id || "")) return poRedraw();
     if (e.target.id === "oc-q" || e.target.id === "oc-st") return ocRedraw();
     if (e.target.id === "fq") { S.fq = e.target.value.trim(); $("enq-body").innerHTML = enqRows(); }
@@ -2204,6 +2246,8 @@
     }
   });
   view.addEventListener("change", function (e) {
+    if (e.target.id === "ad-days") { AD.days = Number(e.target.value); return loadAds(); }
+    if (e.target.id === "ad-page" || e.target.id === "ad-source") { AD.link[e.target.id === "ad-page" ? "page" : "source"] = e.target.value; $("ad-link").value = adLink(); $("ad-copy").dataset.copy = adLink(); return; }
     if (e.target.id === "stu-pack") { R.stuPack = e.target.value; R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "mt-kind") return materialKindShow();
     if (e.target.id === "ts-pack") { TS.pack = Number(e.target.value); sessionStorage.setItem("qe_ras_tp", String(TS.pack)); TS.edit = null; TS.copiesOf = null; return loadRasTests(); }

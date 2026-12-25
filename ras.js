@@ -391,6 +391,9 @@
       var o = r[0].data;
       busy(false);
       rzFlag(true);
+      // Meta Pixel: the payment window opened / the payment was made (the value is in rupees).
+      var adData = { value: Math.round(o.amount) / 100, currency: "INR", content_name: x.title, content_ids: [String(x.id)], content_type: "product" };
+      Q.ad.track("InitiateCheckout", adData);
       new window.Razorpay({
         key: o.key, order_id: o.order_id, amount: o.amount, currency: "INR",
         name: T("brand_name"), description: o.title,
@@ -398,6 +401,7 @@
         notes: { package: o.title },
         theme: { color: "#0A1640" },
         handler: function (res) {
+          Q.ad.track("Purchase", adData);
           showMsg(T("ras_rz_checking"), x.title, "");
           Q.stu.sb.rpc("ras_pay_verify", { p_order: res.razorpay_order_id, p_payment: res.razorpay_payment_id, p_signature: res.razorpay_signature }).then(function (v) {
             if (v.error) throw v.error;
@@ -442,6 +446,7 @@
         return showMsg(T("ras_free_btn"), x.title, /PACKAGE_EXPIRED/.test(m) ? T("ras_expired_msg")
           : /function|schema cache/i.test(m) ? "Free packages are being set up. Please try again in a little while." : Q.stu.errText(r.error, "This package could not be opened. Please try again."));
       }
+      Q.ad.track("Lead", { content_name: x.title });
       loadOwned().then(function () {
         showMsg(T("ras_free_done_title"), x.title, T("ras_free_done"), T("ras_content"), "ras-content?p=" + encodeURIComponent(x.id));
       });
