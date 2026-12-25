@@ -38,7 +38,7 @@
     if (r[0].error) return failed();
     var rows = r[0].data || [];
     if (id && rows[0]) showPost(rows[0]);
-    else if (id) { history.replaceState(null, "", "blog.html"); failed(); $("post-grid").innerHTML = note("This post could not be found."); }
+    else if (id) { history.replaceState(null, "", "blog"); failed(); $("post-grid").innerHTML = note("This post could not be found."); }
     else showList(rows);
   }).catch(failed);
 })();

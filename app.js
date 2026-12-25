@@ -145,7 +145,7 @@
     var shown = courses.filter(function (c) { return !courseFilter || c.exam === courseFilter; });
     fillLine("course-grid", "courses", shown, "New courses are coming soon. Send an enquiry for details.");
     // "View All" usi exam ki list khole jo abhi chuni hui hai.
-    var href = "all.html?type=courses" + (courseFilter ? "&exam=" + encodeURIComponent(courseFilter) : "");
+    var href = "all?type=courses" + (courseFilter ? "&exam=" + encodeURIComponent(courseFilter) : "");
     $("courses-all").href = href;
     var card = $("course-grid").querySelector(".more-card");
     if (card) card.href = href;

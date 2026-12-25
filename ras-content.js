@@ -19,7 +19,7 @@
   function show(html) { $("rc-load").hidden = true; $("rc-view").innerHTML = html; $("rc-view").hidden = false; window.scrollTo({ top: 0 }); }
   function note(text, ok) { var n = $("rc-note"); n.textContent = text || ""; n.className = "rc-note" + (ok ? " ok" : ""); n.hidden = !text; }
   function problem(text) {
-    show('<div class="ras-closed"><h2>' + e(text) + '</h2><a class="btn" href="ras-mains.html#my">' + e(T("ras_my")) + "</a></div>");
+    show('<div class="ras-closed"><h2>' + e(text) + '</h2><a class="btn" href="ras-mains#my">' + e(T("ras_my")) + "</a></div>");
   }
   var ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg>';
 
@@ -32,7 +32,7 @@
   // Preview (ras-content.html?p=<id>&view=1): anyone can see which tests a package has and when; everything else is locked.
   var preview = false, lockPop = null;
   var LOCK = '<svg class="rc-lock" viewBox="0 0 24 24" aria-label="Locked" role="img"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>';
-  function buyLink() { return "ras-mains.html?buy=" + encodeURIComponent(pid); }
+  function buyLink() { return "ras-mains?buy=" + encodeURIComponent(pid); }
   function peekBar() {
     return preview ? '<div class="rc-peek"><span>' + LOCK + e(T("rc_peek_note")) + '</span><a class="btn sm" href="' + buyLink() + '">' + e(T("rc_lock_buy")) + "</a></div>" : "";
   }
@@ -372,7 +372,7 @@
     if (waitPop.showModal) waitPop.showModal(); else waitPop.setAttribute("open", "");
   }
   function shareTest() {
-    var url = location.origin + "/ras-mains.html", text = T("rc_share_text").replace("{test}", waitTest ? waitTest.title : "").replace("{package}", pack ? pack.title : "");
+    var url = location.origin + "/ras-mains", text = T("rc_share_text").replace("{test}", waitTest ? waitTest.title : "").replace("{package}", pack ? pack.title : "");
     if (navigator.share) return navigator.share({ title: T("brand_name"), text: text, url: url }).catch(function () {});
     window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
   }
@@ -414,7 +414,7 @@
     if (!path) return;
     try { sessionStorage.setItem("qe-view", JSON.stringify({ p: path, who: "s" })); }
     catch (err) { return note("This file could not be opened. Please turn off private browsing and try again."); }
-    location.href = "view.html";
+    location.href = "view";
   }
   // Answer key: when both the Hindi and the English file exist, the student first chooses the language.
   var keyPop = $("rc-key"), keyTest = null;
@@ -513,7 +513,7 @@
   function freeBack() {
     var back = document.querySelector("header .back");
     if (!isFree || !back) return;
-    back.href = "ras-mains.html#free"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_free_back");
+    back.href = "ras-mains#free"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_free_back");
   }
   function load() {
     // Study material is optional: before update46.sql is run this answer is an error and the page works as before.
@@ -541,12 +541,12 @@
           if (r.error || !r.data || !r.data.ok) return problem(T("rc_not_yours"));
           preview = true; dashOn = false; pack = r.data.package; tests = r.data.tests || [];
           var back = document.querySelector("header .back");
-          if (back) { back.href = "ras-mains.html"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_peek_back"); }
+          if (back) { back.href = "ras-mains"; var sp = back.querySelector("span"); if (sp) sp.textContent = T("rc_peek_back"); }
           route();
         });
       };
       // Not logged in: both the preview and the real content send the visitor to the login on the RAS Mains page.
-      if (!me) { location.replace(wantPreview ? "ras-mains.html?peek=" + encodeURIComponent(pid) : "ras-mains.html#my"); return; }
+      if (!me) { location.replace(wantPreview ? "ras-mains?peek=" + encodeURIComponent(pid) : "ras-mains#my"); return; }
       // A student who already has the package gets the real content even from a preview link.
       return load().then(function (ok) {
         if (ok) { freeBack(); return route(); }

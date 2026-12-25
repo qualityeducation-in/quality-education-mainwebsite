@@ -32,7 +32,7 @@
   });
   // View Content needs a login first, so that the team knows who looked at a package.
   var wantPeek = null;
-  function peekUrl(id) { return "ras-content.html?p=" + encodeURIComponent(id) + "&view=1"; }
+  function peekUrl(id) { return "ras-content?p=" + encodeURIComponent(id) + "&view=1"; }
   function openLogin(id, mode, offer) { wantPeek = null; wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
@@ -98,7 +98,7 @@
       + '<span class="my-tag' + (x.free ? " free" : "") + '">' + e(T(x.free ? "ras_my_free" : "ras_my_paid")) + "</span>"
       + '<span class="my-pic">' + (img ? '<img src="' + e(img) + '" alt="" loading="lazy">' : "RAS Mains") + "</span>"
       + '<h3 class="my-title">' + e(x.title) + "</h3>"
-      + '<a class="btn sm my-open" href="ras-content.html?p=' + encodeURIComponent(x.id) + '">' + e(T("ras_content")) + "</a>"
+      + '<a class="btn sm my-open" href="ras-content?p=' + encodeURIComponent(x.id) + '">' + e(T("ras_content")) + "</a>"
       + '<p class="my-got">' + (got !== null ? e(T("ras_my_bought")) + " " + e(dayText(got)) : "") + "</p>"
       + days + "</article>";
   }
@@ -265,7 +265,7 @@
       if (!isOwned(b.dataset.rasBuy)) return;
       // Purchased package: the Buy Now button becomes a link to its content page (tests, uploads, results).
       var tag = document.createElement("a");
-      tag.className = "btn sm ras-open"; tag.href = "ras-content.html?p=" + encodeURIComponent(b.dataset.rasBuy);
+      tag.className = "btn sm ras-open"; tag.href = "ras-content?p=" + encodeURIComponent(b.dataset.rasBuy);
       tag.textContent = T("ras_content");
       b.replaceWith(tag);
       // A purchased package needs no offer button.
@@ -402,7 +402,7 @@
           Q.stu.sb.rpc("ras_pay_verify", { p_order: res.razorpay_order_id, p_payment: res.razorpay_payment_id, p_signature: res.razorpay_signature }).then(function (v) {
             if (v.error) throw v.error;
             rzFlag(false);
-            return loadOwned().then(function () { showMsg(T("ras_rz_ok_title"), x.title, T("ras_rz_ok_text"), T("ras_content"), "ras-content.html?p=" + encodeURIComponent(x.id)); });
+            return loadOwned().then(function () { showMsg(T("ras_rz_ok_title"), x.title, T("ras_rz_ok_text"), T("ras_content"), "ras-content?p=" + encodeURIComponent(x.id)); });
           }).catch(function () {
             // Paid, but not confirmed yet: the next visit checks again (ras_pay_recheck).
             showMsg(T("ras_rz_ok_title"), x.title, T("ras_rz_late") + " (" + res.razorpay_payment_id + ")");
@@ -443,7 +443,7 @@
           : /function|schema cache/i.test(m) ? "Free packages are being set up. Please try again in a little while." : Q.stu.errText(r.error, "This package could not be opened. Please try again."));
       }
       loadOwned().then(function () {
-        showMsg(T("ras_free_done_title"), x.title, T("ras_free_done"), T("ras_content"), "ras-content.html?p=" + encodeURIComponent(x.id));
+        showMsg(T("ras_free_done_title"), x.title, T("ras_free_done"), T("ras_content"), "ras-content?p=" + encodeURIComponent(x.id));
       });
     }, function (e) { closePop(freePop); showMsg(T("ras_free_btn"), x.title, Q.stu.errText(e, "This package could not be opened. Please try again.")); });
   }
@@ -487,7 +487,7 @@
     if (!x) return;
     if (x.expired) return;
     if (!me) return openLogin(x.id);
-    if (isOwned(x.id)) { if (x.free) location.href = "ras-content.html?p=" + encodeURIComponent(x.id); return; }
+    if (isOwned(x.id)) { if (x.free) location.href = "ras-content?p=" + encodeURIComponent(x.id); return; }
     // Offline package with centres: the student chooses a centre first, then the purchase goes on.
     if (x.centres && x.centres.length && !x.centreDone) return openCentres(x);
     if (x.free) return openFree(x);
@@ -497,7 +497,7 @@
     if (rzOn() && Number(x.price) > 0) return rzPay(x);
     if (payReady(x)) return openPay(x);
     $("ras-pop-pack").textContent = x.title;
-    $("ras-pop-enq").href = "index.html?exam=RAS&int=" + encodeURIComponent("Test Series") + "&msg=" + encodeURIComponent("I want to buy the RAS Mains Test Series package: " + x.title + ".") + "#contact";
+    $("ras-pop-enq").href = "/?exam=RAS&int=" + encodeURIComponent("Test Series") + "&msg=" + encodeURIComponent("I want to buy the RAS Mains Test Series package: " + x.title + ".") + "#contact";
     openPop(pop);
   }
   document.addEventListener("click", function (e) {

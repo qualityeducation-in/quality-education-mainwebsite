@@ -173,7 +173,7 @@
   });
 
   // Share button: phone par share ki list khulti hai (WhatsApp, Telegram...); computer par link copy ho jata hai.
-  var shareUrl = location.origin + location.pathname;
+  var shareUrl = location.origin + location.pathname.replace(/\.html$/, "");
   function shared(text) {
     document.querySelectorAll(".ak-shared").forEach(function (el) { el.textContent = text; el.hidden = !text; });
     if (text) setTimeout(function () { shared(""); }, 5000);
@@ -196,7 +196,7 @@
   $("pp-more").addEventListener("click", function () {
     box.value = ""; selCode = ""; symId = null; drawPick(); say(""); show("pp-form");
     if (useList) $("pp-pick-wrap").scrollIntoView({ block: "center" }); else box.focus();
-    history.replaceState(null, "", "paper.html");
+    history.replaceState(null, "", "paper");
   });
 
   if (!sb) return ready(false);

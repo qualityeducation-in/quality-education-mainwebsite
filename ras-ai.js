@@ -339,8 +339,9 @@
   function costText(x) {
     var d = x.ai_data || {}, p = PRICE[d.model], tin = x.ai_tokens_in || 0, tout = x.ai_tokens_out || 0;
     if (!tin && !tout) return "";
-    var usd = p ? (tin * p[0] + tout * p[1]) / 1e6 * (d.batch ? 0.5 : 1) : 0;
-    return "Tokens read " + tin.toLocaleString("en-IN") + ", written " + tout.toLocaleString("en-IN") + (p ? " · API cost of this copy at most about $" + usd.toFixed(2) : "") + " · " + esc(d.model || "") + (d.batch ? " · batch" : "");
+    var u = d.usage, usd = !p ? 0 : u ? ((u.fresh + u.cache_write * (d.batch ? 2 : 1.25) + u.cache_read * 0.05) * p[0] + u.out * p[1]) / 1e6 * (d.batch ? 0.5 : 1)
+      : (tin * p[0] + tout * p[1]) / 1e6 * (d.batch ? 0.5 : 1);
+    return "Tokens read " + tin.toLocaleString("en-IN") + ", written " + tout.toLocaleString("en-IN") + (u && u.cache_read ? " (" + u.cache_read.toLocaleString("en-IN") + " read from cache)" : "") + (p ? " · API cost of this copy about $" + usd.toFixed(2) : "") + " · " + esc(d.model || "") + (d.batch ? " · batch" : "");
   }
   function closePanel() { openId = null; var p = $("ai-panel"); if (p) p.innerHTML = ""; }
   var RATE = [["context", "Context"], ["introduction", "Introduction"], ["presentation", "Presentation"], ["language", "Language & flow"], ["conclusion", "Conclusion"]];
@@ -353,12 +354,12 @@
     var rows = (d.questions || []).map(function (q, i) {
       return '<tr data-q="' + i + '"><td><b>' + esc(q.no) + '</b></td><td class="ai-m"><input class="ai-marks" type="number" min="0" step="0.25" max="' + q.max_marks + '" value="' + q.marks + '" aria-label="Marks of question ' + esc(q.no) + '"> / ' + q.max_marks
         + '</td><td><input class="ai-note" maxlength="200" value="' + esc(q.note || "") + '" aria-label="Note on the copy for question ' + esc(q.no) + '">'
-        + '<textarea class="ai-fb" rows="2" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea></td></tr>";
+        + (q.feedback ? '<textarea class="ai-fb" rows="2" aria-label="Feedback of question ' + esc(q.no) + '">' + esc(q.feedback) + "</textarea>" : "") + "</td></tr>";
     }).join("");
     p.innerHTML = '<div class="panel ai-review"><h2>AI evaluation: ' + esc(st.name || "Student") + (approved ? ' <span class="live">Approved</span>' : ' <span class="hid">Draft, not visible to the student</span>') + "</h2>"
-      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, and uploads it as the checked copy. The longer details of each question stay here in the admin; they are not printed in the copy. The student sees it when the Result of this test is switched to Shown.</p>'
+      + '<p class="hint" style="margin:0 0 10px">Read the draft with the copy open (Download copy on the student\'s line). Change any mark or text, then press Approve. Approving writes the marks, ticks and notes on the student\'s copy in red, fills the cover table and the Examiner\'s Comments page, and uploads it as the checked copy. The student sees it when the Result of this test is switched to Shown.</p>'
       + (d.unreadable ? '<p class="hint bad"><b>Could not be read:</b> ' + esc(d.unreadable) + "</p>" : "")
-      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy (first box), and details kept in the admin only (second box)</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      + '<div class="scroll"><table class="ai-q"><thead><tr><th>Q.</th><th>Marks</th><th>Short note written on the copy below the answer</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
       + '<p class="ai-total">Total: <b id="ai-sum"></b> / ' + (t.max_marks || "—") + "</p>"
       + '<div class="fields"><label>Negative points (one per line)<textarea id="ai-neg" rows="5">' + esc(list(d.negative || d.improvements)) + "</textarea></label>"
       + '<label>Positive points (one per line)<textarea id="ai-pos" rows="5">' + esc(list(d.positive || d.strengths)) + "</textarea></label>"
@@ -384,7 +385,7 @@
       var tr = document.querySelector('.ai-q tr[data-q="' + i + '"]'), m = Number(tr.querySelector(".ai-marks").value), o = {};
       if (tr.querySelector(".ai-marks").value.trim() === "" || isNaN(m) || m < 0 || m > q.max_marks) bad = bad || "Marks of question " + q.no + " must be between 0 and " + q.max_marks + ".";
       Object.keys(q).forEach(function (k) { o[k] = q[k]; });
-      o.marks = num(m); o.note = tr.querySelector(".ai-note").value.trim(); o.feedback = tr.querySelector(".ai-fb").value.trim();
+      o.marks = num(m); o.note = tr.querySelector(".ai-note").value.trim(); o.feedback = tr.querySelector(".ai-fb") ? tr.querySelector(".ai-fb").value.trim() : "";
       return o;
     });
     var lines = function (id) { return $(id).value.split("\n").map(function (v) { return v.trim(); }).filter(Boolean); }, out = {}, rt = {};

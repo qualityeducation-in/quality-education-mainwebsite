@@ -7,7 +7,7 @@
 
   // Only pages of this website are allowed as the return address.
   var next = new URLSearchParams(location.search).get("next") || "";
-  if (!/^[a-z0-9-]+\.html(\?[A-Za-z0-9=&%_.-]*)?$/.test(next) || /^login\.html/.test(next)) next = "ras-mains.html";
+  if (!/^[a-z0-9-]+(\.html)?(\?[A-Za-z0-9=&%_.-]*)?$/.test(next) || /^login(\.html)?(\?|$)/.test(next)) next = "ras-mains";
   $("lg-back").href = next;
   function goNext() { location.replace(next); }
 

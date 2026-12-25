@@ -260,8 +260,18 @@
   <footer>© Quality Education · <a href="https://qualityeducation.in">qualityeducation.in</a> · <a data-link="YOUTUBE_URL" target="_blank" rel="noopener">YouTube</a><br><span data-nt="norm_foot">यह सर्वे RSSB से संबद्ध नहीं है।</span></footer>
 </main>
 
+<script>
+(function () {
+  // Clean addresses: an old link that ends in ".html" still opens, and the address bar then shows the short form
+  // ("/ras-mains", and "/" for the home page). The admin page keeps its own address.
+  var m = /^(.*\/)([a-z0-9-]+)\.html$/.exec(location.pathname);
+  if (m && m[2] !== "admin" && window.history && history.replaceState) {
+    try { history.replaceState(history.state, "", m[1] + (m[2] === "index" ? "" : m[2]) + location.search + location.hash); } catch (e) {}
+  }
+})();
+</script>
 <script src="config.js"></script>
-<script src="normtext.js"></script>
+<script src="normtext.js?v=1271"></script>
 <script>
 /* Supabase ka URL aur key website ki config.js se aate hain (wahi jo baaki site use karti hai). */
 const SUPABASE_URL      = (window.QE && window.QE.url ? window.QE.url : 'https://YOUR-PROJECT-ID.supabase.co').replace(/\/+$/, '');
@@ -272,7 +282,7 @@ const LINKS = {
   WEBSITE_URL:     'https://qualityeducation.in',
   LOGO_URL:        '',
   APP_ANDROID_URL: '',
-  COURSES_URL:     'all.html?type=courses',
+  COURSES_URL:     'all?type=courses',
   YOUTUBE_URL:     'https://www.youtube.com/@Quality_Education',
 };
 </script>
@@ -379,7 +389,7 @@ if (typeof module !== 'undefined') module.exports = CETNorm;
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const okUrl = (u) => /^(https:\/\/|\/|[a-z0-9_-]+\.html)/i.test(u || '');
+  const okUrl = (u) => /^(https:\/\/|\/|[a-z0-9_-]+(\.html)?([?#]|$))/i.test(u || '');
   // Shabd: Admin > Normalization > Page Text mein badla hua, warna normtext.js wala asli text.
   const DEF = {}, SET = {};
   (window.NORM_TEXTS || []).forEach((g) => g[1].forEach((f) => { DEF[f[0]] = f[2]; }));

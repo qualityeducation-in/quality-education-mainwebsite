@@ -46,7 +46,17 @@
 <main id="stage"><div id="pages"></div></main>
 <div id="msg" role="status"><div><div class="sp"></div><span id="msg-text">Opening the file…</span></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  // Clean addresses: an old link that ends in ".html" still opens, and the address bar then shows the short form
+  // ("/ras-mains", and "/" for the home page). The admin page keeps its own address.
+  var m = /^(.*\/)([a-z0-9-]+)\.html$/.exec(location.pathname);
+  if (m && m[2] !== "admin" && window.history && history.replaceState) {
+    try { history.replaceState(history.state, "", m[1] + (m[2] === "index" ? "" : m[2]) + location.search + location.hash); } catch (e) {}
+  }
+})();
+</script>
 <script src="config.js"></script>
-<script src="view.js?v=1250"></script>
+<script src="view.js?v=1271"></script>
 </body>
 </html>

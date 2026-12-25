@@ -8,7 +8,7 @@
 <meta name="description" content="Video courses, test series, books and study material for RAS, LDC, PSI, CET, VDO and other Rajasthan Govt exams.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1270">
+<link rel="stylesheet" href="style.css?v=1271">
 <script>
 // First visit in this browser: keep the page hidden until its real content is ready (at most 6 seconds),
 // instead of showing the built-in sample look for a moment.
@@ -43,9 +43,9 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.9z"/></symbol>
 </defs></svg>
 
-<a class="pbar" id="pbar" href="paper.html" hidden><i>NEW</i><span data-t="paper_bar">CET Answer Key 2026: सभी 144 पेपर कोड की Answer Key उपलब्ध</span><b><span data-t="paper_bar_btn">Answer Key देखें</span> &#8594;</b></a>
-<a class="pbar rbar" id="rbar" href="ras-mains.html" hidden><i>NEW</i><span id="rbar-text" data-t="ras_bar">RAS Mains Test Series 2026: Online और Offline दोनों में एडमिशन शुरू</span><b><span data-t="ras_bar_btn">पैकेज देखें</span> &#8594;</b></a>
-<a class="pbar nbar" id="nbar" href="normalization.html" hidden><i>NEW</i><span data-t="norm_bar">CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?</span><b><span data-t="norm_bar_btn">अभी जानें</span> &#8594;</b></a>
+<a class="pbar" id="pbar" href="paper" hidden><i>NEW</i><span data-t="paper_bar">CET Answer Key 2026: सभी 144 पेपर कोड की Answer Key उपलब्ध</span><b><span data-t="paper_bar_btn">Answer Key देखें</span> &#8594;</b></a>
+<a class="pbar rbar" id="rbar" href="ras-mains" hidden><i>NEW</i><span id="rbar-text" data-t="ras_bar">RAS Mains Test Series 2026: Online और Offline दोनों में एडमिशन शुरू</span><b><span data-t="ras_bar_btn">पैकेज देखें</span> &#8594;</b></a>
+<a class="pbar nbar" id="nbar" href="normalization" hidden><i>NEW</i><span data-t="norm_bar">CET 12th Level 2026: नॉर्मलाइजेशन से आपके नंबर बढ़ेंगे या घटेंगे?</span><b><span data-t="norm_bar_btn">अभी जानें</span> &#8594;</b></a>
 
 <div class="notice" id="notice" hidden><span id="notice-text"></span><a href="#books" data-t="notice_btn">Order Now</a></div>
 
@@ -58,12 +58,12 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
   <nav id="nav" aria-label="Main">
     <a href="#courses" data-t="nav_courses">Courses</a>
     <a href="#tests" data-t="nav_tests">Tests</a>
-    <a href="ras-mains.html" id="nav-ras" data-t="ras_nav" hidden>RAS Mains</a>
-    <a href="ras-mains.html#free" id="nav-ras-free" data-t="ras_free_nav" hidden>Free RAS Mains Content</a>
+    <a href="ras-mains" id="nav-ras" data-t="ras_nav" hidden>RAS Mains</a>
+    <a href="ras-mains#free" id="nav-ras-free" data-t="ras_free_nav" hidden>Free RAS Mains Content</a>
     <a href="#books" data-t="nav_books">Books</a>
     <a href="#faculty" data-t="nav_faculty">Faculty</a>
     <a href="#resources" data-t="nav_resources">Resources</a>
-    <a href="blog.html" data-t="nav_blog">Blog</a>
+    <a href="blog" data-t="nav_blog">Blog</a>
     <a href="#app-download" data-t="nav_app">Download App</a>
     <a href="#contact" data-t="nav_contact">Contact</a>
     <div class="connect" id="connect" hidden>
@@ -110,13 +110,13 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
 <section class="sec" id="courses"><div class="wrap">
   <div class="title"><p data-t="courses_eyebrow">Premium Learning Programs</p><h2 data-t="courses_title">Featured Courses</h2></div>
   <div class="chips" id="course-chips"></div>
-  <div class="va-row"><a class="view-all" id="courses-all" href="all.html?type=courses" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" id="courses-all" href="all?type=courses" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="course-grid"><p class="load-note">Loading courses…</p></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
 <section class="sec" id="ras-mains" style="padding-top:0" hidden><div class="wrap">
   <div class="title"><p data-t="ras_eyebrow">Answer Writing Practice</p><h2 data-t="ras_title">RAS Mains Test Series</h2></div>
-  <div class="va-row"><a class="view-all" href="ras-mains.html"><span data-t="ras_all">View All Packages</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" href="ras-mains"><span data-t="ras_all">View All Packages</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="ras-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
@@ -128,7 +128,7 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
     <div><i><svg class="i"><use href="#i-chart"/></svg></i><h3 data-t="feat3_t">Detailed Analysis</h3><p data-t="feat3_d">Rank, accuracy, speed and subject performance.</p></div>
     <div><i><svg class="i"><use href="#i-trophy"/></svg></i><h3 data-t="feat4_t">Leaderboard</h3><p data-t="feat4_d">State level ranking and topper performance.</p></div>
   </div>
-  <div class="va-row"><a class="view-all" id="tests-all" href="all.html?type=tests" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" id="tests-all" href="all?type=tests" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="test-grid" style="color:var(--ink)"><p class="load-note">Loading test series…</p></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
@@ -145,13 +145,13 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
     <div class="cover" id="book-cover" aria-hidden="true"><small data-t="cover_top">Quality Education</small><h3 data-t="cover_title">Science</h3><p data-t="cover_sub">LDC 2026</p><b data-t="cover_badge">Free PYQ Booklet</b></div>
   </div>
   <div class="title" id="book-list-title" style="margin-top:56px" hidden><p data-t="books_eyebrow">Book Store</p><h2 data-t="books_title">Our Books</h2></div>
-  <div class="va-row"><a class="view-all" id="books-all" href="all.html?type=books" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" id="books-all" href="all?type=books" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="book-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
 <section class="sec" id="faculty" style="padding-top:0" hidden><div class="wrap">
   <div class="title"><p data-t="faculty_eyebrow">Teachers + Reels</p><h2 data-t="faculty_title">Faculty Highlights</h2></div>
-  <div class="va-row"><a class="view-all" id="reels-all" href="all.html?type=reels" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" id="reels-all" href="all?type=reels" hidden><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="reels" id="reel-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
@@ -162,20 +162,20 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
       <span class="pill" style="background:rgba(255,255,255,.12);color:#FFD9A0" data-t="res_pill">Daily</span>
       <h3 data-t="res_main_t">Daily Current Affairs</h3>
       <p data-t="res_main_d">Exam-oriented current affairs with short notes and PDF download.</p>
-      <a class="btn" href="resources.html?cat=current" data-t="res_btn">Get PDF</a>
+      <a class="btn" href="resources?cat=current" data-t="res_btn">Get PDF</a>
     </div>
     <div class="res-list">
-      <a href="resources.html?cat=syllabus"><i><svg class="i"><use href="#i-file"/></svg></i><span data-t="res1">Syllabus PDFs</span><svg class="i"><use href="#i-arrow"/></svg></a>
-      <a href="resources.html?cat=papers"><i><svg class="i"><use href="#i-book"/></svg></i><span data-t="res2">Previous Year Papers</span><svg class="i"><use href="#i-arrow"/></svg></a>
-      <a href="resources.html?cat=vacancy"><i><svg class="i"><use href="#i-horn"/></svg></i><span data-t="res3">Vacancy Updates</span><svg class="i"><use href="#i-arrow"/></svg></a>
-      <a href="resources.html?cat=strategy"><i><svg class="i"><use href="#i-target"/></svg></i><span data-t="res4">Preparation Strategy</span><svg class="i"><use href="#i-arrow"/></svg></a>
+      <a href="resources?cat=syllabus"><i><svg class="i"><use href="#i-file"/></svg></i><span data-t="res1">Syllabus PDFs</span><svg class="i"><use href="#i-arrow"/></svg></a>
+      <a href="resources?cat=papers"><i><svg class="i"><use href="#i-book"/></svg></i><span data-t="res2">Previous Year Papers</span><svg class="i"><use href="#i-arrow"/></svg></a>
+      <a href="resources?cat=vacancy"><i><svg class="i"><use href="#i-horn"/></svg></i><span data-t="res3">Vacancy Updates</span><svg class="i"><use href="#i-arrow"/></svg></a>
+      <a href="resources?cat=strategy"><i><svg class="i"><use href="#i-target"/></svg></i><span data-t="res4">Preparation Strategy</span><svg class="i"><use href="#i-arrow"/></svg></a>
     </div>
   </div>
 </div></section>
 
 <section class="sec" id="blog" style="padding-top:0" hidden><div class="wrap">
   <div class="title"><p data-t="blog_eyebrow">Latest Articles</p><h2 data-t="blog_title">Blog</h2></div>
-  <div class="va-row"><a class="view-all" href="blog.html"><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
+  <div class="va-row"><a class="view-all" href="blog"><span data-t="view_all">View All</span> <svg class="i"><use href="#i-arrow"/></svg></a></div>
   <div class="slider"><button class="s-btn s-prev" type="button" aria-label="Previous" hidden>&#8249;</button><div class="grid3" id="blog-grid"></div><button class="s-btn s-next" type="button" aria-label="Next" hidden>&#8250;</button></div>
 </div></section>
 
@@ -263,8 +263,8 @@ html.qe-wait::before{content:"";position:fixed;left:50%;top:42%;width:38px;heigh
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="shared.js?v=1270"></script>
-<script src="cards.js?v=1270"></script>
-<script src="app.js?v=1270"></script>
+<script src="shared.js?v=1271"></script>
+<script src="cards.js?v=1271"></script>
+<script src="app.js?v=1271"></script>
 </body>
 </html>

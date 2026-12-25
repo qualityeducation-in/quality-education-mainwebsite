@@ -59,7 +59,7 @@
   // Enquiry ka link: home page par form bhar kar wahin le jata hai, doosre page se home ke form par.
   Q.enqAttrs = function (exam, interest, msg) {
     if (Q.onHome) return 'href="#contact" data-enq data-exam="' + esc(exam) + '" data-int="' + esc(interest) + '" data-msg="' + esc(msg) + '"';
-    return 'href="index.html?exam=' + encodeURIComponent(exam) + "&amp;int=" + encodeURIComponent(interest) + "&amp;msg=" + encodeURIComponent(msg) + '#contact"';
+    return 'href="/?exam=' + encodeURIComponent(exam) + "&amp;int=" + encodeURIComponent(interest) + "&amp;msg=" + encodeURIComponent(msg) + '#contact"';
   };
 
   function grad(s) {
@@ -116,7 +116,7 @@
       + (feats.length ? '<ul class="ras-feat">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "")
       + '<div class="c-foot">' + price + '<span class="btns' + (full && T("ras_peek") ? " three" : "") + '">'
       // View Content: the tests of the package can be looked at before buying (everything stays locked).
-      + (full && T("ras_peek") ? '<a class="btn sm line ras-peek" data-ras-peek="' + esc(x.id) + '" href="ras-content.html?p=' + encodeURIComponent(x.id) + '&view=1">' + esc(T("ras_peek")) + "</a>" : "")
+      + (full && T("ras_peek") ? '<a class="btn sm line ras-peek" data-ras-peek="' + esc(x.id) + '" href="ras-content?p=' + encodeURIComponent(x.id) + '&view=1">' + esc(T("ras_peek")) + "</a>" : "")
       + (!full ? '<span class="btn sm">' + esc(T("ras_view")) + "</span>"
         : x.expired ? '<span class="ras-over">' + esc(T("ras_closed")) + "</span>"
         // A free package has one button; it uses the same login and "already mine" handling as Buy Now.
@@ -124,7 +124,7 @@
         : (T("ras_offer_btn") ? '<button class="btn sm line" type="button" data-ras-offer="' + esc(x.id) + '">' + esc(T("ras_offer_btn")) + "</button>" : "")
           + '<button class="btn sm" type="button" data-ras-buy="' + esc(x.id) + '">' + esc(T("ras_buy")) + "</button>")
       + "</span></div></div>";
-    return full ? '<article class="course ras-card">' + body + "</article>" : '<a class="course ras-card" href="ras-mains.html">' + body + "</a>";
+    return full ? '<article class="course ras-card">' + body + "</article>" : '<a class="course ras-card" href="ras-mains">' + body + "</a>";
   };
 
   Q.reelHtml = function (r, i) {
@@ -146,7 +146,7 @@
   // Blog post ka card (home page ki line aur blog page dono mein).
   Q.postCard = function (p) {
     var photo = Q.safeLink(p.image_url);
-    return '<a class="course post" href="blog.html?id=' + encodeURIComponent(p.id) + '">'
+    return '<a class="course post" href="blog?id=' + encodeURIComponent(p.id) + '">'
       + (photo ? '<div class="c-img has-img"><img src="' + esc(photo) + '" alt="" loading="lazy"></div>' : '<div class="c-img g2">' + esc(T("blog_title")) + "</div>")
       + '<div class="c-body"><span class="c-date">' + esc(Q.fmtDate(p.created_at)) + "</span><h3>" + esc(p.title) + "</h3><p>" + esc(p.summary) + "</p>"
       + '<div class="c-foot"><span class="read">' + esc(T("blog_read")) + " " + icon("arrow") + "</span></div></div></a>";
@@ -171,7 +171,7 @@
 
   // Line ke aakhir mein "View All" wala card.
   Q.moreHtml = function (type, cls) {
-    return '<a class="more-card ' + (cls || "") + '" href="all.html?type=' + type + '"><span>' + icon("arrow") + "</span>" + esc(T("view_all")) + "</a>";
+    return '<a class="more-card ' + (cls || "") + '" href="all?type=' + type + '"><span>' + icon("arrow") + "</span>" + esc(T("view_all")) + "</a>";
   };
 
   /* ---------- reel usi box mein chalti hai; ek samay mein ek hi ---------- */

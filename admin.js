@@ -390,7 +390,7 @@
     if (/\.onrender\.com$/i.test(location.hostname)) return "https://qualityeducation.in/";
     return location.href.replace(/admin\.html.*$/, "").replace(/[?#].*$/, "");
   }
-  function paperLink(code, sid) { return siteBase() + "paper.html" + (code ? "?code=" + encodeURIComponent(code) + (sid ? "&sym=" + sid : "") : ""); }
+  function paperLink(code, sid) { return siteBase() + "paper" + (code ? "?code=" + encodeURIComponent(code) + (sid ? "&sym=" + sid : "") : ""); }
   function symOf(id) { return S.syms.filter(function (x) { return x.id === Number(id); })[0] || null; }
   function symHtml(sm) {
     if (!sm) return "—";
@@ -947,7 +947,7 @@
   /* ---------- RAS Mains Test Series (ras-mains.html): enable / disable, link, test link, page text ---------- */
   var R = { on: false, key: "", keyBad: false, stu: [], stuCount: 0, stuPage: 0, stuQ: "", stuBad: false, stuNew: false, packs: [], own: [], ownBad: false, assign: null, stuPack: "", enroll: {} };
   var STU_PER = 100;
-  function rasLink() { return siteBase() + "ras-mains.html"; }
+  function rasLink() { return siteBase() + "ras-mains"; }
   // Fields of the "RAS Mains" and "Student Login" text groups (both are edited in RAS Mains > Page Text).
   function rasTextFields() {
     return Q.TEXTS.filter(function (g) { return g[1].some(function (f) { return f[0] === "ras_page_title" || f[0] === "login_title" || f[0] === "rc_tests"; }); })
@@ -1142,7 +1142,7 @@
   function openRasFile(path) {
     try { sessionStorage.setItem("qe-view", JSON.stringify({ p: path, who: "a" })); }
     catch (err) { return fail({ message: "The file could not be opened." }); }
-    if (!window.open("view.html", "_blank")) location.href = "view.html";
+    if (!window.open("view", "_blank")) location.href = "view";
   }
   // Returns a message when the file cannot be accepted, else "".
   function rasFileProblem(file, pdfOnly) {
@@ -1869,7 +1869,7 @@
   /* ---------- CET normalization survey (normalization.html): chalu / band, link, entries ki list ---------- */
   var N = { on: false, min: 100, rows: [], found: 0, counts: [0, 0, 0, 0, 0, 0], sub: "list", page: 0, size: 100, q: "", shift: "" }, normTimer = null, normSeq = 0;
   var NORM_SHIFTS = ["1 Dec Morning", "1 Dec Evening", "2 Dec Morning", "2 Dec Evening", "3 Dec Morning", "3 Dec Evening"];
-  function normLink() { return siteBase() + "normalization.html"; }
+  function normLink() { return siteBase() + "normalization"; }
   function normQuery(all) {
     var qy = sb.from("cet_norm_entries").select("*", all ? undefined : { count: "exact" }).order("id", { ascending: false });
     if (N.shift) qy = qy.eq("shift_code", Number(N.shift));

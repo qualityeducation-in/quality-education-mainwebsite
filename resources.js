@@ -24,7 +24,7 @@
     if (phone) document.querySelectorAll("[data-tel]").forEach(function (el) { el.href = "tel:+91" + phone.replace(/\D/g, "").slice(-10); });
 
     $("res-tabs").innerHTML = cats.map(function (c) {
-      return '<a class="chip" href="resources.html?cat=' + c + '" data-cat="' + c + '" aria-current="' + (c === cat ? "page" : "false") + '">' + esc(catName(c)) + "</a>";
+      return '<a class="chip" href="resources?cat=' + c + '" data-cat="' + c + '" aria-current="' + (c === cat ? "page" : "false") + '">' + esc(catName(c)) + "</a>";
     }).join("");
 
     var rows = docs.filter(function (d) { return d.category === cat; });
@@ -48,7 +48,7 @@
     if (!a) return;
     e.preventDefault();
     cat = a.dataset.cat;
-    history.replaceState(null, "", "resources.html?cat=" + cat);
+    history.replaceState(null, "", "resources?cat=" + cat);
     render();
   });
 

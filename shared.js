@@ -1,5 +1,13 @@
 // Website aur admin panel dono mein kaam aane wala code.
 (function () {
+  // Clean addresses: an old link that ends in ".html" still opens, and the address bar then shows the short form
+  // ("/ras-mains", and "/" for the home page). The admin page keeps its own address.
+  var m = /^(.*\/)([a-z0-9-]+)\.html$/.exec(location.pathname);
+  if (m && m[2] !== "admin" && window.history && history.replaceState) {
+    try { history.replaceState(history.state, "", m[1] + (m[2] === "index" ? "" : m[2]) + location.search + location.hash); } catch (e) {}
+  }
+})();
+(function () {
   var Q = window.QE = window.QE || {};
 
   Q.EXAMS = ["RAS", "LDC", "PSI", "VDO", "CET", "Patwar", "Police", "4th Grade", "Other"];
@@ -478,13 +486,13 @@
 // so neither the link nor the address bar shows the storage server.
 (function () {
   var Q = window.QE;
-  if (!Q || !Q.url || /view\.html$/.test(location.pathname)) return;
+  if (!Q || !Q.url || /view(\.html)?$/.test(location.pathname)) return;
   var base = String(Q.url).replace(/\/+$/, "") + "/storage/v1/object/public/";
   function fix(a) {
     var h = a.getAttribute("href");
     if (!h || h.indexOf(base) !== 0) return;
     a.setAttribute("data-qe-file", h);
-    a.setAttribute("href", "view.html");
+    a.setAttribute("href", "view");
     a.removeAttribute("download");
     // Same tab: the viewer reads the file name from this tab, and its Back button returns here.
     a.removeAttribute("target");
