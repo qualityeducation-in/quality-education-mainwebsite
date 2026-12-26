@@ -573,6 +573,13 @@
       else if (want) buy(want);
       // A preview link opened without login comes back here as ?peek=<id>: login first, then the preview opens.
       else if (peekId && /^\d+$/.test(peekId)) { if (me) location.replace(peekUrl(peekId)); else { openLogin(null); wantPeek = peekId; } }
+      // A visitor who is not logged in gets the login / create-profile box by itself, a moment after the page shows.
+      // It can be closed, and it then stays away until the browser tab is closed, so that it does not come back on every page.
+      else if (!me) {
+        var seen = false;
+        try { seen = sessionStorage.getItem("qe_ras_asked") === "1"; sessionStorage.setItem("qe_ras_asked", "1"); } catch (e) {}
+        if (!seen) setTimeout(function () { if (!me && !loginPop.open && !pop.open) openLogin(null, "up"); }, 900);
+      }
     });
   }).catch(closed);
 })();
