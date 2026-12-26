@@ -33,6 +33,18 @@
   // View Content needs a login first, so that the team knows who looked at a package.
   var wantPeek = null;
   function peekUrl(id) { return "ras-content?p=" + encodeURIComponent(id) + "&view=1"; }
+  // Until the visitor logs in, the login / create-profile box comes back a few seconds after it is closed.
+  var askTimer = null;
+  function askLogin(ms) {
+    clearTimeout(askTimer);
+    askTimer = setTimeout(function () {
+      if (me) return;
+      // Another box is open (an offer, a message, the profile menu): wait and look again.
+      if (document.querySelector("dialog[open]")) return askLogin(1500);
+      openLogin(null, "up");
+    }, ms);
+  }
+  loginPop.addEventListener("close", function () { if (!me) askLogin(3000); });
   function openLogin(id, mode, offer) { wantPeek = null; wanted = id == null ? null : id; wantOffer = !!offer && id != null; openPop(loginPop); loginForm.show(mode || "in"); }
 
   // Slim strip above the packages: who is logged in (with Logout), or a login link for visitors.
@@ -525,7 +537,7 @@
     if (e.target.closest("#ras-prof")) return openAccount();
     if (e.target.closest("#ras-my")) return setMine(!mine);
     if (e.target.closest("#ras-all")) return setMine(false);
-    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search + (freeView ? "#free" : "")); drawAcct(); loadOwned(); });
+    if (e.target.closest("#ras-out")) return Q.stu.logout().then(function () { me = null; mine = false; history.replaceState(null, "", location.pathname + location.search + (freeView ? "#free" : "")); drawAcct(); loadOwned(); askLogin(3000); });
     if (e.target.closest("[data-ras-close]") || e.target === pop) return closePop(pop);
     if (e.target.closest("[data-pay-close]") || e.target === payPop) return closePop(payPop);
     if (e.target.closest("[data-msg-close]") || e.target === msgPop) return closePop(msgPop);
@@ -574,12 +586,7 @@
       // A preview link opened without login comes back here as ?peek=<id>: login first, then the preview opens.
       else if (peekId && /^\d+$/.test(peekId)) { if (me) location.replace(peekUrl(peekId)); else { openLogin(null); wantPeek = peekId; } }
       // A visitor who is not logged in gets the login / create-profile box by itself, a moment after the page shows.
-      // It can be closed, and it then stays away until the browser tab is closed, so that it does not come back on every page.
-      else if (!me) {
-        var seen = false;
-        try { seen = sessionStorage.getItem("qe_ras_asked") === "1"; sessionStorage.setItem("qe_ras_asked", "1"); } catch (e) {}
-        if (!seen) setTimeout(function () { if (!me && !loginPop.open && !pop.open) openLogin(null, "up"); }, 900);
-      }
+      else if (!me) askLogin(900);
     });
   }).catch(closed);
 })();
