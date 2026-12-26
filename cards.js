@@ -71,8 +71,13 @@
       var client = (Q.stu && Q.stu.sb) || Q.sb;
       if (!client) return;
       adSet("qe_ad", "1");
-      client.rpc("ad_visit", { p_vid: AD.vid(), p_source: src, p_medium: med.slice(0, 40), p_campaign: camp.slice(0, 80), p_page: page.slice(0, 40) })
-        .then(function () {}, function () {});
+      var ua = navigator.userAgent || "";
+      var device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "tablet" : /Mobi|Android|iPhone|iPod/i.test(ua) ? "mobile" : "desktop";
+      var row = { p_vid: AD.vid(), p_source: src, p_medium: med.slice(0, 40), p_campaign: camp.slice(0, 80), p_page: page.slice(0, 40) };
+      // ad_hit (update49.sql) also keeps the device; before that file is run the older ad_visit is used.
+      client.rpc("ad_hit", Object.assign({ p_device: device }, row)).then(function (r) {
+        if (r && r.error) client.rpc("ad_visit", row).then(function () {}, function () {});
+      }, function () {});
     }, 0);
   })();
 

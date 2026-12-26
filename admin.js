@@ -856,18 +856,50 @@
 
   /* ---------- settings ---------- */
   /* ---------- Ad Report: visitors who came from an ad link, and how many of them joined and bought. SQL: update48.sql ---------- */
-  var AD = { days: 30, rows: [], bad: false, link: { page: "ras-mains", source: "meta", campaign: "ras-mains" } };
+  var AD = { days: 30, rows: [], bad: false, list: [], listBad: false, camp: null, known: false, link: { page: "ras-mains", source: "meta", campaign: "ras-mains" } };
   var AD_PAGES = [["ras-mains", "RAS Mains Test Series"], ["ras-mains#free", "Free RAS Mains Content"], ["", "Home page"], ["paper", "Answer Key page"]];
   function adLink() {
     var base = siteBase(), p = AD.link.page.split("#"), camp = AD.link.campaign.trim().replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "");
     return base + p[0] + "?utm_source=" + encodeURIComponent(AD.link.source) + "&utm_medium=ad" + (camp ? "&utm_campaign=" + encodeURIComponent(camp) : "") + (p[1] ? "#" + p[1] : "");
   }
   function loadAds() {
-    sb.rpc("ad_report", { p_days: AD.days }).then(function (r) {
+    // AD.camp: null = every ad; otherwise [source, ad name] of the row whose visitors are listed.
+    var listArgs = { p_days: AD.days, p_source: AD.camp ? AD.camp[0] : "", p_campaign: AD.camp ? AD.camp[1] : null, p_known: AD.known, p_limit: 500 };
+    Promise.all([sb.rpc("ad_report", { p_days: AD.days }), sb.rpc("ad_visit_list", listArgs)]).then(function (both) {
+      var r = both[0], l = both[1];
       AD.bad = !!r.error; AD.rows = r.error ? [] : r.data || [];
       if (r.error && !/function|schema cache/i.test(r.error.message || "")) return fail(r.error);
+      // The detail list needs update49.sql; without it the report above still works.
+      AD.listBad = !!l.error; AD.list = l.error ? [] : l.data || [];
       drawAds();
     }, fail);
+  }
+  var AD_PAGE_NAMES = { "ras-mains": "RAS Mains", "ras-content": "RAS Mains content", home: "Home page", "": "Home page", index: "Home page", paper: "Answer Key", login: "Login", all: "All courses", blog: "Blog", resources: "Resources" };
+  function adStatus(x) { return x.paid > 0 ? "Bought" : x.is_new ? "New profile" : x.name ? "Logged in" : "Visitor"; }
+  function adListHtml() {
+    if (AD.bad) return "";
+    var title = AD.camp ? "Visitors of: " + AD.camp[0] + " / " + (AD.camp[1] || "(no name)") : "Visitors of all ads";
+    var head = '<div class="head adl-head"><h2>' + esc(title) + '</h2><span class="adl-tools">'
+      + (AD.camp ? '<button class="btn sm line" type="button" id="adl-all">Show all ads</button>' : "")
+      + '<label class="check"><input type="checkbox" id="adl-known"' + (AD.known ? " checked" : "") + "> Only with name and mobile</label>"
+      + (AD.list.length ? '<button class="btn sm line" type="button" id="adl-csv">Download CSV</button>' : "") + "</span></div>";
+    if (AD.listBad) return head + '<p class="hint">One step is pending for this list: run <b>update49.sql</b> once in Supabase (SQL Editor).</p>';
+    if (!AD.list.length) return head + '<p class="hint">' + (AD.known ? "No visitor of this period has logged in or created a profile yet." : "No visit in this period.") + "</p>";
+    return head + '<div class="table-wrap"><table><thead><tr><th>Date and time</th><th>Ad name</th><th>Page opened</th><th>Device</th><th>Student</th><th>Mobile</th><th>City</th><th>Status</th><th>Paid online</th></tr></thead><tbody>'
+      + AD.list.map(function (x) {
+        var st = adStatus(x);
+        return "<tr><td>" + esc(fmtDate(x.at)) + "</td><td>" + esc(x.campaign || "(no name)") + "</td><td>" + esc(AD_PAGE_NAMES[x.page] || x.page) + "</td><td>" + esc(x.device || "-")
+          + "</td><td>" + (x.name ? "<b>" + esc(x.name) + "</b>" : '<span class="muted">Not logged in · ' + esc(x.visitor) + "</span>") + "</td><td>" + esc(x.phone || "-")
+          + "</td><td>" + esc([x.city, x.state].filter(Boolean).join(", ") || "-") + '</td><td><span class="tpk adl-' + st.toLowerCase().replace(/ /g, "-") + '">' + st + "</span></td><td>"
+          + (x.paid > 0 ? esc(Q.inr(x.paid)) + (x.bought ? '<div class="mt-note">' + esc(x.bought) + "</div>" : "") : "-") + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+      + (AD.list.length >= 500 ? '<p class="hint">Showing the newest 500 visits. Choose a shorter period or one ad to see the others.</p>' : "")
+      + '<p class="hint">Name and mobile appear only after the visitor logs in or creates a profile on the website. Until then the visitor is shown as "Not logged in" with a short code, so that repeat visits of the same phone can be recognised. A website cannot know the name or number of a visitor who does not log in.</p>';
+  }
+  function adListCsv() {
+    csvFile("ad-visitors", [["Date and time", "Source", "Ad name", "Page", "Device", "Visitor code", "Name", "Mobile", "City", "State", "Status", "Paid online (Rs)", "Bought"]].concat(AD.list.map(function (x) {
+      return [fmtDate(x.at), x.source, x.campaign || "(no name)", AD_PAGE_NAMES[x.page] || x.page, x.device, x.visitor, x.name || "", x.phone || "", x.city || "", x.state || "", adStatus(x), x.paid || 0, x.bought || ""];
+    })));
   }
   function drawAds() {
     var sum = function (k) { return AD.rows.reduce(function (n, x) { return n + (Number(x[k]) || 0); }, 0); };
@@ -883,14 +915,15 @@
       : '<div class="enroll">'
         + [["visits", "Visits from ads"], ["visitors", "Visitors"], ["signups", "New profiles"], ["buyers", "Buyers"]].map(function (k) { return '<div class="enr"><b>' + sum(k[0]) + "</b><span>" + k[1] + "</span></div>"; }).join("")
         + '<div class="enr"><b>' + esc(Q.inr(sum("revenue"))) + "</b><span>Paid online</span></div></div>"
-        + (AD.rows.length ? '<div class="table-wrap"><table><thead><tr><th>Source</th><th>Ad name</th><th>Visits</th><th>Visitors</th><th>New profiles</th><th>Buyers</th><th>Paid online</th><th>Last visit</th></tr></thead><tbody>'
+        + (AD.rows.length ? '<div class="table-wrap"><table><thead><tr><th>Source</th><th>Ad name</th><th>Visits</th><th>Visitors</th><th>New profiles</th><th>Buyers</th><th>Paid online</th><th>Last visit</th><th></th></tr></thead><tbody>'
           + AD.rows.map(function (x) {
             return "<tr><td>" + esc(x.source) + "</td><td><b>" + esc(x.campaign || "(no name)") + "</b></td><td>" + x.visits + "</td><td>" + x.visitors + "</td><td>" + x.signups + "</td><td>" + x.buyers
-              + "</td><td>" + esc(Q.inr(x.revenue || 0)) + "</td><td>" + esc(fmtDate(x.last_at)) + "</td></tr>";
+              + "</td><td>" + esc(Q.inr(x.revenue || 0)) + "</td><td>" + esc(fmtDate(x.last_at))
+              + '</td><td><button class="btn sm line" type="button" data-adl="' + esc(x.source) + '" data-adl-camp="' + esc(x.campaign || "") + '">View visitors</button></td></tr>';
           }).join("") + "</tbody></table></div>"
           : '<p class="hint">No visitor has come from an ad link in this period yet.</p>')
         + '<p class="hint"><b>Visits</b>: the page was opened from the ad link (one visitor counts once a day). <b>Visitors</b>: different phones or browsers. <b>New profiles</b>: visitors who then created a profile. <b>Buyers</b> and <b>Paid online</b>: visitors who then paid online for a package. A click that never loaded the page is not counted here, so these numbers are a little lower than "Link clicks" in Meta Ads Manager.</p>';
-    view.innerHTML = '<div class="head"><h1>Ad Report</h1>' + (AD.bad ? "" : '<select id="ad-days" aria-label="Period">' + opt([["1", "Today and yesterday"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["0", "All time"]], String(AD.days)) + "</select>") + "</div>" + maker + body;
+    view.innerHTML = '<div class="head"><h1>Ad Report</h1>' + (AD.bad ? "" : '<select id="ad-days" aria-label="Period">' + opt([["1", "Today and yesterday"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["0", "All time"]], String(AD.days)) + "</select>") + "</div>" + maker + body + adListHtml();
   }
 
   function loadSettings() {
@@ -2247,6 +2280,7 @@
   });
   view.addEventListener("change", function (e) {
     if (e.target.id === "ad-days") { AD.days = Number(e.target.value); return loadAds(); }
+    if (e.target.id === "adl-known") { AD.known = e.target.checked; return loadAds(); }
     if (e.target.id === "ad-page" || e.target.id === "ad-source") { AD.link[e.target.id === "ad-page" ? "page" : "source"] = e.target.value; $("ad-link").value = adLink(); $("ad-copy").dataset.copy = adLink(); return; }
     if (e.target.id === "stu-pack") { R.stuPack = e.target.value; R.stuQ = $("stu-q").value; R.stuPage = 0; return loadStudents(); }
     if (e.target.id === "mt-kind") return materialKindShow();
@@ -2350,6 +2384,9 @@
     }
     if (t.dataset.rsub) { S.rsub = t.dataset.rsub; S.edit = null; TS.edit = null; TS.copiesOf = null; MT.edit = null; return render(); }
     if (t.dataset.fsub) { S.fsub = t.dataset.fsub; try { sessionStorage.setItem("qe_ras_fsub", S.fsub); } catch (err) {} S.edit = null; TS.edit = null; TS.copiesOf = null; MT.edit = null; return render(); }
+    if (t.dataset.adl !== undefined) { AD.camp = [t.dataset.adl, t.dataset.adlCamp || ""]; return loadAds(); }
+    if (t.id === "adl-all") { AD.camp = null; return loadAds(); }
+    if (t.id === "adl-csv") return adListCsv();
     if (t.id === "mt-new" || t.id === "mt-cancel") { MT.edit = t.id === "mt-new" ? "new" : null; drawMaterials(); if (MT.edit) $("mt-title").focus(); return; }
     if (t.dataset.mtEdit) { MT.edit = Number(t.dataset.mtEdit); drawMaterials(); return $("mt-title").focus(); }
     if (t.dataset.mtDel) return delMaterial(Number(t.dataset.mtDel));

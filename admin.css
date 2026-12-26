@@ -567,3 +567,12 @@ label.check input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
 .subnav.inner .sn-lab{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#3346A8;margin-right:6px}
 .mt-note{font-size:.8rem;color:var(--muted);margin-top:2px}
 #mt-form label[hidden]{display:none}
+/* Ad Report: list of visitors */
+.adl-head{margin-top:26px;flex-wrap:wrap;gap:10px}
+.adl-head h2{margin:0;font-size:1.05rem}
+.adl-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.adl-tools .check{margin:0}
+.muted{color:#7A8499}
+.tpk.adl-bought{background:#DCFCE7;color:#166534;border-color:#BBF7D0}
+.tpk.adl-new-profile{background:#E0ECFF;color:#1D4ED8;border-color:#C7DBFF}
+.tpk.adl-visitor{background:#F1F3F8;color:#5B6478;border-color:#E2E6F0}
