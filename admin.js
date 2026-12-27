@@ -211,7 +211,7 @@
   }
   function fail(error) {
     if (error && /'kind' column of 'ras_tests'|column "kind"/.test(error.message || "")) return flash("One step is pending for mini tests: run update42.sql once in Supabase (SQL Editor), then save again.", true);
-    if (error && /is_free.*ras_tests|ras_tests.*is_free/.test(error.message || "")) return flash("One step is pending for free tests: run update50.sql once in Supabase (SQL Editor), then save again.", true);
+    if (error && /is_free.*ras_test_packages|ras_test_packages.*is_free/.test(error.message || "")) return flash("One step is pending for free tests: run update51.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /centres_on|ras_centres/.test(error.message || "")) return flash("One step is pending for the offline centres: run update39.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /paper_at|key_at/.test(error.message || "")) return flash("One step is pending for the PDF schedule: run update38.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
@@ -1159,8 +1159,6 @@
     var pdf = $("mt-kind").value === "pdf";
     $("mt-file-box").hidden = !pdf; $("mt-url-box").hidden = pdf;
   }
-  // True when the tests of the database carry the "is_free" column (update50.sql has been run).
-  function tsHasFree() { var all = TS.all || TS.tests || []; return !all.length || all[0].is_free !== undefined; }
   function saveMaterial() {
     var old = MT.edit === "new" ? {} : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
     var kind = $("mt-kind").value, title = $("mt-title").value.replace(/\s+/g, " ").trim(), url = $("mt-url").value.trim(), file = $("mt-file").files[0], btn = $("mt-save");
@@ -1245,13 +1243,16 @@
       // Tests are common: one test can be shown in several packages. TS.pack only filters the list (0 = all tests).
       if (!tsPack()) TS.pack = 0;
       return Promise.all([sb.from("ras_tests").select("*").order("sort").order("id"),
-        sb.from("ras_test_packages").select("test_id,package_id").then(function (l) { return l; }, function () { return { error: true }; })]).then(function (both) {
+        sb.from("ras_test_packages").select("*").then(function (l) { return l; }, function () { return { error: true }; })]).then(function (both) {
         var t = both[0], l = both[1];
         TS.bad = !!t.error; TS.all = t.data || []; TS.counts = {};
         // TS.links: test id -> package ids. Before update41.sql is run the old single package of a test is used.
         TS.linkBad = !!(l && l.error); TS.links = {};
         if (TS.linkBad) TS.all.forEach(function (x) { TS.links[x.id] = x.package_id ? [x.package_id] : []; });
         else ((l && l.data) || []).forEach(function (x) { (TS.links[x.test_id] = TS.links[x.test_id] || []).push(x.package_id); });
+        // TS.freeIn: test id -> ids of the packages in which the test is free (update51.sql). TS.freeOk: the database knows it.
+        TS.freeIn = {}; TS.freeOk = !TS.linkBad && !!(l && l.data) && (!l.data.length || l.data[0].is_free !== undefined);
+        if (TS.freeOk) l.data.forEach(function (x) { if (x.is_free) (TS.freeIn[x.test_id] = TS.freeIn[x.test_id] || []).push(x.package_id); });
         // The Tests tab and the Mini Tests tab share everything; a test belongs to one of them by its kind.
         // Free Content keeps its own tests: they are listed only in its tab, and the Tests tabs list only the others.
         TS.free = S.rsub === "free";
@@ -1297,11 +1298,11 @@
     if (!TS.packs.length) { view.innerHTML = head + rasPanel() + '<p class="hint">Add a package in the Packages tab first. A test is shown to students through the packages you tick in it.</p>'; return; }
     var packNames = function (id) {
       var ids = TS.links[id] || [];
-      return ids.length ? TS.packs.filter(function (x) { return ids.indexOf(x.id) > -1; }).map(function (x) { return '<span class="tpk">' + esc(x.title) + "</span>"; }).join("") : '<span class="tpk none">No package</span>';
+      return ids.length ? TS.packs.filter(function (x) { return ids.indexOf(x.id) > -1; }).map(function (x) { var fr = (TS.freeIn[id] || []).indexOf(x.id) > -1; return '<span class="tpk' + (fr ? " ts-freetag" : "") + '">' + esc(x.title) + (fr ? " · FREE" : "") + "</span>"; }).join("") : '<span class="tpk none">No package</span>';
     };
     var rows = TS.tests.map(function (t) {
       var c = TS.counts[t.id] || { all: 0, done: 0 };
-      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b>" + (t.is_free ? ' <span class="tpk ts-freetag">FREE</span>' : "") + '<div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
+      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + '</b><div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
         + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + (t.q_text ? '<span class="has">✓ text questions</span>' : "") + (t.key_text ? '<span class="' + (t.key_text_on ? "has" : "") + '">' + (t.key_text_on ? "✓ " : "") + "text answers" + (t.key_text_on ? "" : t.key_text_at ? (new Date(t.key_text_at) <= new Date() ? " (shown since " : " (from ") + esc(fmtDate(t.key_text_at)) + ")" : " (hidden)") + "</span>" : "") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
         + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + upNote(t) + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
@@ -1341,6 +1342,12 @@
           var on = TS.edit === "new" ? x.id === TS.pack : (TS.links[t.id] || []).indexOf(x.id) > -1;
           return '<label class="check"><input type="checkbox" class="ts-pk" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
         }).join("") + '</span><small class="help">Students of every ticked package see this test, upload their copy in it and share one rank list.</small></div>'
+        // Free test, package wise (update51.sql): the test opens without buying only in the packages ticked here.
+        + (TS.freeOk ? '<div class="full tpick"><b>Free in these packages (optional)</b><span class="tpick-list">' + TS.packs.filter(function (x) { return !x.is_free; }).map(function (x) {
+          var on = TS.edit !== "new" && (TS.freeIn[t.id] || []).indexOf(x.id) > -1;
+          return '<label class="check"><input type="checkbox" class="ts-fr" value="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.title) + "</label>";
+        }).join("") + '</span><small class="help">In a ticked package any logged-in student can attempt this ' + tsWord() + " from View Content without buying; it shows a blinking FREE mark there. In the other packages it stays locked. A package ticked here is also ticked above when you save.</small></div>"
+          : '<p class="hint full">To make a ' + tsWord() + " free in chosen packages, run <b>update51.sql</b> once in Supabase (SQL Editor).</p>")
         // A test can also be shared with Free Content: the free packages are offered in their own group.
         + (TS.packs.some(function (x) { return x.is_free; }) ? '<div class="full tpick"><b>Also show in Free Content (optional)</b><span class="tpick-list">' + TS.packs.filter(function (x) { return x.is_free; }).map(function (x) {
           var on = TS.edit !== "new" && (TS.links[t.id] || []).indexOf(x.id) > -1;
@@ -1364,9 +1371,6 @@
       }).join("")
       + '<label class="check full"><input type="checkbox" id="ts-upload"' + (t.upload_on ? " checked" : "") + "> Students can upload their paper (turn this off after the last date: the Answer Key then appears for students)</label>"
       + '<label class="check full"><input type="checkbox" id="ts-result"' + (t.result_on ? " checked" : "") + "> Show the result (rank list and each student's checked copy)</label>"
-      // Free test (update50.sql): the switch is offered once the database knows the column.
-      + (tsHasFree() ? '<label class="check full"><input type="checkbox" id="ts-free"' + (t.is_free ? " checked" : "") + "> Free " + tsWord() + ": any logged-in student can attempt it without buying the package. In View Content it shows a blinking FREE mark; the other " + tsWord() + "s stay locked.</label>"
-        : '<p class="hint full">To mark a ' + tsWord() + " as free, run <b>update50.sql</b> once in Supabase (SQL Editor).</p>")
       + '<label class="check full"><input type="checkbox" id="ts-active"' + (t.is_active ? " checked" : "") + "> Show this test to students</label>"
       + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-save">Save Test</button> <button class="btn line" type="button" id="ts-cancel">Cancel</button></div></form>';
   }
@@ -1380,6 +1384,9 @@
     var btn = $("ts-save"), title = $("ts-title").value.trim();
     if (!title) { $("ts-title").focus(); return flash("Enter the test title.", true); }
     var pks = Array.prototype.map.call(document.querySelectorAll(".ts-pk:checked"), function (c) { return Number(c.value); });
+    // A package in which the test is free must also show the test, so its tick above is added.
+    var frees = Array.prototype.map.call(document.querySelectorAll(".ts-fr:checked"), function (c) { return Number(c.value); });
+    frees.forEach(function (x) { if (pks.indexOf(x) < 0) pks.push(x); });
     if (TS.free && !document.querySelector(".ts-pk-free:checked")) return flash("Tick at least one free package for this " + tsWord() + ".", true);
     if (!pks.length && !window.confirm("No package is ticked, so students will not see this test. Save it anyway?")) return;
     // package_id is the old single-package column: it is kept in step for databases where update41.sql is not run yet.
@@ -1400,8 +1407,6 @@
       if (d && isNaN(d.getTime())) d = null;
       if (d || old[p[1]] !== undefined) row[p[1]] = d ? d.toISOString() : null;
     });
-    // Free test: sent only when it is used (or already known), so tests keep saving before update50.sql is run.
-    if ($("ts-free") && ($("ts-free").checked || old.is_free !== undefined)) row.is_free = $("ts-free").checked;
     var picked = TFILES.map(function (f) { return [f[0], $("ts-" + f[0] + "-file").files[0]]; }).filter(function (x) { return x[1]; });
     TFILES.forEach(function (f) { var rm = $("ts-" + f[0] + "-rm"); if (rm && rm.checked) row[f[0] + "_path"] = ""; });
     // Check the chosen files before anything is saved.
@@ -1431,9 +1436,19 @@
         return id;
       }
       var had = TS.links[id] || [], gone = had.filter(function (x) { return pks.indexOf(x) < 0; }), add = pks.filter(function (x) { return had.indexOf(x) < 0; });
+      // Free mark of each link: set on new links, and changed on kept links whose tick changed (only with update51.sql).
+      var wasFree = TS.freeIn[id] || [], isFr = function (x) { return frees.indexOf(x) > -1; };
+      var flip = TS.freeOk ? pks.filter(function (x) { return had.indexOf(x) > -1 && isFr(x) !== (wasFree.indexOf(x) > -1); }) : [];
       return Promise.all(gone.map(function (g) { return sb.from("ras_test_packages").delete().eq("test_id", id).eq("package_id", g); }))
-        .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return add.length ? sb.from("ras_test_packages").insert(add.map(function (x) { return { test_id: id, package_id: x }; })) : {}; })
-        .then(function (r) { if (r.error) throw r.error; return id; });
+        .then(function (rs) {
+          rs.forEach(function (r) { if (r.error) throw r.error; });
+          return add.length ? sb.from("ras_test_packages").insert(add.map(function (x) { var o = { test_id: id, package_id: x }; if (TS.freeOk) o.is_free = isFr(x); return o; })) : {};
+        })
+        .then(function (r) {
+          if (r.error) throw r.error;
+          return Promise.all(flip.map(function (x) { return sb.from("ras_test_packages").update({ is_free: isFr(x) }).eq("test_id", id).eq("package_id", x); }));
+        })
+        .then(function (rs) { rs.forEach(function (r) { if (r.error) throw r.error; }); return id; });
     }).then(function () { TS.edit = null; if (!(TS.linkBad && pks.length > 1)) flash(tsWord() + " saved."); loadRasTests(); }).catch(function (err) {
       if (/key_en_path/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the English answer key: run update26.sql once in Supabase (SQL Editor), then save again.", true); }
       if (/key_text_at/.test((err && err.message) || "")) { btn.disabled = false; return flash("One step is pending for the scheduled answer key: run update31.sql once in Supabase (SQL Editor), then save again.", true); }
