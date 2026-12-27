@@ -282,6 +282,7 @@
     ["RAS Mains package content (tests, copy upload, result)", [
       ["rc_tests", "Tile and heading: tests", "Tests"],
       ["rc_mini", "Tile and heading: mini tests", "Mini Tests"],
+      ["rc_free_tag", "Test list of a package that is not bought: mark on a free test", "FREE"],
       ["rc_free_back", "Free content page: back link in the header", "Free Content"],
       ["rc_notes", "Tile and heading: notes (study material)", "Notes PDF"],
       ["rc_videos", "Tile and heading: videos (study material)", "Guidance Videos"],

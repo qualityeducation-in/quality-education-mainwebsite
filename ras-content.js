@@ -291,6 +291,9 @@
     box.addEventListener("pointerdown", function (ev) { var h = ev.target.closest(".hit"); if (h) showTip(Number(h.dataset.k)); });
     box.addEventListener("pointerleave", hide);
   }
+  // Preview of a package that is not bought: every test is locked, except a free test (update50.sql), which a
+  // logged-in student can attempt in full. "open" comes from the server together with the real data of that test.
+  function locked(t) { return preview && !(t && t.open); }
   function testCard(t) {
     var up = t.copy_at ? '<p class="rc-done">✓ ' + e(T("rc_uploaded")) + " " + e(fmtDate(t.copy_at)) + "</p>" : "";
     // upload_state: "soon" (the test has not started), "open" or "closed". Older databases send only upload_on.
@@ -307,10 +310,10 @@
       + (t.paper || t.paper_at ? btn("paper", T("rc_paper")) : "")
       // One upload per test: after it, the student can only open the uploaded copy (an admin can remove it to allow a new upload).
       // Once the result is declared the uploaded-copy button goes away: the result page offers the checked copy.
-      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : st === "open" && !preview ? btn("upload", T("rc_upload"), "main") : "")
+      + (t.copy ? (t.result_on ? "" : btn("copy", T("rc_view_copy"), "main")) : st === "open" && !locked(t) ? btn("upload", T("rc_upload"), "main") : "")
       + (t.key_text || t.key_text_at ? btn("ktext", T("rc_key")) : t.key || t.key_en || t.key_at ? btn("key", T("rc_key")) : "")
       + (t.result_on ? btn("result", T("rc_result"), "main") : "");
-    return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + (preview ? LOCK : "") + "</h3>" + line + up
+    return '<article class="rc-test"><span class="rc-ico">' + ICON + '</span><div class="rc-body"><h3>' + e(t.title) + (preview ? (t.free ? '<span class="rc-free">' + e(T("rc_free_tag")) + "</span>" : LOCK) : "") + "</h3>" + line + up
       + '<div class="rc-btns">' + (btns || '<span class="rc-soon">' + e(T("rc_soon")) + "</span>") + "</div></div></article>";
   }
   function testsView(mini) {
@@ -461,8 +464,8 @@
     if (b) {
       var id = Number(b.dataset.id), t = tests.filter(function (x) { return x.id === id; })[0];
       if (!t) return;
-      // Preview: every button of a test asks the visitor to buy the package.
-      if (preview) return showLock();
+      // Preview: every button of a locked test asks the visitor to buy the package.
+      if (locked(t)) return showLock();
       if (b.dataset.act === "upload") return pickCopy(id);
       if (b.dataset.act === "result") return go("result/" + id);
       if (b.dataset.act === "key") return t.key || t.key_en ? openKey(t, b) : fileWait(t, "key", b);
@@ -493,7 +496,12 @@
     document.title = pack.title + " | " + T("brand_name");
     if (h === "tests") return testsView(false);
     if (h === "mini") return testsView(true);
-    if (preview) return homeView();
+    // Preview: only the pages of a free test open (its result and its typed questions or answers).
+    if (preview) {
+      var fm = /^(result|q|a)\/(\d+)$/.exec(h), ft = fm && tests.filter(function (x) { return x.id === Number(fm[2]); })[0];
+      if (!ft || !ft.open) return homeView();
+      return fm[1] === "result" ? resultView(ft.id) : textView(ft.id, fm[1] === "a");
+    }
     if (h === "schedule" || SECS.indexOf(h) > -1) return matsOf(h).length ? matsView(h) : homeView();
     // "#dashboard/<test id>" (from a result page) opens the dashboard on that test.
     if (/^dashboard(\/\d+)?$/.test(h)) {

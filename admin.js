@@ -211,6 +211,7 @@
   }
   function fail(error) {
     if (error && /'kind' column of 'ras_tests'|column "kind"/.test(error.message || "")) return flash("One step is pending for mini tests: run update42.sql once in Supabase (SQL Editor), then save again.", true);
+    if (error && /is_free.*ras_tests|ras_tests.*is_free/.test(error.message || "")) return flash("One step is pending for free tests: run update50.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /centres_on|ras_centres/.test(error.message || "")) return flash("One step is pending for the offline centres: run update39.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /paper_at|key_at/.test(error.message || "")) return flash("One step is pending for the PDF schedule: run update38.sql once in Supabase (SQL Editor), then save again.", true);
     if (error && /'plan'|"plan"|column .*plan/.test(error.message || "")) return flash("One step is pending for the improvement plan: run update37.sql once in Supabase (SQL Editor), then save again.", true);
@@ -1158,6 +1159,8 @@
     var pdf = $("mt-kind").value === "pdf";
     $("mt-file-box").hidden = !pdf; $("mt-url-box").hidden = pdf;
   }
+  // True when the tests of the database carry the "is_free" column (update50.sql has been run).
+  function tsHasFree() { var all = TS.all || TS.tests || []; return !all.length || all[0].is_free !== undefined; }
   function saveMaterial() {
     var old = MT.edit === "new" ? {} : MT.list.filter(function (m) { return m.id === MT.edit; })[0] || {};
     var kind = $("mt-kind").value, title = $("mt-title").value.replace(/\s+/g, " ").trim(), url = $("mt-url").value.trim(), file = $("mt-file").files[0], btn = $("mt-save");
@@ -1298,7 +1301,7 @@
     };
     var rows = TS.tests.map(function (t) {
       var c = TS.counts[t.id] || { all: 0, done: 0 };
-      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + '</b><div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
+      return "<tr><td>" + (t.sort || 0) + "</td><td><b>" + esc(t.title) + "</b>" + (t.is_free ? ' <span class="tpk ts-freetag">FREE</span>' : "") + '<div class="tpks">' + packNames(t.id) + "</div></td><td>" + (t.upload_last ? esc(fmtDay(t.upload_last)) : "—") + "</td>"
         + '<td class="tfiles">' + TFILES.map(function (f) { var has = t[f[0] + "_path"]; return '<span class="' + (has ? "has" : "") + '" title="' + f[1] + (has ? ": uploaded" : ": not uploaded") + '">' + (has ? "✓ " : "") + (has && f[0].indexOf("key") === 0 ? '<button class="link" type="button" data-tfile="' + esc(has) + '">' + f[2] + "</button>" : f[2]) + "</span>"; }).join("") + (t.q_text ? '<span class="has">✓ text questions</span>' : "") + (t.key_text ? '<span class="' + (t.key_text_on ? "has" : "") + '">' + (t.key_text_on ? "✓ " : "") + "text answers" + (t.key_text_on ? "" : t.key_text_at ? (new Date(t.key_text_at) <= new Date() ? " (shown since " : " (from ") + esc(fmtDate(t.key_text_at)) + ")" : " (hidden)") + "</span>" : "") + "</td>"
         + '<td><button class="link" type="button" data-tcopies="' + t.id + '">' + c.all + " uploaded" + (c.all ? ", " + c.done + " checked" : "") + "</button></td>"
         + "<td>" + onOff(t.upload_on, t.id, "upload_on", "Open", "Closed") + upNote(t) + "</td><td>" + onOff(t.result_on, t.id, "result_on", "Shown", "Hidden") + "</td>"
@@ -1361,6 +1364,9 @@
       }).join("")
       + '<label class="check full"><input type="checkbox" id="ts-upload"' + (t.upload_on ? " checked" : "") + "> Students can upload their paper (turn this off after the last date: the Answer Key then appears for students)</label>"
       + '<label class="check full"><input type="checkbox" id="ts-result"' + (t.result_on ? " checked" : "") + "> Show the result (rank list and each student's checked copy)</label>"
+      // Free test (update50.sql): the switch is offered once the database knows the column.
+      + (tsHasFree() ? '<label class="check full"><input type="checkbox" id="ts-free"' + (t.is_free ? " checked" : "") + "> Free " + tsWord() + ": any logged-in student can attempt it without buying the package. In View Content it shows a blinking FREE mark; the other " + tsWord() + "s stay locked.</label>"
+        : '<p class="hint full">To mark a ' + tsWord() + " as free, run <b>update50.sql</b> once in Supabase (SQL Editor).</p>")
       + '<label class="check full"><input type="checkbox" id="ts-active"' + (t.is_active ? " checked" : "") + "> Show this test to students</label>"
       + '</div><div class="savebar plain"><button class="btn" type="submit" id="ts-save">Save Test</button> <button class="btn line" type="button" id="ts-cancel">Cancel</button></div></form>';
   }
@@ -1394,6 +1400,8 @@
       if (d && isNaN(d.getTime())) d = null;
       if (d || old[p[1]] !== undefined) row[p[1]] = d ? d.toISOString() : null;
     });
+    // Free test: sent only when it is used (or already known), so tests keep saving before update50.sql is run.
+    if ($("ts-free") && ($("ts-free").checked || old.is_free !== undefined)) row.is_free = $("ts-free").checked;
     var picked = TFILES.map(function (f) { return [f[0], $("ts-" + f[0] + "-file").files[0]]; }).filter(function (x) { return x[1]; });
     TFILES.forEach(function (f) { var rm = $("ts-" + f[0] + "-rm"); if (rm && rm.checked) row[f[0] + "_path"] = ""; });
     // Check the chosen files before anything is saved.
