@@ -1212,3 +1212,15 @@ button.rc-tile{font:inherit;cursor:pointer;text-align:left;width:100%}
 /* Book cards: the picture area has the upright shape of a book cover (1978 x 2560), and the cover is never cut */
 .course.bookcard .c-img{aspect-ratio:1978/2560;background:#EEF1F7}
 .course.bookcard .c-img img{object-fit:contain}
+/* Book cards are narrower than course cards, so an upright cover does not make the card too tall */
+.grid3>.course.bookcard{flex:0 0 220px}
+.course.bookcard .c-body{padding:14px 14px 16px}
+.course.bookcard h3{font-size:1rem}
+.course.bookcard p{font-size:.84rem}
+.course.bookcard .c-foot{gap:8px}
+.course.bookcard .c-foot .btn.sm{padding:8px 12px;font-size:.8rem}
+.grid-all:has(>.course.bookcard){grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+@media (max-width:640px){
+  .grid3>.course.bookcard{flex:0 0 56%;max-width:230px}
+  .grid-all:has(>.course.bookcard){grid-template-columns:repeat(2,1fr);gap:12px}
+}
