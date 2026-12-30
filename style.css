@@ -1209,3 +1209,6 @@ button.rc-tile{font:inherit;cursor:pointer;text-align:left;width:100%}
 .rc-free{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:#16A34A;color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.06em;vertical-align:middle;animation:rc-free-blink 1.1s ease-in-out infinite}
 @keyframes rc-free-blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.94)}}
 @media (prefers-reduced-motion:reduce){.rc-free{animation:none}}
+/* Book cards: the picture area has the upright shape of a book cover (1978 x 2560), and the cover is never cut */
+.course.bookcard .c-img{aspect-ratio:1978/2560;background:#EEF1F7}
+.course.bookcard .c-img img{object-fit:contain}

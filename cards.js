@@ -149,7 +149,8 @@
     var top = photo
       ? '<div class="c-img has-img"><img src="' + esc(photo) + '" alt="" loading="lazy"></div>'
       : '<div class="c-img ' + grad(x.exam) + '">' + esc(x.exam === "Other" ? "QE" : x.exam) + "</div>";
-    return '<article class="course" data-exam="' + esc(x.exam) + '">' + top + '<div class="c-body">'
+    // A book card shows its cover in the upright shape of a book, so the whole cover is seen.
+    return '<article class="course' + (isBook ? " bookcard" : "") + '" data-exam="' + esc(x.exam) + '">' + top + '<div class="c-body">'
       + (tag ? '<span class="c-tag ' + (x.is_free ? "free" : "") + '">' + esc(tag) + "</span>" : "")
       + "<h3>" + esc(x.title) + "</h3><p>" + esc(x.descr) + "</p>"
       + (meta ? '<div class="c-meta">' + meta + "</div>" : "")
